@@ -5,6 +5,7 @@ import {
   Eye,
   EyeOff,
   FileCheck2,
+  FileText,
   LockKeyhole,
   Printer,
   QrCode,
@@ -12,10 +13,11 @@ import {
   Search,
   ShieldCheck,
   Smartphone,
+  Store,
   Trash2,
   X,
 } from "lucide-react";
-import { explorer, receipt, seal } from "./ledger";
+import { explorer, merchants, receipt, seal } from "./ledger";
 import { claimLink, toCsv } from "./roster";
 import {
   Activity,
@@ -194,14 +196,19 @@ function Dashboard({ s }) {
               {sentence(policy(s.allowed))}
             </p>
           </div>
-          <a
-            className="outline"
-            href={"/?receipt=" + s.program}
-            target="_blank"
-            rel="noreferrer"
-          >
-            <FileCheck2 size={16} /> Donor receipt
-          </a>
+          <div className="tools">
+            <a className="primary" href={"/?report=" + s.program}>
+              <FileText size={16} /> Donor report
+            </a>
+            <a
+              className="outline"
+              href={"/?receipt=" + s.program}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <FileCheck2 size={16} /> Live receipt
+            </a>
+          </div>
         </div>
         <div className="stats">
           <div>
@@ -250,6 +257,9 @@ function Dashboard({ s }) {
 }
 
 function PrintCards({ s }) {
+  const shops = merchants
+    .filter((m) => m.category & s.allowed)
+    .map((m) => m.name);
   return (
     <div className="printout">
       {s.households.map((h, index) => (
@@ -266,9 +276,11 @@ function PrintCards({ s }) {
               {sentence(policy(s.allowed))}
             </p>
             <small>
-              1. Scan with your phone camera.
+              Scan with your phone camera to claim. It works once.
               <br />
-              2. Claim your voucher. It works once.
+              No smartphone? Take this card to{" "}
+              {shops.join(" or ") || "an approved shop"}. Staff can scan it for
+              you.
               <br />
               Keep this card safe, like cash.
             </small>
@@ -358,6 +370,27 @@ function Cards({ s, onSeal, onPrint }) {
           </div>
         ))}
         {!rows.length && <p className="note">No household matches.</p>}
+      </div>
+      <div className="info sealbox">
+        <Store />
+        <div>
+          <b>Someone without a smartphone?</b>
+          <p>
+            Give them a printed card. Trusted staff or a shop can scan it in
+            assisted checkout and pay while the household is there.
+          </p>
+        </div>
+        <div className="tools">
+          <a className="outline" href="/?assist" target="_blank">
+            Open assisted checkout
+          </a>
+          <CopyButton
+            className="outline"
+            text={location.origin + "/?assist"}
+            label="Copy its link"
+            done="Link copied"
+          />
+        </div>
       </div>
       {!s.sealed && (
         <div className="info sealbox">

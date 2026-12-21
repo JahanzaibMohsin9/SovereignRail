@@ -20,6 +20,8 @@ import manifest from "../../deployment.testnet.json";
 import { enroll, signWith, token, hex } from "./identity";
 import { ask } from "./prover";
 import { credential, newSeed } from "./roster";
+import { cardKeys } from "./card";
+import agencyRun from "./agency-run.json";
 export const vault = config.vault;
 export const merchants = manifest.merchants;
 export const evidence = manifest.verifiedTransactions;
@@ -177,7 +179,8 @@ export async function receipt(id) {
 }
 /**
  * Claims and payments for one program, as any member of the public sees them.
- * Stellar RPC keeps about a week of events.
+ * Stellar RPC keeps about a week of events, so this browser remembers the ones
+ * it has read. The recorded agency run ships with a saved copy.
  */
 export async function activity(id, created) {
   const h = await retryTransport(() => server.getHealth());
@@ -227,7 +230,19 @@ export async function activity(id, created) {
       break;
     page = { cursor: res.cursor };
   }
-  return { events: events.reverse(), partial: guess < h.oldestLedger };
+  const memory = "events-" + vault + "-" + id;
+  const known = new Map();
+  const saved =
+    agencyRun.receipt.program === String(id) ? agencyRun.events : [];
+  for (const e of [...saved, ...((await get(memory)) || []), ...events])
+    known.set(e.id, e);
+  const all = [...known.values()].sort((a, b) => (a.id < b.id ? 1 : -1));
+  if (all.length) await set(memory, all);
+  return {
+    events: all,
+    partial: guess < h.oldestLedger,
+    remembered: all.length > events.length,
+  };
 }
 export async function balance(s) {
   const { result } = await read(
@@ -369,6 +384,7 @@ async function deployAccount(s, update) {
     Operation.createCustomContract({
       address: new Address(s.source),
       wasmHash: raw(config.accountWasm),
+      ...(s.accountSalt && { salt: raw(s.accountSalt) }),
       constructorArgs: [
         bytes(i.publicKey),
         address(vault),
@@ -487,6 +503,7 @@ export function beginAgency({
   allowed,
   days,
   households,
+  checks,
 }) {
   return save({
     ...sponsorAccount(),
@@ -497,7 +514,13 @@ export function beginAgency({
     denomination: Number(stroops(amount)),
     allowed,
     days,
-    households: households.map((h) => ({ ...h, seed: newSeed() })),
+    checks,
+    // ID and phone numbers were only needed to find repeats. They stop here.
+    households: households.map(({ name, ref }) => ({
+      name,
+      ref,
+      seed: newSeed(),
+    })),
     log: [],
   });
 }
@@ -520,6 +543,8 @@ export async function publish(s, update) {
   await fundProgram(s, s.households.length, update);
   return s;
 }
+/** Keep the agency's own notes for the donor report. */
+export const saveDetails = (s, details) => save({ ...s, details });
 /** Delete the claim keys, so this browser can no longer match claims to names. */
 export async function seal(s) {
   for (const h of s.households) {
@@ -589,6 +614,56 @@ export async function redeemClaim(s, update) {
   await claim(s);
   return s;
 }
+
+/** Assisted checkout: find the voucher that belongs to a printed card. */
+export async function openCard(link) {
+  const [found, { owner, salt, ...keys }] = await Promise.all([
+    openClaim(link),
+    cardKeys(link.seed),
+  ]);
+  const store = found.session.store + "-card";
+  const saved = await get(store);
+  if (saved?.pending) await finish(saved);
+  const opened = await accountExists(owner);
+  const s = {
+    ...found.session,
+    ...keys,
+    accountSalt: salt,
+    store,
+    ready: opened,
+    ...(opened && { owner }),
+    log: saved?.log || [],
+  };
+  // A payment that has just been settled above may have used the card.
+  const claimed =
+    found.problem === "used" || s.log.some((t) => t.label === "Claim");
+  if (!claimed)
+    return { s, problem: found.problem, left: s.denomination / 1e7 };
+  // Claimed on somebody's own phone, whose key never leaves that phone.
+  if (!opened) return { s, problem: "elsewhere", left: 0 };
+  s.claimed = true;
+  return { s, problem: null, left: await balance(s) };
+}
+async function accountExists(id) {
+  try {
+    return !!(await retryTransport(() => server.getContractInstance(id)));
+  } catch (e) {
+    if (e.code === 404) return false;
+    throw e;
+  }
+}
+export async function spendCard(s, merchant, amount, update) {
+  if (s.pending?.label === "Payment") return finish(s);
+  if (!s.claimed) {
+    await redeemClaim(s, update);
+    s.claimed = true;
+  }
+  update("Paying the shop");
+  await pay(s, merchant, amount);
+}
+/** The card can rebuild all of this, so a shared phone keeps none of it. */
+export const forgetCard = (s) => (s.pending ? undefined : del(s.store));
+
 export async function claim(s) {
   const p = s.proof;
   const proof = xdr.ScVal.scvMap(

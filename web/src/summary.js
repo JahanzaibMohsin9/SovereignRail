@@ -1,0 +1,55 @@
+// Turns vault totals and public events into the figures of a donor report.
+const toUnits = (amount) => {
+  const [whole, fraction = ""] = amount.split(".");
+  return BigInt(whole) * 10000000n + BigInt(fraction.padEnd(7, "0"));
+};
+const toAmount = (n) =>
+  String(n / 10000000n) + "." + String(n % 10000000n).padStart(7, "0");
+const dayOf = (time) => {
+  const d = new Date(time * 1000);
+  const two = (n) => String(n).padStart(2, "0");
+  return [d.getFullYear(), two(d.getMonth() + 1), two(d.getDate())].join("-");
+};
+
+export function summarize(data, events) {
+  const ordered = [...events].sort((a, b) => a.time - b.time);
+  const shops = new Map(),
+    days = new Map();
+  let listed = 0n;
+  for (const e of ordered) {
+    const day = days.get(dayOf(e.time)) || { claims: 0, payments: 0, paid: 0n };
+    if (e.kind === "claim") day.claims++;
+    else {
+      const amount = toUnits(e.amount);
+      const shop = shops.get(e.merchant) || { payments: 0, paid: 0n };
+      shop.payments++;
+      shop.paid += amount;
+      shops.set(e.merchant, shop);
+      day.payments++;
+      day.paid += amount;
+      listed += amount;
+    }
+    days.set(dayOf(e.time), day);
+  }
+  const list = (map, key) =>
+    [...map].map(([k, v]) => ({ [key]: k, ...v, paid: toAmount(v.paid) }));
+  const claims = ordered.filter((e) => e.kind === "claim").length;
+  const payments = ordered.length - claims;
+  return {
+    events: ordered,
+    shops: list(shops, "name").sort((a, b) => b.paid - a.paid),
+    days: list(days, "date"),
+    first: ordered[0]?.time,
+    last: ordered.at(-1)?.time,
+    // Money given that no household has spent yet, wherever it sits.
+    remaining: toAmount(toUnits(data.unclaimed) + toUnits(data.outstanding)),
+    missing: {
+      claims: Number(data.claims) - claims,
+      payments: Number(data.payments) - payments,
+    },
+    complete:
+      String(claims) === data.claims &&
+      String(payments) === data.payments &&
+      listed === toUnits(data.settled),
+  };
+}

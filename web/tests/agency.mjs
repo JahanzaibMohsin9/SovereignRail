@@ -1,8 +1,10 @@
-// One agency, three households and a donor on Stellar Testnet.
+// One agency, three households with phones, one with only a printed card, two
+// shops and a donor on Stellar Testnet.
 import { chromium, expect } from "@playwright/test";
 import fs from "node:fs";
+import path from "node:path";
 import assert from "node:assert/strict";
-import { SAMPLE, readClaim } from "../src/roster.js";
+import { SAMPLE, parseRoster, readClaim } from "../src/roster.js";
 
 const base = process.env.BASE_URL || "http://localhost:5173";
 const out = "../target/agency";
@@ -10,10 +12,13 @@ fs.mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({
   channel: process.env.CHROME || "chrome",
 });
-const names = [...SAMPLE.matchAll(/^(\w+) family,(HH-\d+)$/gm)].flatMap((m) => [
-  m[1],
-  m[2],
+const names = parseRoster(SAMPLE).flatMap((h) => [
+  h.name.split(" ")[0],
+  h.ref,
+  h.id,
+  h.phone,
 ]);
+const cameras = [];
 const phone = { width: 390, height: 844 };
 const desktop = { width: 1440, height: 1000 };
 
@@ -35,8 +40,8 @@ async function run(asset) {
         if (sent.includes(word)) errors.push(who + " sent " + word);
     });
   }
-  async function open(who, viewport, passkey) {
-    const context = await browser.newContext({
+  async function open(who, viewport, passkey, from = browser) {
+    const context = await from.newContext({
       viewport,
       acceptDownloads: true,
     });
@@ -78,10 +83,14 @@ async function run(asset) {
     await shot(agency, "1-rules");
     await button(agency, "Add households").click();
     await button(agency, "Use a sample list").click();
-    await expect(agency.getByRole("alert")).toContainText("appears twice");
+    await expect(agency.locator(".reason")).toHaveText([
+      "Same ID number",
+      "Same phone",
+    ]);
     await expect(button(agency, "Review")).toBeDisabled();
-    await shot(agency, "2-duplicate");
-    await button(agency, "Remove duplicate").click();
+    await shot(agency, "2-repeats");
+    await button(agency, "Remove row 13").click();
+    await button(agency, "Keep both").click();
     await expect(agency.locator(".rosterhead")).toContainText("24 households");
     await button(agency, "Review").click();
     await shot(agency, "3-review");
@@ -145,10 +154,84 @@ async function run(asset) {
       });
       log("household", i, "paid and reopened");
     }
+    // No phone: a shop scans the printed card with its camera.
+    async function assisted(i) {
+      await button(agency, "Show card for " + parseRoster(csv)[i].name).click();
+      const qr = await agency.locator("dialog .qr").screenshot();
+      await agency.keyboard.press("Escape");
+      const desk = await open("card on a desk", { width: 1280, height: 960 });
+      await desk.setContent(
+        `<body style="margin:0;background:#b9a88f;display:grid;place-items:center;height:100vh"><img style="width:600px;rotate:4deg" src="data:image/png;base64,${qr.toString("base64")}">`,
+      );
+      const film = path.resolve(out, asset + "-card.mjpeg");
+      fs.writeFileSync(film, await desk.screenshot({ type: "jpeg" }));
+      const camera = await chromium.launch({
+        channel: process.env.CHROME || "chrome",
+        args: [
+          "--use-fake-ui-for-media-stream",
+          "--use-fake-device-for-media-stream",
+          "--use-file-for-fake-video-capture=" + film,
+        ],
+      });
+      cameras.push(camera);
+      const shop = await open("shop", phone, false, camera);
+      await shop.goto(base + "/?assist");
+      await button(shop, "Scan card").click();
+      await expect(shop.locator("h1")).toHaveText("Take payment.", {
+        timeout: 45000,
+      });
+      await expect(shop.locator(".value")).toContainText(String(each));
+      assert.equal(shop.url(), base + "/?assist");
+      const checkout = async (p, amount) => {
+        await p.getByLabel("Payment amount").fill(amount);
+        const pay = button(p, `Pay ${amount} ${asset}`);
+        await expect(pay).toBeDisabled();
+        await p.getByRole("checkbox").check();
+        await pay.click();
+      };
+      await checkout(shop, String(each * 2));
+      await expect(shop.locator(".notice")).toContainText("is left");
+      await checkout(shop, String(each * 0.4));
+      await expect(shop.locator(".paid")).toContainText(
+        `${each * 0.6} ${asset}`,
+        { timeout: 110000 },
+      );
+      await shot(shop, "5-assisted");
+      const kept = await shop.evaluate(async () => {
+        const { keys } = await new Promise((ok) => {
+          const r = indexedDB.open("keyval-store");
+          r.onsuccess = () => {
+            const q = r.result
+              .transaction("keyval")
+              .objectStore("keyval")
+              .getAllKeys();
+            q.onsuccess = () => ok({ keys: q.result });
+          };
+        });
+        return keys.filter((k) => k.startsWith("voucher"));
+      });
+      assert.deepEqual(kept, [], "the shop's phone kept the card");
+      log("printed card", i, "claimed and paid by a shop");
+      // The same card works on a different phone, with the money left on it.
+      const second = await open("second shop", phone);
+      await second.goto(base + "/?assist");
+      await second.getByLabel("Or paste the card’s link").fill(links[i]);
+      await button(second, "Open").click();
+      await expect(second.locator(".value")).toContainText(String(each * 0.6), {
+        timeout: 45000,
+      });
+      await second.getByRole("button", { name: "Pharmacy" }).click();
+      await checkout(second, String(each * 0.6));
+      await expect(second.locator(".paid")).toContainText("now empty", {
+        timeout: 60000,
+      });
+      log("printed card", i, "emptied at a second shop");
+    }
     await Promise.all([
       household(3, { spend: true }),
       household(11, { passkey: true, spend: true }),
       household(23, {}),
+      assisted(7),
     ]);
 
     const copied = await open("copied card", phone);
@@ -166,10 +249,11 @@ async function run(asset) {
     await shot(forged, "6-forged");
     log("copied and forged cards refused");
 
-    await expect(agency.locator(".stats")).toContainText("3 of 24", {
+    await expect(agency.locator(".stats")).toContainText("4 of 24", {
       timeout: 45000,
     });
-    await expect(agency.locator(".event .claim")).toHaveCount(3, {
+    await button(agency, "Show all 8").click({ timeout: 45000 });
+    await expect(agency.locator(".event .claim")).toHaveCount(4, {
       timeout: 45000,
     });
     await shot(agency, "7-console");
@@ -191,11 +275,12 @@ async function run(asset) {
 
     const donor = await open("donor", phone);
     await donor.goto(base + "/?receipt=" + program);
-    await expect(donor.locator(".event .claim")).toHaveCount(3, {
+    await button(donor, "Show all 8").click({ timeout: 45000 });
+    await expect(donor.locator(".event .claim")).toHaveCount(4, {
       timeout: 45000,
     });
-    await expect(donor.locator(".event .payment")).toHaveCount(2);
-    const totals = [each * 21, each * 2.2, each * 0.8, 0].map((n) =>
+    await expect(donor.locator(".event .payment")).toHaveCount(4);
+    const totals = [each * 20, each * 2.2, each * 1.8, 0].map((n) =>
       (Math.round(n * 1e7) / 1e7).toLocaleString("en-US"),
     );
     await expect(donor.locator(".sheet .success")).toContainText(
@@ -204,11 +289,37 @@ async function run(asset) {
     const seen = await donor.locator("body").innerText();
     for (const word of private_) assert(!seen.includes(word));
     await shot(donor, "10-donor");
+    await donor.goto(base + "/?report=" + program);
+    await expect(donor.locator(".checks")).toContainText(
+      "Every claim and payment is listed",
+      { timeout: 45000 },
+    );
+    await expect(donor.locator(".entries tbody tr")).toHaveCount(8);
+    await expect(donor.locator(".report .stats")).toContainText("of 24");
+    assert.equal(await donor.locator(".details, .stated").count(), 0);
+    const report = await donor.locator("body").innerText();
+    for (const word of private_) assert(!report.includes(word));
+    await shot(donor, "11-report-mobile");
+    await agency.setViewportSize(desktop);
+    await agency.goto(base + "/?report=" + program);
+    await agency.getByLabel("Organization").fill("Example Relief");
+    await agency.getByLabel("Distribution area").fill("Riverside");
+    await expect(agency.locator(".stated")).toContainText(
+      "25 rows checked before publishing, 1 removed, 1 possible match",
+    );
+    await agency.reload();
+    await expect(agency.locator(".report header")).toContainText(
+      "Example Relief · Riverside",
+      { timeout: 45000 },
+    );
+    await shot(agency, "12-report");
+    await agency.pdf({ path: `${out}/${asset}-report.pdf`, format: "A4" });
     assert.deepEqual(errors, []);
     log("donor totals match", base + "/?receipt=" + program);
   } catch (e) {
     console.log(asset, e.message, errors);
     for (const [who, p] of pages) {
+      if (p.isClosed()) continue;
       const text = await p.evaluate(() => document.body.innerText);
       console.log(who, p.url().split("#")[0], text.slice(0, 500));
       await p.screenshot({ path: `${out}/error-${asset}-${who}.png` });
@@ -222,5 +333,5 @@ try {
   );
   for (const r of results) if (r.status === "rejected") throw r.reason;
 } finally {
-  await browser.close();
+  await Promise.all([browser, ...cameras].map((b) => b.close()));
 }

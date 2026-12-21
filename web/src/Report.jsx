@@ -1,0 +1,361 @@
+import React, { useEffect, useState } from "react";
+import {
+  ArrowUpRight,
+  Check,
+  Download,
+  Printer,
+  TriangleAlert,
+} from "lucide-react";
+import {
+  activity,
+  explorer,
+  merchants,
+  receipt,
+  restoreAgency,
+  saveDetails,
+  vault,
+} from "./ledger";
+import { summarize } from "./summary";
+import { toCsv } from "./roster";
+import { CopyButton, Link, day, policy, sentence, show, tx } from "./ui";
+
+const when = (time) =>
+  new Date(time * 1000).toLocaleString("en-GB", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+const plural = (n, word) => `${n} ${word}${String(n) === "1" ? "" : "s"}`;
+const count = (n) => Number(n).toLocaleString("en-US");
+
+function Details({ agency, onChange }) {
+  const details = agency.details || {};
+  const field = (key, label, placeholder) => (
+    <label className="field">
+      <span>{label}</span>
+      <input
+        value={details[key] || ""}
+        maxLength={90}
+        placeholder={placeholder}
+        onChange={(e) => onChange({ ...details, [key]: e.target.value })}
+      />
+    </label>
+  );
+  return (
+    <section className="panel details noprint">
+      <h3>Add your own details</h3>
+      <p className="note">
+        Optional. These stay in this browser and appear on your printed copy
+        only. Leave out household names and CNICs.
+      </p>
+      <div className="trio">
+        {field("organization", "Organization", "Your organization")}
+        {field("location", "Distribution area", "City or district")}
+        {field("costs", "Administrative costs", "Paid separately, amount")}
+      </div>
+    </section>
+  );
+}
+
+function Table({ head, rows, label }) {
+  return (
+    <table aria-label={label}>
+      <thead>
+        <tr>
+          {head.map((h) => (
+            <th key={h}>{h}</th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((cells, i) => (
+          <tr key={i}>
+            {cells.map((c, n) => (
+              <td key={n}>{c}</td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/** Everything a donor usually asks for, without a household's identity. */
+export default function Report({ id }) {
+  const [data, setData] = useState(),
+    [report, setReport] = useState(),
+    [agency, setAgency] = useState(null),
+    [error, setError] = useState("");
+  useEffect(() => {
+    (async () => {
+      const [found, mine] = await Promise.all([
+        receipt(id),
+        restoreAgency().catch(() => null),
+      ]);
+      setData(found);
+      if (String(mine?.program) === String(id)) setAgency(mine);
+      const { events } = await activity(id, found.created);
+      setReport(summarize(found, events));
+    })().catch((e) => setError(e.message));
+  }, [id]);
+  if (error)
+    return (
+      <section className="sheet panel">
+        <h2>Report unavailable</h2>
+        <p role="alert">{error}</p>
+        <button className="outline" onClick={() => location.reload()}>
+          Try again
+        </button>
+      </section>
+    );
+  if (!data || !report)
+    return (
+      <p className="loading" role="status">
+        Preparing the report from Stellar Testnet…
+      </p>
+    );
+  const { asset } = data;
+  const money = (n) => show(n) + " " + asset;
+  const own = agency?.details || {};
+  const checks = agency?.checks;
+  const missing = report.missing.claims + report.missing.payments;
+  function download() {
+    const csv = toCsv([
+      ["Date", "Type", "Shop or claim marker", "Amount", "Asset", "Proof"],
+      ...report.events.map((e) => [
+        new Date(e.time * 1000).toISOString(),
+        e.kind === "claim" ? "Voucher claimed" : "Shop paid",
+        e.merchant || e.marker,
+        show(e.amount).replace(/,/g, ""),
+        asset,
+        tx(e.hash),
+      ]),
+    ]);
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `distribution-${id}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
+  return (
+    <div className="reportpage">
+      <div className="between reportbar noprint">
+        <p className="note">
+          Built from the public ledger. Anyone with the link sees the same
+          figures.
+        </p>
+        <div className="tools">
+          <button className="primary" onClick={() => window.print()}>
+            <Printer size={16} /> Print or save PDF
+          </button>
+          <button className="outline" onClick={download}>
+            <Download size={16} /> CSV
+          </button>
+          <CopyButton
+            className="outline"
+            text={location.origin + "/?report=" + id}
+            label="Copy link"
+            done="Link copied"
+          />
+        </div>
+      </div>
+      {agency && (
+        <Details
+          agency={agency}
+          onChange={async (details) => {
+            setAgency({ ...agency, details });
+            await saveDetails(agency, details);
+          }}
+        />
+      )}
+      <article className="panel report">
+        <header>
+          <div>
+            <span className="eyebrow">DISTRIBUTION REPORT</span>
+            <h1>{data.name}</h1>
+            <p>
+              {[own.organization, own.location].filter(Boolean).join(" · ")}
+              {(own.organization || own.location) && <br />}
+              Program #{id} ·{" "}
+              {report.first
+                ? day(report.first) === day(report.last)
+                  ? day(report.first)
+                  : day(report.first) + " to " + day(report.last)
+                : "No activity yet"}
+            </p>
+          </div>
+          <span className="badge">Testnet · no real money</span>
+        </header>
+        <div className="stats four">
+          <div>
+            <strong>{count(data.claims)}</strong>
+            <span>
+              of {plural(count(data.capacity), "household")} received a voucher
+            </span>
+          </div>
+          <div>
+            <strong>
+              {show(data.funded)}
+              <small> {asset}</small>
+            </strong>
+            <span>funds received</span>
+          </div>
+          <div>
+            <strong>
+              {show(data.settled)}
+              <small> {asset}</small>
+            </strong>
+            <span>paid to shops</span>
+          </div>
+          <div>
+            <strong>
+              {show(report.remaining)}
+              <small> {asset}</small>
+            </strong>
+            <span>not yet spent</span>
+          </div>
+        </div>
+        <section>
+          <h3>Where the money is</h3>
+          <Table
+            label="Where the money is"
+            head={["", "Amount"]}
+            rows={[
+              ["Paid to approved shops", money(data.settled)],
+              ["Held in claimed vouchers", money(data.outstanding)],
+              ["Not claimed yet", money(data.unclaimed)],
+              ["Returned to the funder", money(data.returned)],
+              [<b>Total received</b>, <b>{money(data.funded)}</b>],
+            ]}
+          />
+          <p className="note">
+            Vouchers cover {sentence(policy(data.allowed)).toLowerCase()} only.
+            Network fees were paid separately, not from this pool.
+            {own.costs && " Administrative costs: " + own.costs + "."}
+          </p>
+        </section>
+        <section>
+          <h3>Paid to each shop</h3>
+          {report.shops.length ? (
+            <Table
+              label="Paid to each shop"
+              head={["Shop", "Type", "Payments", "Amount"]}
+              rows={report.shops.map((s) => [
+                s.name,
+                merchants.find((m) => m.name === s.name)?.categoryName || "",
+                s.payments,
+                money(s.paid),
+              ])}
+            />
+          ) : (
+            <p className="note">No shop has been paid yet.</p>
+          )}
+        </section>
+        {!!report.days.length && (
+          <section>
+            <h3>Distribution dates</h3>
+            <Table
+              label="Distribution dates"
+              head={["Date", "Vouchers claimed", "Payments", "Paid to shops"]}
+              rows={report.days.map((d) => [
+                day(new Date(d.date + "T12:00:00") / 1000),
+                d.claims,
+                d.payments,
+                money(d.paid),
+              ])}
+            />
+          </section>
+        )}
+        <section>
+          <h3>Checks</h3>
+          <ul className="checks">
+            <li>
+              <Check size={16} />
+              <span>
+                The balances add up to every {asset} received. The vault keeps
+                these totals, so the agency cannot edit them.
+              </span>
+            </li>
+            <li>
+              <Check size={16} />
+              <span>Each claim card was accepted once at most.</span>
+            </li>
+            <li className={report.complete ? "" : "warn"}>
+              {report.complete ? (
+                <Check size={16} />
+              ) : (
+                <TriangleAlert size={16} />
+              )}
+              <span>
+                {report.complete
+                  ? "Every claim and payment is listed below and matches the totals."
+                  : missing > 0
+                    ? `${plural(missing, "older entry").replace("entrys", "entries")} not listed below. Stellar's free service drops details after about a week. The totals above still include them.`
+                    : "New activity arrived while this report was loading. Reload to include it."}
+              </span>
+            </li>
+            {checks && (
+              <li className="stated">
+                <Check size={16} />
+                <span>
+                  Stated by the agency, not on the ledger: {checks.imported}{" "}
+                  rows checked before publishing, {checks.removed} removed,{" "}
+                  {checks.kept} possible{" "}
+                  {checks.kept === 1 ? "match" : "matches"} reviewed and kept.
+                </span>
+              </li>
+            )}
+          </ul>
+        </section>
+        {!!report.events.length && (
+          <section className="entries">
+            <h3>Every claim and payment</h3>
+            <table aria-label="Every claim and payment">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Entry</th>
+                  <th>Amount</th>
+                  <th>Proof</th>
+                </tr>
+              </thead>
+              <tbody>
+                {report.events.map((e) => (
+                  <tr key={e.id}>
+                    <td>{when(e.time)}</td>
+                    <td>
+                      {e.kind === "claim" ? (
+                        <>
+                          Household <code>{e.marker.slice(0, 8)}</code> claimed
+                        </>
+                      ) : (
+                        "Paid to " + e.merchant
+                      )}
+                    </td>
+                    <td>{money(e.amount)}</td>
+                    <td>
+                      <a href={tx(e.hash)} target="_blank" rel="noreferrer">
+                        {e.hash.slice(0, 8)} <ArrowUpRight size={13} />
+                      </a>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        )}
+        <section className="note">
+          <p className="note">
+            Households appear as anonymous codes to protect their privacy. This
+            report shows that shops were paid. It cannot show which items were
+            handed over. Read from{" "}
+            <Link href={explorer + "/contract/" + vault}>the vault</Link> at
+            ledger {data.ledger}. Times are in this device’s time zone.
+          </p>
+        </section>
+      </article>
+    </div>
+  );
+}

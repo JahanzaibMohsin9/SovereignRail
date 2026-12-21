@@ -1,16 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
   Building2,
   Check,
-  EyeOff,
-  FileUp,
   Globe2,
   LockKeyhole,
-  TriangleAlert,
-  UsersRound,
-  X,
 } from "lucide-react";
 import {
   beginAgency,
@@ -19,7 +14,6 @@ import {
   restoreAgency,
   stroops,
 } from "./ledger";
-import { MAX_HOUSEHOLDS, SAMPLE, duplicates, parseRoster } from "./roster";
 import {
   Notice,
   Stages,
@@ -32,6 +26,7 @@ import {
   show,
 } from "./ui";
 import Handout from "./Handout";
+import Households from "./Households";
 
 const steps = ["Set rules", "Add households", "Publish", "Hand out"];
 const stages = [
@@ -49,8 +44,6 @@ const covered = [
   [16, "Software"],
   [32, "Travel"],
 ];
-// Below this, an outsider could narrow a claim down by guessing.
-const SMALL_GROUP = 10;
 
 function total(amount, count) {
   try {
@@ -156,192 +149,6 @@ function Rules({ form, setForm, onNext }) {
   );
 }
 
-function ImportList({ onLoad }) {
-  const [over, setOver] = useState(false),
-    [pasting, setPasting] = useState(false),
-    [text, setText] = useState(""),
-    [error, setError] = useState("");
-  const input = useRef();
-  function load(content) {
-    const found = parseRoster(content);
-    if (!found.length) return setError("No households found in that list.");
-    onLoad(found);
-  }
-  async function read(file) {
-    if (!file) return;
-    if (file.size > 1e6) return setError("Choose a CSV file under 1 MB.");
-    const content = await file.text();
-    if (content.includes("\0"))
-      return setError("That is not a text file. Export the sheet as CSV.");
-    load(content);
-  }
-  return (
-    <>
-      <button
-        className={"drop" + (over ? " over" : "")}
-        onClick={() => input.current.click()}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setOver(true);
-        }}
-        onDragLeave={() => setOver(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setOver(false);
-          read(e.dataTransfer.files[0]);
-        }}
-      >
-        <FileUp size={26} />
-        <b>Drop a CSV or choose a file</b>
-        <small>One household per row · name and optional reference</small>
-      </button>
-      <input
-        ref={input}
-        type="file"
-        accept=".csv,.tsv,.txt,text/csv,text/plain"
-        hidden
-        aria-label="Household list file"
-        onChange={(e) => {
-          read(e.target.files[0]);
-          e.target.value = "";
-        }}
-      />
-      {pasting ? (
-        <div className="field">
-          <textarea
-            autoFocus
-            rows={6}
-            value={text}
-            aria-label="Household list"
-            placeholder={"Household, Reference\nOkafor family, HH-1041"}
-            onChange={(e) => setText(e.target.value)}
-          />
-          <button className="outline" onClick={() => load(text)}>
-            Import pasted list
-          </button>
-        </div>
-      ) : (
-        <div className="between quick">
-          <button className="outline" onClick={() => load(SAMPLE)}>
-            Use a sample list
-          </button>
-          <button className="plain" onClick={() => setPasting(true)}>
-            Paste from a spreadsheet
-          </button>
-        </div>
-      )}
-      {error && <p role="alert">{error}</p>}
-    </>
-  );
-}
-
-function Households({ list, setList, form, onBack, onNext }) {
-  const repeated = useMemo(() => duplicates(list), [list]);
-  const sum = total(form.amount, list.length);
-  const tooMany = list.length > MAX_HOUSEHOLDS;
-  const tooMuch = sum > ceiling[form.asset];
-  return (
-    <>
-      <div className="eyebrow">
-        <UsersRound size={16} /> 02 / HOUSEHOLDS
-      </div>
-      <h1>Who is eligible?</h1>
-      <div className="info">
-        <LockKeyhole />
-        <div>
-          <b>This list stays in your browser</b>
-          <p>
-            Names are used for your claim cards only. The ledger receives one
-            fingerprint of the whole list.
-          </p>
-        </div>
-      </div>
-      {!list.length ? (
-        <ImportList onLoad={setList} />
-      ) : (
-        <>
-          <div className="between rosterhead">
-            <b>
-              {list.length} {list.length === 1 ? "household" : "households"}
-            </b>
-            <button className="plain" onClick={() => setList([])}>
-              Replace list
-            </button>
-          </div>
-          {!!repeated.size && (
-            <div className="notice blocked" role="alert">
-              <TriangleAlert size={17} />
-              <span>
-                {repeated.size === 1
-                  ? "1 household appears twice"
-                  : repeated.size + " rows repeat an earlier household"}
-                . Each row receives its own voucher.
-              </span>
-              <button
-                className="plain"
-                onClick={() => setList(list.filter((_, i) => !repeated.has(i)))}
-              >
-                Remove {repeated.size === 1 ? "duplicate" : "duplicates"}
-              </button>
-            </div>
-          )}
-          <div
-            className="roster"
-            tabIndex={0}
-            role="region"
-            aria-label="Imported households"
-          >
-            {list.map((h, i) => (
-              <div key={i} className={repeated.has(i) ? "repeat" : ""}>
-                <small>{i + 1}</small>
-                <b>{h.name}</b>
-                <span>{h.ref}</span>
-                <button
-                  aria-label={"Remove " + h.name}
-                  onClick={() => setList(list.filter((_, n) => n !== i))}
-                >
-                  <X size={15} />
-                </button>
-              </div>
-            ))}
-          </div>
-          {list.length < SMALL_GROUP && (
-            <p className="note hint">
-              <EyeOff size={16} /> Small groups are easier to guess. With{" "}
-              {SMALL_GROUP} or more households, each claim blends in better.
-            </p>
-          )}
-          {tooMany && (
-            <p role="alert">
-              A program holds up to {MAX_HOUSEHOLDS} households. Split this list
-              into several programs.
-            </p>
-          )}
-          {!tooMany && tooMuch && (
-            <p role="alert">
-              This pool needs {show(sum)} {form.asset}. This Testnet demo can
-              fund up to {show(ceiling[form.asset])} {form.asset}. Lower the
-              voucher amount.
-            </p>
-          )}
-        </>
-      )}
-      <div className="pager">
-        <button className="outline" onClick={onBack}>
-          <ArrowLeft size={17} /> Rules
-        </button>
-        <button
-          className="primary"
-          disabled={!list.length || !!repeated.size || tooMany || tooMuch}
-          onClick={onNext}
-        >
-          Review <ArrowRight size={18} />
-        </button>
-      </div>
-    </>
-  );
-}
-
 function Review({ form, count, s, busy, msg, onBack, onPublish }) {
   const sum = show(total(form.amount, count));
   return (
@@ -416,6 +223,7 @@ export default function Agency() {
     [step, setStep] = useState(0),
     [form, setForm] = useState(blank),
     [list, setList] = useState([]),
+    [imported, setImported] = useState(0),
     [busy, setBusy] = useState(""),
     [msg, setMsg] = useState(null);
   const live = !!s?.log.some((t) => t.label === "Funding");
@@ -450,6 +258,11 @@ export default function Agency() {
         ...form,
         name: form.name.trim(),
         households: list,
+        checks: {
+          imported,
+          removed: imported - list.length,
+          kept: list.filter((h) => h.reviewed).length,
+        },
       });
       await publish(current, setBusy);
       setMsg(confirmed(current.log.at(-1)));
@@ -495,7 +308,10 @@ export default function Agency() {
             <Households
               list={list}
               setList={setList}
-              form={form}
+              setImported={setImported}
+              sum={sum}
+              asset={form.asset}
+              limit={ceiling[form.asset]}
               onBack={() => setStep(0)}
               onNext={() => setStep(2)}
             />

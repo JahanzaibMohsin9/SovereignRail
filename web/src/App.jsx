@@ -41,6 +41,8 @@ import {
 } from "./ui";
 import Agency from "./Agency";
 import Household from "./Household";
+import Assist from "./Assist";
+import Report from "./Report";
 
 const repo = "https://github.com/JahanzaibMohsin9/SovereignRail";
 const steps = [
@@ -67,16 +69,17 @@ function Replay() {
         <div className="eyebrow">AGENCY RUN · DEC 21, 2026</div>
         <h2>{agencyRun.households} households, one private list</h2>
         <p>
-          A sample list was committed to one root. Three separate browser
-          profiles opened their claim links and claimed. A copied card and an
-          altered card were refused.
+          A sample list was committed to one root. Three households claimed from
+          their own browser profiles. A fourth used only a printed card, scanned
+          by two shops through a simulated camera. A copied card and an altered
+          card were refused.
         </p>
         <p>
           {show(agency.unclaimed)} unclaimed + {show(agency.outstanding)} in
           vouchers + {show(agency.settled)} paid = {show(agency.funded)}{" "}
           {agency.asset}
         </p>
-        <Link href={"/?receipt=" + agency.program}>Open the donor receipt</Link>
+        <Link href={"/?report=" + agency.program}>Open the donor report</Link>
         <History log={agencyRun.log} />
       </section>
       <section className="sheet panel">
@@ -475,10 +478,9 @@ function Walkthrough() {
 }
 export default function App() {
   const q = new URLSearchParams(location.search);
-  const id = q.get("receipt");
-  const page = ["receipt", "replay", "agency", "claim", "voucher"].find((k) =>
-    q.has(k),
-  );
+  const pages = "receipt report replay agency claim voucher assist".split(" ");
+  const page = pages.find((k) => q.has(k));
+  const id = q.get("receipt") || q.get("report");
   const household = page === "claim" || page === "voucher";
   return (
     <>
@@ -491,7 +493,7 @@ export default function App() {
             </span>
             SovereignRail
           </a>
-          {!household && (
+          {!household && page !== "assist" && (
             <div className="tabs">
               <a href="/" aria-current={!page}>
                 Live demo
@@ -501,7 +503,7 @@ export default function App() {
               </a>
               <a
                 href={"/?receipt=" + agencyRun.receipt.program}
-                aria-current={page === "receipt"}
+                aria-current={page === "receipt" || page === "report"}
               >
                 Donor receipt
               </a>
@@ -517,16 +519,20 @@ export default function App() {
         </nav>
       </header>
       <main>
-        {page === "receipt" ? (
-          /^[0-9]{1,19}$/.test(id) ? (
-            <Sheet id={id} />
-          ) : (
+        {page === "receipt" || page === "report" ? (
+          !/^[0-9]{1,19}$/.test(id) ? (
             <p>Invalid program number.</p>
+          ) : page === "report" ? (
+            <Report id={id} />
+          ) : (
+            <Sheet id={id} />
           )
         ) : page === "replay" ? (
           <Replay />
         ) : page === "agency" ? (
           <Agency />
+        ) : page === "assist" ? (
+          <Assist />
         ) : household ? (
           <Household saved={q.get("voucher")} />
         ) : (

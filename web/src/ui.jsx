@@ -6,6 +6,7 @@ import {
   Copy,
   Download,
   FileCheck2,
+  FileText,
   Fingerprint,
   KeyRound,
   LoaderCircle,
@@ -304,19 +305,16 @@ export function Activity({ id, created, asset, refresh }) {
       active = false;
     };
   }, [id, created, refresh]);
-  // Saved rows stand in once Stellar RPC has dropped a recorded program's events.
-  const saved =
-    feed?.partial &&
-    !feed.events.length &&
-    agencyRun.receipt.program === String(id);
-  const events = saved ? agencyRun.events : feed?.events || [];
+  const events = feed?.events || [];
   return (
     <div className="activity">
       <h3>Public activity</h3>
       <p className="note">
         Each claim shows an anonymous marker. It proves an enrolled household
         claimed once, without saying which.
-        {saved && " Saved Dec 21. Each amount links to its transaction."}
+        {feed?.partial &&
+          feed.remembered &&
+          " Older entries were saved earlier. Each amount links to its transaction."}
       </p>
       {failed && !feed ? (
         <p className="note" role="alert">
@@ -470,6 +468,9 @@ export function Sheet({ id, log = [] }) {
             Eligible categories · {policy(data.allowed).join(", ")}
           </p>
           <div className="actions">
+            <a className="outline" href={"/?report=" + id}>
+              <FileText size={16} /> Full report
+            </a>
             <CopyButton
               className="primary"
               text={location.origin + "/?receipt=" + id}

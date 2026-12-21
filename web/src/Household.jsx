@@ -173,6 +173,11 @@ export default function Household({ saved }) {
           <>
             <h1>{problem[0]}</h1>
             <p>{problem[1]}</p>
+            {offer.problem === "used" && (
+              <a className="outline inline" href={"/?assist" + location.hash}>
+                Did staff scan it for you? Check its balance
+              </a>
+            )}
           </>
         ) : !done ? (
           <>
@@ -207,6 +212,15 @@ export default function Household({ saved }) {
                 </p>
               </div>
             </div>
+            {!s && !busy && (
+              <a className="handoff" href={"/?assist" + location.hash}>
+                <span>
+                  <b>Helping someone without a smartphone?</b>
+                  <small>Pay a shop from their card instead.</small>
+                </span>
+                <ArrowRight size={18} />
+              </a>
+            )}
           </>
         ) : (
           <>
