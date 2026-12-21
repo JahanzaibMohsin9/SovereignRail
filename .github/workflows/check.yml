@@ -3,16 +3,35 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
-  test:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add wasm32v1-none
+      - name: Install Stellar CLI 30.1.0
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://github.com/stellar/stellar-cli/releases/download/v30.1.0/stellar-cli-30.1.0-x86_64-unknown-linux-gnu.tar.gz -o stellar.tar.gz
+          echo "3b63e324c205273d06bced9a629b8b797b39bd160c75badfc261cebf0fcba67b  stellar.tar.gz" | sha256sum -c -
+          mkdir cli
+          tar -xzf stellar.tar.gz -C cli
+          install -m 755 "$(find cli -type f -name stellar -print -quit)" "$RUNNER_TEMP/stellar"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - run: stellar contract build --locked --package sovereign-vault
+      - run: stellar contract build --locked --package passkey-account
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --locked
+  browser:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: rustup target add wasm32-unknown-unknown wasm32v1-none
-      - run: cargo test --locked
-      - run: cargo build --locked --release --target wasm32v1-none -p sovereign-vault -p passkey-account
+      - run: rustup target add wasm32-unknown-unknown
       - run: npm ci --prefix relayer && npm test --prefix relayer
       - run: npm ci --prefix web && npm run build --prefix web
       - run: npm run test:smoke --prefix web

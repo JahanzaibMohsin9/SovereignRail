@@ -21,7 +21,8 @@ stellar contract build --package passkey-account
 cargo build --release -p zk-prover
 
 # 3. Optional fresh deployment in a separate clean checkout
-cd relayer && npm install && npm run deploy:testnet
+npm ci --prefix relayer
+npm run deploy:testnet --prefix relayer
 
 # 4. Run the walkthrough against the existing Testnet deployment
 rustup target add wasm32-unknown-unknown
