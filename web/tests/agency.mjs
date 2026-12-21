@@ -1,0 +1,226 @@
+// One agency, three households and a donor on Stellar Testnet.
+import { chromium, expect } from "@playwright/test";
+import fs from "node:fs";
+import assert from "node:assert/strict";
+import { SAMPLE, readClaim } from "../src/roster.js";
+
+const base = process.env.BASE_URL || "http://localhost:5173";
+const out = "../target/agency";
+fs.mkdirSync(out, { recursive: true });
+const browser = await chromium.launch({
+  channel: process.env.CHROME || "chrome",
+});
+const names = [...SAMPLE.matchAll(/^(\w+) family,(HH-\d+)$/gm)].flatMap((m) => [
+  m[1],
+  m[2],
+]);
+const phone = { width: 390, height: 844 };
+const desktop = { width: 1440, height: 1000 };
+
+async function run(asset) {
+  const each = asset === "XLM" ? 50 : 0.5;
+  const private_ = [...names],
+    errors = [],
+    pages = [];
+  // Look inside base64 transactions too, not only at the request text.
+  function watch(p, who) {
+    p.on("pageerror", (e) => errors.push(who + ": " + e.message));
+    p.on("request", (r) => {
+      const body = r.postData() || "";
+      const decoded = (body.match(/[A-Za-z0-9+/=]{40,}/g) || []).map((b) =>
+        Buffer.from(b, "base64").toString("latin1"),
+      );
+      const sent = [r.url().replace(/#.*/, ""), body, ...decoded].join("\n");
+      for (const word of private_)
+        if (sent.includes(word)) errors.push(who + " sent " + word);
+    });
+  }
+  async function open(who, viewport, passkey) {
+    const context = await browser.newContext({
+      viewport,
+      acceptDownloads: true,
+    });
+    const p = await context.newPage();
+    watch(p, who);
+    if (passkey) {
+      const cd = await context.newCDPSession(p);
+      await cd.send("WebAuthn.enable");
+      await cd.send("WebAuthn.addVirtualAuthenticator", {
+        options: {
+          protocol: "ctap2",
+          transport: "internal",
+          hasResidentKey: true,
+          hasUserVerification: true,
+          isUserVerified: true,
+          automaticPresenceSimulation: true,
+        },
+      });
+    }
+    pages.push([who, p]);
+    return p;
+  }
+  const button = (p, name) => p.getByRole("button", { name, exact: true });
+  const shot = async (p, name) => {
+    assert(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      name + " overflows",
+    );
+    await p.screenshot({ path: `${out}/${asset}-${name}.png`, fullPage: true });
+  };
+  const log = (...text) => console.log(asset, ...text);
+
+  try {
+    const agency = await open("agency", desktop);
+    await agency.goto(base + "/?agency");
+    if (asset === "USDC") await button(agency, "USDC").click();
+    await shot(agency, "1-rules");
+    await button(agency, "Add households").click();
+    await button(agency, "Use a sample list").click();
+    await expect(agency.getByRole("alert")).toContainText("appears twice");
+    await expect(button(agency, "Review")).toBeDisabled();
+    await shot(agency, "2-duplicate");
+    await button(agency, "Remove duplicate").click();
+    await expect(agency.locator(".rosterhead")).toContainText("24 households");
+    await button(agency, "Review").click();
+    await shot(agency, "3-review");
+    await button(
+      agency,
+      `Fund ${(each * 24).toLocaleString("en-US")} ${asset} and publish`,
+    ).click();
+    // Close the tab halfway through and carry on.
+    await expect(agency.locator(".stages .active")).toHaveText(
+      "Register the program",
+      { timeout: 60000 },
+    );
+    await shot(agency, "3-publishing");
+    await agency.reload();
+    await button(agency, "Resume publishing").click();
+    await expect(agency.locator(".stats")).toContainText("0 of 24", {
+      timeout: 100000,
+    });
+    log("program published");
+
+    const saving = agency.waitForEvent("download");
+    await button(agency, "Links as CSV").click();
+    const csv = fs.readFileSync(await (await saving).path(), "utf8");
+    const links = [...csv.matchAll(/"(http[^"]+)"/g)].map((m) => m[1]);
+    assert.equal(links.length, 24);
+    const parsed = links.map((l) => readClaim(new URL(l).hash));
+    for (const { seed } of parsed)
+      private_.push(seed, Buffer.from(seed, "hex").toString("latin1"));
+    const program = parsed[0].program;
+
+    async function household(i, { passkey, spend }) {
+      const p = await open("household " + i, phone, passkey);
+      await p.goto(links[i]);
+      await expect(p.locator("h1")).toHaveText("Your voucher is ready.", {
+        timeout: 40000,
+      });
+      if (i === 3) await shot(p, "4-offer");
+      if (passkey) await button(p, "Passkey").click();
+      await button(p, "Claim privately").click();
+      await expect(p.locator(".notice")).toContainText("Claim confirmed", {
+        timeout: 110000,
+      });
+      assert(!p.url().includes("#"), "the credential stays in the address");
+      if (i === 3) await shot(p, "5-claimed");
+      log("household", i, "claimed");
+      if (!spend) return;
+      const amount = String(each * 0.4);
+      await p.getByRole("button", { name: /Airline/ }).click();
+      await button(p, `Pay ${amount} ${asset}`).click();
+      await expect(p.locator(".notice")).toContainText("outside this program", {
+        timeout: 40000,
+      });
+      await button(p, "Grocer").click();
+      await button(p, `Pay ${amount} ${asset}`).click();
+      await expect(p.locator(".notice")).toContainText("Payment confirmed", {
+        timeout: 60000,
+      });
+      await p.reload();
+      await expect(p.locator(".value")).toContainText(String(each * 0.6), {
+        timeout: 40000,
+      });
+      log("household", i, "paid and reopened");
+    }
+    await Promise.all([
+      household(3, { spend: true }),
+      household(11, { passkey: true, spend: true }),
+      household(23, {}),
+    ]);
+
+    const copied = await open("copied card", phone);
+    await copied.goto(links[3]);
+    await expect(copied.locator("h1")).toHaveText(
+      "This card was already used.",
+      { timeout: 40000 },
+    );
+    const forged = await open("forged card", phone);
+    const last = links[5].at(-3) === "A" ? "B" : "A";
+    await forged.goto(links[5].slice(0, -3) + last + links[5].slice(-2));
+    await expect(forged.getByRole("alert")).toContainText("does not belong", {
+      timeout: 40000,
+    });
+    await shot(forged, "6-forged");
+    log("copied and forged cards refused");
+
+    await expect(agency.locator(".stats")).toContainText("3 of 24", {
+      timeout: 45000,
+    });
+    await expect(agency.locator(".event .claim")).toHaveCount(3, {
+      timeout: 45000,
+    });
+    await shot(agency, "7-console");
+    await button(agency, "Show card for Okafor family").click();
+    await agency
+      .locator("dialog")
+      .screenshot({ path: `${out}/${asset}-8-card.png` });
+    await agency.keyboard.press("Escape");
+    await agency.setViewportSize(phone);
+    await shot(agency, "9-console-mobile");
+    agency.on("dialog", (d) => d.accept());
+    await button(agency, "Delete claim keys").click();
+    await expect(agency.locator(".handout")).toContainText("keys are gone");
+    await agency.reload();
+    await expect(agency.locator(".handout")).toContainText("keys are gone", {
+      timeout: 20000,
+    });
+    await expect(button(agency, "Print cards")).toHaveCount(0);
+
+    const donor = await open("donor", phone);
+    await donor.goto(base + "/?receipt=" + program);
+    await expect(donor.locator(".event .claim")).toHaveCount(3, {
+      timeout: 45000,
+    });
+    await expect(donor.locator(".event .payment")).toHaveCount(2);
+    const totals = [each * 21, each * 2.2, each * 0.8, 0].map((n) =>
+      (Math.round(n * 1e7) / 1e7).toLocaleString("en-US"),
+    );
+    await expect(donor.locator(".sheet .success")).toContainText(
+      totals.join(" + ") + " = " + (each * 24).toLocaleString("en-US"),
+    );
+    const seen = await donor.locator("body").innerText();
+    for (const word of private_) assert(!seen.includes(word));
+    await shot(donor, "10-donor");
+    assert.deepEqual(errors, []);
+    log("donor totals match", base + "/?receipt=" + program);
+  } catch (e) {
+    console.log(asset, e.message, errors);
+    for (const [who, p] of pages) {
+      const text = await p.evaluate(() => document.body.innerText);
+      console.log(who, p.url().split("#")[0], text.slice(0, 500));
+      await p.screenshot({ path: `${out}/error-${asset}-${who}.png` });
+    }
+    throw e;
+  }
+}
+try {
+  const results = await Promise.allSettled(
+    (process.argv[2] ? [process.argv[2]] : ["XLM"]).map(run),
+  );
+  for (const r of results) if (r.status === "rejected") throw r.reason;
+} finally {
+  await browser.close();
+}

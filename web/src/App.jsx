@@ -1,30 +1,16 @@
-import xlmRun from "./xlm-run.json";
-import usdcRun from "./usdc-run.json";
 import React, { useEffect, useState } from "react";
 import {
-  ArrowUpRight,
   ArrowRight,
-  Check,
-  ChevronRight,
-  Copy,
-  Download,
-  ExternalLink,
+  Building2,
+  FileCheck2,
   Fingerprint,
   Globe2,
   KeyRound,
-  LoaderCircle,
   LockKeyhole,
   Play,
-  RefreshCw,
-  ShieldCheck,
-  ShoppingBasket,
-  Plane,
-  BriefcaseBusiness,
-  FileCheck2,
-  ScanLine,
-  Wallet,
-  SlidersHorizontal,
   RotateCcw,
+  ShieldCheck,
+  Wallet,
 } from "lucide-react";
 import {
   restore,
@@ -32,25 +18,30 @@ import {
   prepare,
   claim,
   pay,
-  receipt,
   balance,
   merchants,
   explorer,
   evidence,
-  vault,
-  Refusal,
 } from "./ledger";
+import {
+  Approval,
+  Checkout,
+  History,
+  Link,
+  Notice,
+  Sheet,
+  Steps,
+  Ticket,
+  agencyRun,
+  confirmed,
+  explain,
+  recordedRuns,
+  short,
+  show,
+} from "./ui";
+import Agency from "./Agency";
+import Household from "./Household";
 
-const short = (s) => s.slice(0, 6) + "…" + s.slice(-5);
-function show(n) {
-  if (!/^\d+(\.\d*)?$/.test(String(n))) return "—";
-  const [whole, decimal] = String(n).split(".");
-  const tail = decimal?.replace(/0+$/, "");
-  return (
-    BigInt(whole || "0").toLocaleString("en-US") + (tail ? "." + tail : "")
-  );
-}
-const tx = (hash) => explorer + "/tx/" + hash;
 const repo = "https://github.com/JahanzaibMohsin9/SovereignRail";
 const steps = [
   "Fund program",
@@ -58,217 +49,6 @@ const steps = [
   "Pay merchant",
   "Verify receipt",
 ];
-function Link({ href, children }) {
-  return (
-    <a href={href} target="_blank" rel="noreferrer">
-      {children} <ArrowUpRight size={15} />
-    </a>
-  );
-}
-function Ticket({ s, asset, amount, stipend, claimed }) {
-  return (
-    <div className="ticket">
-      <svg
-        viewBox="0 0 500 260"
-        aria-hidden="true"
-        preserveAspectRatio="xMidYMid slice"
-      >
-        <defs>
-          <linearGradient id="foil">
-            <stop stopColor="#a1efd0" />
-            <stop offset="1" stopColor="#e4ff80" />
-          </linearGradient>
-        </defs>
-        {Array.from({ length: 47 }, (_, i) => (
-          <path
-            key={i}
-            d={`M ${140 + i * 3} 320 C ${40 + i * 6} ${160 - i * 5} ${590 - i * 7} ${285 + i * 3} ${428 + i * 3} -45`}
-            fill="none"
-            stroke="url(#foil)"
-            strokeWidth="1.25"
-            opacity=".64"
-          />
-        ))}
-      </svg>
-      <div className="between">
-        <span className="mono">
-          <ScanLine size={20} /> {stipend ? "WORK BENEFIT" : "RELIEF VOUCHER"}
-        </span>
-        <span className="badge">
-          {claimed ? "Issued" : s?.owner ? "Ready to claim" : "Preview"}
-        </span>
-      </div>
-      <div className="value">
-        {show(amount)} <span>{asset}</span>
-      </div>
-      <div className="ticketfoot">
-        <div>
-          <small>{claimed ? "Available to spend" : "Voucher value"}</small>
-          <strong>{stipend ? "Travel & software" : "Food & medicine"}</strong>
-        </div>
-        <div className="barcode" />
-      </div>
-    </div>
-  );
-}
-function Sheet({ id, log = [], refresh = 0 }) {
-  const recorded = [xlmRun, usdcRun].find(
-    (r) => r.receipt.program === String(id),
-  );
-  if (!log.length && recorded) log = recorded.log;
-  const [data, setData] = useState(),
-    [error, setError] = useState(""),
-    [again, reload] = useState(0),
-    [copied, copy] = useState(false);
-  useEffect(() => {
-    let active = true;
-    setData(null);
-    setError("");
-    receipt(id)
-      .then((r) => {
-        if (active) setData(r);
-      })
-      .catch((e) => {
-        if (active) setError(e.message);
-      });
-    return () => {
-      active = false;
-    };
-  }, [id, again, refresh]);
-  const url = location.origin + "/?receipt=" + id;
-  const rows = data
-    ? [
-        ["Unclaimed", data.unclaimed],
-        ["In vouchers", data.outstanding],
-        ["Paid to merchants", data.settled],
-        ["Returned", data.returned],
-      ]
-    : [];
-  return (
-    <section className="sheet panel">
-      <div className="between">
-        <span className="eyebrow">
-          <FileCheck2 size={18} /> DONOR RECEIPT
-        </span>
-        <button className="plain" onClick={() => reload(again + 1)}>
-          <RefreshCw size={15} /> Refresh
-        </button>
-      </div>
-      <h2>Program #{id}</h2>
-      {error ? (
-        <p role="alert">
-          {error} · Live data unavailable.{" "}
-          <a href="/?replay">View saved evidence</a>
-        </p>
-      ) : !data ? (
-        <p role="status">Reading Stellar Testnet…</p>
-      ) : (
-        <>
-          <p>
-            {data.name} ·{" "}
-            {data.paused
-              ? "Paused"
-              : data.expires * 1000 < Date.now()
-                ? "Claims closed"
-                : "Open"}{" "}
-            · Ledger {data.ledger}
-          </p>
-          <div className="total">
-            {show(data.funded)} {data.asset} <small>funded</small>
-          </div>
-          <div className="bar">
-            {rows.map(([key, v]) => (
-              <i key={key} style={{ flex: Number(v) }} />
-            ))}
-          </div>
-          {rows.map(([key, v]) => (
-            <div key={key} className="row">
-              <span>
-                <i />
-                {key}
-              </span>
-              <b>
-                {show(v)} {data.asset}
-              </b>
-            </div>
-          ))}
-          <p className="success">
-            <Check size={18} /> {rows.map(([, v]) => show(v)).join(" + ")} ={" "}
-            {show(data.funded)} {data.asset}
-          </p>
-          <p>
-            {data.claims} {data.claims === "1" ? "claim" : "claims"} ·{" "}
-            {data.payments} {data.payments === "1" ? "payment" : "payments"} ·{" "}
-            {data.threshold} of {data.guardians} guardians
-          </p>
-          <p>
-            Eligible categories ·{" "}
-            {[
-              "Food",
-              "Medicine",
-              "Shelter",
-              "Education",
-              "Software",
-              "Travel",
-              "Wellness",
-              "General",
-            ]
-              .filter((_, i) => data.allowed & (1 << i))
-              .join(", ")}
-          </p>
-          <div className="actions">
-            <button
-              className="primary"
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(url);
-                  copy(true);
-                } catch {
-                  prompt("Receipt address", url);
-                }
-              }}
-            >
-              <Copy size={16} />
-              {copied ? "Link copied" : "Copy public link"}
-            </button>
-            <a
-              className="outline"
-              download={"program-" + id + ".json"}
-              href={
-                "data:application/json;charset=utf-8," +
-                encodeURIComponent(JSON.stringify(data, null, 2))
-              }
-            >
-              <Download size={16} /> Export JSON
-            </a>
-          </div>
-          <p className="note">
-            Read directly from{" "}
-            <Link href={explorer + "/contract/" + vault}>
-              vault {short(vault)}
-            </Link>
-            . Totals reflect merchant settlement. They cannot establish which
-            items were delivered.
-          </p>
-          {!!log.length && <History log={log} />}
-        </>
-      )}
-    </section>
-  );
-}
-function History({ log }) {
-  return (
-    <div className="history">
-      <h3>Confirmed on Testnet</h3>
-      {log.map((t) => (
-        <div className="between" key={t.hash}>
-          <span>{t.label}</span>
-          <Link href={tx(t.hash)}>Ledger {t.ledger}</Link>
-        </div>
-      ))}
-    </div>
-  );
-}
 function Replay() {
   const log = Object.entries({
     fund_program_1001_cap84_muxed: "Pool funded",
@@ -280,8 +60,25 @@ function Replay() {
     const t = evidence.find((t) => t.step === step);
     return { label, hash: t.txHash, ledger: t.ledger };
   });
+  const agency = agencyRun.receipt;
   return (
     <>
+      <section className="sheet panel">
+        <div className="eyebrow">AGENCY RUN · DEC 21, 2026</div>
+        <h2>{agencyRun.households} households, one private list</h2>
+        <p>
+          A sample list was committed to one root. Three separate browser
+          profiles opened their claim links and claimed. A copied card and an
+          altered card were refused.
+        </p>
+        <p>
+          {show(agency.unclaimed)} unclaimed + {show(agency.outstanding)} in
+          vouchers + {show(agency.settled)} paid = {show(agency.funded)}{" "}
+          {agency.asset}
+        </p>
+        <Link href={"/?receipt=" + agency.program}>Open the donor receipt</Link>
+        <History log={agencyRun.log} />
+      </section>
       <section className="sheet panel">
         <div className="eyebrow">SAVED EVIDENCE · DEC 21, 2026</div>
         <h2>Two verified purchases</h2>
@@ -293,7 +90,7 @@ function Replay() {
         <a className="primary" href="/demo.mp4">
           <Play size={16} /> Watch the 69-second walkthrough
         </a>
-        {[xlmRun, usdcRun].map(({ receipt: r, log }) => (
+        {recordedRuns.map(({ receipt: r, log }) => (
           <div className="record" key={r.asset}>
             <h3>
               {r.asset} ·{" "}
@@ -397,41 +194,17 @@ function Walkthrough() {
         await pay(current, merchants[shop].address, amount);
       }
       await sync(current);
-      const last = current.log.at(-1);
-      setMsg({
-        kind: "success",
-        text:
-          last.label + " confirmed in " + (last.ms / 1000).toFixed(1) + " s",
-        hash: last.hash,
-      });
+      setMsg(confirmed(current.log.at(-1)));
     } catch (e) {
       if (current) await sync(current).catch(() => setAvailable(null));
-      const rejected = e instanceof Refusal && [13, 16, 17, 9].includes(e.code);
-      setMsg({
-        kind: rejected ? "blocked" : "error",
-        text: rejected
-          ? e.message + ". Simulation rejected. No funds moved."
-          : e.name === "NotAllowedError"
-            ? "Authorization cancelled. Try again or use a browser key in a new session."
-            : e.message,
-      });
+      setMsg(explain(e));
     } finally {
       setBusy("");
     }
   }
   return (
     <>
-      <div className="steps">
-        {steps.map((name, i) => (
-          <div
-            key={name}
-            className={i === step ? "active" : i < step ? "done" : ""}
-          >
-            <span>{i < step ? <Check size={15} /> : i + 1}</span>
-            {name}
-          </div>
-        ))}
-      </div>
+      <Steps names={steps} step={step} />
       <div className="columns">
         <section className="panel task">
           {view ? (
@@ -484,17 +257,7 @@ function Walkthrough() {
                   ))}
                 </div>
                 <b>Purchase approval</b>
-                <div className="choice">
-                  <button
-                    aria-pressed={!method}
-                    onClick={() => setMethod(false)}
-                  >
-                    <KeyRound size={16} /> Browser key
-                  </button>
-                  <button aria-pressed={method} onClick={() => setMethod(true)}>
-                    <Fingerprint size={17} /> Passkey
-                  </button>
-                </div>
+                <Approval passkey={method} onChange={setMethod} />
                 <details>
                   <summary>Program options</summary>
                   <label>
@@ -515,6 +278,14 @@ function Walkthrough() {
                 {s ? "Resume setup" : "Start live demo"}
                 <ArrowRight size={18} />
               </button>
+              <a className="handoff" href="/?agency">
+                <Building2 size={20} />
+                <span>
+                  <b>Running a program for many households?</b>
+                  <small>Import a list and hand out private claim cards.</small>
+                </span>
+                <ArrowRight size={18} />
+              </a>
               {fresh && (
                 <button className="plain" onClick={() => location.reload()}>
                   Return to previous session
@@ -567,40 +338,16 @@ function Walkthrough() {
                 <RotateCcw size={15} /> Try duplicate claim
               </button>
               <fieldset disabled={!!busy}>
-                <div className="shops">
-                  {merchants.map((m, i) => {
-                    const Icon = [
-                      ShoppingBasket,
-                      ShieldCheck,
-                      BriefcaseBusiness,
-                      Plane,
-                    ][i];
-                    return (
-                      <button
-                        key={m.address}
-                        aria-pressed={shop === i}
-                        onClick={() => {
-                          setShop(i);
-                          setMsg(null);
-                        }}
-                      >
-                        <Icon size={17} />
-                        {["Grocer", "Pharmacy", "Software", "Airline"][i]}
-                      </button>
-                    );
-                  })}
-                </div>
-                <label htmlFor="amount">{merchants[shop].name}</label>
-                <div className="amount">
-                  <input
-                    id="amount"
-                    aria-label="Payment amount"
-                    value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
-                    inputMode="decimal"
-                  />
-                  {asset}
-                </div>
+                <Checkout
+                  shop={shop}
+                  onShop={(i) => {
+                    setShop(i);
+                    setMsg(null);
+                  }}
+                  amount={amount}
+                  onAmount={setAmount}
+                  asset={asset}
+                />
               </fieldset>
               <button
                 className={paid ? "outline wide" : "primary wide"}
@@ -624,19 +371,7 @@ function Walkthrough() {
               )}
             </>
           )}
-          {busy ? (
-            <div role="status" className="notice">
-              <LoaderCircle size={18} className="spin" />
-              {busy}…
-            </div>
-          ) : (
-            msg && (
-              <div role="status" className={"notice " + msg.kind}>
-                {msg.text}
-                {msg.hash && <Link href={tx(msg.hash)}>View</Link>}
-              </div>
-            )
-          )}
+          <Notice busy={busy} msg={msg} />
           {s?.pending && !busy && (
             <button className="plain" onClick={() => run("resume")}>
               Check confirmation
@@ -668,11 +403,14 @@ function Walkthrough() {
         ) : (
           <aside>
             <Ticket
-              s={s}
+              title={stipend ? "WORK BENEFIT" : "RELIEF VOUCHER"}
+              status={
+                claimed ? "Issued" : s?.owner ? "Ready to claim" : "Preview"
+              }
               amount={claimed ? (available ?? "—") : denomination}
               asset={asset}
-              stipend={stipend}
-              claimed={claimed}
+              caption={claimed ? "Available to spend" : "Voucher value"}
+              purpose={stipend ? "Travel & software" : "Food & medicine"}
             />
             <section className="panel context">
               <h3>{s ? "Program #" + s.program : "How the demo works"}</h3>
@@ -738,7 +476,10 @@ function Walkthrough() {
 export default function App() {
   const q = new URLSearchParams(location.search);
   const id = q.get("receipt");
-  const replay = q.has("replay");
+  const page = ["receipt", "replay", "agency", "claim", "voucher"].find((k) =>
+    q.has(k),
+  );
+  const household = page === "claim" || page === "voucher";
   return (
     <>
       <header>
@@ -750,17 +491,25 @@ export default function App() {
             </span>
             SovereignRail
           </a>
-          <div className="tabs">
-            <a href="/" aria-current={!id && !replay}>
-              Live demo
-            </a>
-            <a href={"/?receipt=" + xlmRun.receipt.program} aria-current={!!id}>
-              Donor receipt
-            </a>
-            <a href="/?replay" aria-current={replay}>
-              Evidence
-            </a>
-          </div>
+          {!household && (
+            <div className="tabs">
+              <a href="/" aria-current={!page}>
+                Live demo
+              </a>
+              <a href="/?agency" aria-current={page === "agency"}>
+                Agency
+              </a>
+              <a
+                href={"/?receipt=" + agencyRun.receipt.program}
+                aria-current={page === "receipt"}
+              >
+                Donor receipt
+              </a>
+              <a href="/?replay" aria-current={page === "replay"}>
+                Evidence
+              </a>
+            </div>
+          )}
           <span className="network">
             <i />
             Testnet
@@ -768,14 +517,18 @@ export default function App() {
         </nav>
       </header>
       <main>
-        {id ? (
+        {page === "receipt" ? (
           /^[0-9]{1,19}$/.test(id) ? (
             <Sheet id={id} />
           ) : (
             <p>Invalid program number.</p>
           )
-        ) : replay ? (
+        ) : page === "replay" ? (
           <Replay />
+        ) : page === "agency" ? (
+          <Agency />
+        ) : household ? (
+          <Household saved={q.get("voucher")} />
         ) : (
           <Walkthrough />
         )}

@@ -2,7 +2,7 @@
 
 **Verifiable aid vouchers on Stellar Testnet** · Stellar Hacks Full Orbit
 
-[Start the live demo](https://sovereignrail.vercel.app/) · [Watch the 69-second walkthrough](https://sovereignrail.vercel.app/demo.mp4) · [Check a donor receipt](https://sovereignrail.vercel.app/?receipt=117303865044621) · [View saved evidence](https://sovereignrail.vercel.app/?replay)
+[Start the live demo](https://sovereignrail.vercel.app/) · [Run a program as an agency](https://sovereignrail.vercel.app/?agency) · [Watch the 69-second walkthrough](https://sovereignrail.vercel.app/demo.mp4) · [Check a donor receipt](https://sovereignrail.vercel.app/?receipt=117303865044621) · [View saved evidence](https://sovereignrail.vercel.app/?replay)
 
 A relief agency needs to account for a grocery grant without publishing its household registry. SovereignRail lets a recipient prove eligibility, claim once per credential each round and approve purchases at eligible merchants. A donor can reconcile the whole program independently from the Stellar vault.
 
@@ -20,12 +20,27 @@ This is a Testnet prototype with synthetic enrollment. No real funds, household 
 
 The sponsor pays all network fees. Friendbot, Testnet liquidity and RPC availability can vary. Resume a pending setup in the same browser. If the network is unavailable, the [recording](web/public/demo.mp4) and saved transaction logs document completed runs. The recording shows an earlier vault, before the nullifier and proof fixes described in the [architecture guide](docs/ARCHITECTURE.md#privacy-and-limitations).
 
+## Run a program for many households
+
+Open **Agency** to play the organization that keeps the list.
+
+1. Set the voucher amount, the shops it covers and the claim period.
+2. Import a CSV, paste from a spreadsheet or choose **Use a sample list**. The sample has a repeated household for you to catch. A program holds up to 256.
+3. Select **Fund and publish**. The browser commits the whole list to one 32-byte root and funds one voucher per household. Names and references are not uploaded.
+4. Select **Show card**, then **Open as household**, or scan the QR code with a phone if the site is on a public address. Claim and pay there. The console updates from the ledger.
+5. Open the same card in another browser profile. It is refused as already used.
+6. Open **Donor receipt**. It shows each claim as an anonymous marker beside totals that reconcile, with no household names.
+
+The claim key travels after the `#` in the link, which browsers do not send to a server. Anyone holding a card can claim it, so treat cards like cash. The agency creates the keys, so its browser could match claims to names until it selects **Delete claim keys**. Exported or printed copies keep that ability. See [what stays private](docs/ARCHITECTURE.md#privacy-and-limitations).
+
 ## Verify the results
 
 | Testnet evidence from December 21, 2026 | Claim | Settlement | Recipient balance |
 | --- | --- | --- | --- |
 | [XLM · browser signing key](web/src/xlm-run.json) | [50 XLM](https://stellar.expert/explorer/testnet/tx/c7c2b356f138c9d621c5e193969c0e8e9b1aa146e9b627a9c7eb86c7586e4a0b) | [20 XLM](https://stellar.expert/explorer/testnet/tx/88d2926e2871fb63c19b4c523b8d3d34485a3e615570eb724f35c172f073ccfd) | [30 XLM](https://sovereignrail.vercel.app/?receipt=117303865044621) |
 | [USDC · WebAuthn virtual authenticator](web/src/usdc-run.json) | [0.50 USDC](https://stellar.expert/explorer/testnet/tx/827141049cb9c9e2805c08e448d7075427a1b1018905817a52bc931295712dbb) | [0.20 USDC](https://stellar.expert/explorer/testnet/tx/733fede22213986b31f111bdc1e13686cdffedcd83b25c97c378e9ec581f9005) | [0.30 USDC](https://sovereignrail.vercel.app/?receipt=15949079461317) |
+
+The [agency run](web/src/agency-run.json) committed 24 sample households to [one root](https://stellar.expert/explorer/testnet/tx/e650003038a68bc79c5830844a837415ce8cd3bca6cd7a9de4872dbda01e4769). Three separate browser profiles claimed ([first](https://stellar.expert/explorer/testnet/tx/15232d56888abc1bfa266e84db937cee7b46487eea750106154e4d551e5aa3e5), [second](https://stellar.expert/explorer/testnet/tx/9edf6157cf78e57aec745c35d72d73d69cb6015e3d09ab6ece79cc59a480dba4), [third](https://stellar.expert/explorer/testnet/tx/9eb78c49ea938807db7b44aed57ba2636a331cd35220f57ab1c740b6d0eb9354)) and two paid a grocer. Its [donor receipt](https://sovereignrail.vercel.app/?receipt=57971137823623) reads 1,050 + 110 + 40 + 0 = 1,200 XLM.
 
 - [Vault on Stellar Expert](https://stellar.expert/explorer/testnet/contract/CAHQNMDENYFALZCWCCTDS6VHWLOPTUVKXPGESGXZR33J3HBEMENM3BOI) · `CAHQNMDENYFALZCWCCTDS6VHWLOPTUVKXPGESGXZR33J3HBEMENM3BOI`
 - [Smart account WASM upload](https://stellar.expert/explorer/testnet/tx/3195037dc69075d15b98355ad8d697433b0cb811a8b51eaa6025f1a08ceaf9bb) · Each visitor deploys their own instance from [this configuration](web/src/judge.json).
@@ -49,10 +64,11 @@ cargo test --locked
 npm ci --prefix relayer
 npm test --prefix relayer
 npm run build --prefix web
+npm run test:unit --prefix web
 npm run test:smoke --prefix web
 ```
 
-The smoke test uses installed Google Chrome. With the development app running, `npm run test:live --prefix web` opens two isolated browsers, exercises XLM and USDC, checks refusal paths, reloads the sessions and verifies receipts in new mobile-sized contexts. **This test creates new Testnet programs and transactions.** Set `BASE_URL` to test another deployment. Set `CHROME=chromium` to use a Playwright-managed Chromium installation.
+The smoke test uses installed Google Chrome. With the development app running, `npm run test:live --prefix web` opens two isolated browsers, exercises XLM and USDC, checks refusal paths, reloads the sessions and verifies receipts in new mobile-sized contexts. `npm run test:agency --prefix web` publishes a 24-household list, reloads halfway, claims from three browser profiles, tries a copied and an altered card, and checks that no request contains a name, reference or claim key. Add `-- USDC` for the USDC version. **Both tests create new Testnet programs and transactions.** Set `BASE_URL` to test another deployment. Set `CHROME=chromium` to use a Playwright-managed Chromium installation.
 
 ## Why this workflow
 

@@ -34,4 +34,5 @@ jobs:
       - run: rustup target add wasm32-unknown-unknown
       - run: npm ci --prefix relayer && npm test --prefix relayer
       - run: npm ci --prefix web && npm run build --prefix web
+      - run: npm run test:unit --prefix web
       - run: npm run test:smoke --prefix web

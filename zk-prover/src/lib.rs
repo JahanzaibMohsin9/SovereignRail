@@ -25,6 +25,8 @@ use poseidon_constants::{MDS, ROUND_CONSTANTS};
 
 #[cfg(target_arch = "wasm32")]
 mod browser;
+mod request;
+pub use request::{handle, Request};
 
 /// Depth of the eligibility Merkle tree (2^8 = 256 leaves per cohort; constant O(1) on-chain verify cost).
 pub const MERKLE_DEPTH: usize = 8;
@@ -88,8 +90,7 @@ fn hash2_var(left: &FpVar<Fr>, right: &FpVar<Fr>) -> Result<FpVar<Fr>, Synthesis
             let x4 = x.square()?.square()?;
             *x = &x4 * &*x;
         }
-        state = [0, 1, 2]
-            .map(|i| (0..3).fold(FpVar::zero(), |acc, j| acc + &state[j] * mds[i][j]));
+        state = [0, 1, 2].map(|i| (0..3).fold(FpVar::zero(), |acc, j| acc + &state[j] * mds[i][j]));
     }
     let [out, _, _] = state;
     Ok(out)
@@ -470,13 +471,17 @@ mod test {
     #[test]
     fn hash_matches_circom_poseidon() {
         // circomlib Poseidon([1, 2])
-        let expected = "7853200120776062878684798364095072458815029376092732009249414926327459813530";
+        let expected =
+            "7853200120776062878684798364095072458815029376092732009249414926327459813530";
         assert_eq!(hash2(Fr::from(1u64), Fr::from(2u64)).to_string(), expected);
 
         let cs = ConstraintSystem::<Fr>::new_ref();
         let l = FpVar::new_witness(cs.clone(), || Ok(Fr::from(1u64))).unwrap();
         let r = FpVar::new_witness(cs.clone(), || Ok(Fr::from(2u64))).unwrap();
-        assert_eq!(hash2_var(&l, &r).unwrap().value().unwrap().to_string(), expected);
+        assert_eq!(
+            hash2_var(&l, &r).unwrap().value().unwrap().to_string(),
+            expected
+        );
         assert!(cs.is_satisfied().unwrap());
     }
 

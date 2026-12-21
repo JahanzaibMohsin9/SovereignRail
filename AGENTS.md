@@ -7,7 +7,7 @@ Quick operational reference for developers, hackathon judges, and automated agen
 - `contracts/passkey-account/` — Custom Soroban Smart Account (`CustomAccountInterface`) with WebAuthn `secp256r1` passkey auth and bounded delegated session keys (CAP-71-01/02).
 - `zk-prover/` — Rust BN254 Groth16 Poseidon Merkle eligibility prover (`ark-bn254`, `ark-groth16`) and FIPS 204 ML-DSA-87 guardian signer (`fips204`).
 - `relayer/` — Optional read-only loopback API, local governance CLI and Testnet deployment tools.
-- `web/` — Standalone React 19 + Vite judge walkthrough with browser proving, sponsored XLM and USDC checkout and public donor receipts.
+- `web/` — Standalone React 19 + Vite judge walkthrough with browser proving, sponsored XLM and USDC checkout, public donor receipts, and an agency console (`/?agency`) that turns a household list into private claim cards.
 - `deployment.testnet.json` — Public manifest of live Stellar Testnet Contract IDs, `W...` muxed addresses, and verified transaction hashes.
 
 ## Verification Commands
@@ -30,6 +30,7 @@ npm ci --prefix web
 npm run dev --prefix web
 # In another terminal, with Chrome installed
 npm run test:live --prefix web
+npm run test:agency --prefix web
 ```
 
 ## Security & Scope Notes

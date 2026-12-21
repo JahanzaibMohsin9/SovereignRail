@@ -14,10 +14,12 @@ import {
   xdr,
 } from "@stellar/stellar-sdk";
 import { Buffer } from "buffer";
-import { get, set } from "idb-keyval";
+import { del, get, set } from "idb-keyval";
 import config from "./judge.json";
 import manifest from "../../deployment.testnet.json";
 import { enroll, signWith, token, hex } from "./identity";
+import { ask } from "./prover";
+import { credential, newSeed } from "./roster";
 export const vault = config.vault;
 export const merchants = manifest.merchants;
 export const evidence = manifest.verifiedTransactions;
@@ -40,7 +42,14 @@ const raw = (h) => Buffer.from(h, "hex");
 const bhex = (h) => bytes(raw(h));
 const call = (method, ...args) => new Contract(vault).call(method, ...args);
 const storage = "demo-" + vault;
+const agencyStorage = "agency-" + vault;
+const voucherStorage = (program, index) =>
+  ["voucher", vault, program, index].join("-");
 export const restore = () => get(storage);
+export const restoreAgency = () => get(agencyStorage);
+export const forgetAgency = () => del(agencyStorage);
+export const restoreVoucher = (program, index) =>
+  get(voucherStorage(program, index));
 const messages = {
   5: "Program not found",
   6: "Invalid amount",
@@ -115,10 +124,23 @@ async function read(op) {
   const sim = await simulate(await build(merchants[0].address, [op]));
   return { result: scValToNative(sim.result.retval), ledger: sim.latestLedger };
 }
-export async function receipt(id) {
-  const { result: p, ledger } = await read(call("get_program", u64(id)));
-  const asset = p.token === xlm ? "XLM" : p.token === sac ? "USDC" : null;
+const units = (n) =>
+  String(n / 10000000n) + "." + String(n % 10000000n).padStart(7, "0");
+export function stroops(amount) {
+  if (!/^\d{1,5}(\.\d{1,7})?$/.test(amount) || Number(amount) <= 0)
+    throw Error("Enter a positive amount with up to 7 decimal places.");
+  const [whole, fraction = ""] = amount.split(".");
+  return BigInt(whole) * 10000000n + BigInt(fraction.padEnd(7, "0"));
+}
+async function getProgram(id) {
+  const { result, ledger } = await read(call("get_program", u64(id)));
+  const asset =
+    result.token === xlm ? "XLM" : result.token === sac ? "USDC" : null;
   if (!asset) throw Error("Unknown program asset");
+  return { p: result, ledger, asset };
+}
+export async function receipt(id) {
+  const { p, ledger, asset } = await getProgram(id);
   const funded = p.total_funded,
     paid = p.total_redeemed,
     returned = p.total_clawed_back;
@@ -126,8 +148,6 @@ export async function receipt(id) {
     available = funded - p.total_claimed - returned;
   if ([available, unspent, paid, returned].some((n) => n < 0n))
     throw Error("Inconsistent program balances");
-  const fmt = (n) =>
-    String(n / 10000000n) + "." + String(n % 10000000n).padStart(7, "0");
   return {
     network: "Stellar Testnet",
     vault,
@@ -137,19 +157,77 @@ export async function receipt(id) {
     token: p.token,
     name: p.name,
     allowed: Number(p.allowed_categories),
+    voucher: units(p.denomination),
+    // The pool can never pay out more vouchers than this.
+    capacity: String((funded - returned) / p.denomination),
+    created: Number(p.created_at),
     paused: p.paused,
     expires: Number(p.expires_at),
-    funded: fmt(funded),
-    unclaimed: fmt(available),
-    outstanding: fmt(unspent),
-    settled: fmt(paid),
-    returned: fmt(returned),
+    funded: units(funded),
+    unclaimed: units(available),
+    outstanding: units(unspent),
+    settled: units(paid),
+    returned: units(returned),
     claims: String(p.claims_count),
     payments: String(p.redemptions_count),
     epoch: String(p.epoch),
     threshold: p.pqc_threshold,
     guardians: p.pqc_signers.length,
   };
+}
+/**
+ * Claims and payments for one program, as any member of the public sees them.
+ * Stellar RPC keeps about a week of events.
+ */
+export async function activity(id, created) {
+  const h = await retryTransport(() => server.getHealth());
+  const latestTime = Number(h.latestLedgerCloseTime),
+    oldestTime = Number(h.oldestLedgerCloseTime);
+  const pace =
+    (latestTime - oldestTime) / (h.latestLedger - h.oldestLedger) || 5;
+  const guess = h.latestLedger - Math.ceil((latestTime - created) / pace) - 120;
+  const filters = [
+    {
+      type: "contract",
+      contractIds: [vault],
+      topics: [["*", u64(id).toXDR("base64"), "**"]],
+    },
+  ];
+  const events = [];
+  let page = { startLedger: Math.max(h.oldestLedger + 5, guess) };
+  for (let i = 0; i < 16; i++) {
+    const res = await retryTransport(() =>
+      server.getEvents({ ...page, filters, limit: 100 }),
+    );
+    for (const e of res.events) {
+      const kind = scValToNative(e.topic[0]),
+        value = scValToNative(e.value);
+      const base = { id: e.id, hash: e.txHash, ledger: e.ledger };
+      if (kind === "zk_voucher_claimed_event")
+        events.push({
+          ...base,
+          kind: "claim",
+          marker: hex(value.nullifier),
+          amount: units(value.denomination),
+          time: Number(value.timestamp),
+        });
+      if (kind === "voucher_redeemed_event") {
+        const shop = scValToNative(e.topic[2]);
+        events.push({
+          ...base,
+          kind: "payment",
+          merchant: merchants.find((m) => m.address === shop)?.name || shop,
+          amount: units(value.amount),
+          time: Number(value.timestamp),
+        });
+      }
+    }
+    if (!res.cursor || res.cursor === page.cursor) break;
+    if (Number(BigInt(res.cursor.split("-")[0]) >> 32n) >= res.latestLedger - 1)
+      break;
+    page = { cursor: res.cursor };
+  }
+  return { events: events.reverse(), partial: guess < h.oldestLedger };
 }
 export async function balance(s) {
   const { result } = await read(
@@ -158,10 +236,10 @@ export async function balance(s) {
   return Number(result) / 1e7;
 }
 const save = async (s) => {
-  await set(storage, s);
+  await set(s.store || storage, s);
   return s;
 };
-async function confirm(hash) {
+async function confirm(hash, started) {
   for (let i = 0; i < 45; i++) {
     const res = await retryTransport(() => server.getTransaction(hash));
     if (res.status === "SUCCESS")
@@ -174,13 +252,18 @@ async function confirm(hash) {
       throw Object.assign(Error("Transaction failed on Stellar. " + hash), {
         failed: true,
       });
+    // Transactions are valid for 150 seconds, so this one can no longer land.
+    if (res.status === "NOT_FOUND" && Date.now() - started > 210000)
+      throw Object.assign(Error("The transaction expired. Please try again."), {
+        failed: true,
+      });
     await wait(1400);
   }
   throw Error("Confirmation pending. Resume to check this transaction.");
 }
 async function finish(s) {
   const { hash, label, started } = s.pending;
-  const result = await confirm(hash).catch(async (e) => {
+  const result = await confirm(hash, started).catch(async (e) => {
     if (e.failed) {
       delete s.pending;
       await save(s);
@@ -232,145 +315,278 @@ async function send(s, label, ops, { classic = false, approve = false } = {}) {
     tx = rpc.assembleTransaction(tx, sim).build();
   }
   tx.sign(sponsor);
-  const started = Date.now();
+  // Saved before sending, so a closed tab can still find this transaction.
+  s.pending = { label, hash: hex(tx.hash()), started: Date.now() };
+  await save(s);
   // Identical signed envelope and sequence on retries, never a second purchase.
   const r = await retryTransport(() => server.sendTransaction(tx));
-  if (!["PENDING", "DUPLICATE"].includes(r.status))
+  if (!["PENDING", "DUPLICATE"].includes(r.status)) {
+    delete s.pending;
+    await save(s);
     throw Error(
       "Stellar returned " + r.status + ". Check your connection and retry.",
     );
-  s.pending = { label, hash: r.hash, started };
-  await save(s);
+  }
   await finish(s);
 }
-function prove(s) {
-  return new Promise((resolve, reject) => {
-    const worker = new Worker(new URL("./proof.worker.js", import.meta.url), {
-      type: "module",
-    });
-    worker.onerror = (e) => {
-      worker.terminate();
-      reject(Error(e.message || "Prover failed to start"));
-    };
-    worker.onmessage = ({ data }) => {
-      worker.terminate();
-      data.error ? reject(Error(data.error)) : resolve(data);
-    };
-    worker.postMessage({
-      digest: config.parameters,
-      request: {
-        secret: s.secret,
-        salt: s.salt,
-        program: s.program,
-        denomination: s.denomination,
-        recipient: s.owner,
-      },
-    });
-  });
+function sponsorAccount() {
+  const sponsor = Keypair.random();
+  return { sponsor: sponsor.secret(), source: sponsor.publicKey() };
 }
+const programId = () => parseInt(token().slice(0, 12), 16);
 export async function begin(asset, passkey, stipend = false) {
   const identity = await enroll(passkey);
-  const sponsor = Keypair.random();
   return save({
-    program: parseInt(token().slice(0, 12), 16),
+    ...sponsorAccount(),
+    program: programId(),
     asset,
     stipend,
     identity,
-    sponsor: sponsor.secret(),
-    source: sponsor.publicKey(),
     secret: token(),
     salt: token(),
+    index: 0,
+    siblings: [],
+    epoch: 1,
     denomination: asset === "USDC" ? 5000000 : 500000000,
     log: [],
   });
 }
 const done = (s, label) => s.log.some((t) => t.label === label);
+
+// Setup steps. Each one is skipped when the saved session already has it.
+async function readySponsor(s, update) {
+  if (s.ready) return;
+  update("Funding a separate fee sponsor");
+  await fundSponsor(s.source);
+  s.ready = true;
+  await save(s);
+}
+async function deployAccount(s, update) {
+  if (s.owner) return;
+  update("Deploying the recipient account");
+  const i = s.identity;
+  await send(s, "Account", [
+    Operation.createCustomContract({
+      address: new Address(s.source),
+      wasmHash: raw(config.accountWasm),
+      constructorArgs: [
+        bytes(i.publicKey),
+        address(vault),
+        bytes(new TextEncoder().encode(i.origin)),
+        bytes(i.rpHash),
+      ],
+    }),
+  ]);
+}
+async function proveEligibility(s, update) {
+  if (s.proof) return;
+  update("Proving eligibility in this browser");
+  const { result, ms } = await ask({
+    op: "prove",
+    secret: s.secret,
+    salt: s.salt,
+    index: s.index,
+    siblings: s.siblings,
+    program: s.program,
+    epoch: s.epoch,
+    denomination: s.denomination,
+    recipient: s.owner,
+  });
+  s.proof = result;
+  s.provingMs = ms;
+  delete s.secret;
+  delete s.salt;
+  await save(s);
+}
+async function buyUsdc(s, amount, update) {
+  if (s.asset !== "USDC" || done(s, "Exchange")) return;
+  update("Exchanging test XLM for test USDC");
+  await send(
+    s,
+    "Exchange",
+    [
+      Operation.changeTrust({ asset: usdc }),
+      Operation.pathPaymentStrictReceive({
+        sendAsset: Asset.native(),
+        sendMax: String(Math.ceil(Number(amount) * 10)),
+        destination: s.source,
+        destAsset: usdc,
+        destAmount: amount,
+        path: [],
+      }),
+    ],
+    { classic: true },
+  );
+}
+async function openProgram(s, { name, mode, allowed, root, days }, update) {
+  if (done(s, "Program")) return;
+  update("Registering the eligibility root");
+  await send(s, "Program", [
+    call(
+      "create_program",
+      address(s.source),
+      u64(s.program),
+      sc(name, "string"),
+      u32(mode),
+      address(s.asset === "USDC" ? sac : xlm),
+      i128(s.denomination),
+      u32(allowed),
+      bhex(root),
+      u64(1),
+      u64(Math.floor(Date.now() / 1000) + 86400 * days),
+      xdr.ScVal.scvVec(config.guardians.map(bhex)),
+      u32(2),
+    ),
+  ]);
+}
+async function fundProgram(s, vouchers, update) {
+  if (done(s, "Funding")) return;
+  update("Funding the dedicated program");
+  const id = Buffer.alloc(8);
+  id.writeBigUInt64BE(BigInt(s.program));
+  s.mux = StrKey.encodeMuxedContract(
+    Buffer.concat([Buffer.from(StrKey.decodeContract(vault)), id]),
+  );
+  await send(s, "Funding", [
+    call(
+      "fund_program_muxed",
+      address(s.source),
+      address(s.mux),
+      i128(BigInt(s.denomination) * BigInt(vouchers)),
+    ),
+  ]);
+}
+
+/** Guided demo: one browser plays the agency and its only household. */
 export async function prepare(s, update) {
   if (s.pending) await finish(s);
-  if (!s.ready) {
-    update("Funding a separate fee sponsor");
-    await fundSponsor(s.source);
-    s.ready = true;
+  await readySponsor(s, update);
+  await deployAccount(s, update);
+  await proveEligibility(s, update);
+  await buyUsdc(s, "5", update);
+  await openProgram(
+    s,
+    {
+      name: s.stipend ? "Employee benefit" : "Grocery relief",
+      mode: s.stipend ? 1 : 0,
+      allowed: s.stipend ? 48 : 3,
+      root: s.proof.merkle_root,
+      days: 30,
+    },
+    update,
+  );
+  await fundProgram(s, 10, update);
+  return s;
+}
+
+/** Agency: one credential per household. Names stay in this browser. */
+export function beginAgency({
+  name,
+  asset,
+  amount,
+  allowed,
+  days,
+  households,
+}) {
+  return save({
+    ...sponsorAccount(),
+    store: agencyStorage,
+    program: programId(),
+    name,
+    asset,
+    denomination: Number(stroops(amount)),
+    allowed,
+    days,
+    households: households.map((h) => ({ ...h, seed: newSeed() })),
+    log: [],
+  });
+}
+export async function publish(s, update) {
+  if (s.pending) await finish(s);
+  if (!s.root) {
+    update("Committing households to one root");
+    const { result } = await ask({
+      op: "tree",
+      credentials: s.households.map((h) => credential(h.seed)),
+    });
+    s.households.forEach((h, i) => (h.siblings = result.paths[i]));
+    s.root = result.root;
     await save(s);
   }
-  if (!s.owner) {
-    update("Deploying the recipient account");
-    const i = s.identity;
-    await send(s, "Account", [
-      Operation.createCustomContract({
-        address: new Address(s.source),
-        wasmHash: raw(config.accountWasm),
-        constructorArgs: [
-          bytes(i.publicKey),
-          address(vault),
-          bytes(new TextEncoder().encode(i.origin)),
-          bytes(i.rpHash),
-        ],
-      }),
-    ]);
+  await readySponsor(s, update);
+  const total = BigInt(s.denomination) * BigInt(s.households.length);
+  await buyUsdc(s, units(total), update);
+  await openProgram(s, { ...s, mode: 0 }, update);
+  await fundProgram(s, s.households.length, update);
+  return s;
+}
+/** Delete the claim keys, so this browser can no longer match claims to names. */
+export async function seal(s) {
+  for (const h of s.households) {
+    delete h.seed;
+    delete h.siblings;
   }
-  if (!s.proof) {
-    update("Proving eligibility in this browser");
-    Object.assign(s, await prove(s));
-    delete s.secret;
-    delete s.salt;
-    await save(s);
-  }
-  if (s.asset === "USDC" && !done(s, "Exchange")) {
-    update("Exchanging test XLM for 5 test USDC");
-    await send(
-      s,
-      "Exchange",
-      [
-        Operation.changeTrust({ asset: usdc }),
-        Operation.pathPaymentStrictReceive({
-          sendAsset: Asset.native(),
-          sendMax: "50",
-          destination: s.source,
-          destAsset: usdc,
-          destAmount: "5",
-          path: [],
-        }),
-      ],
-      { classic: true },
-    );
-  }
-  if (!done(s, "Program")) {
-    update("Registering the eligibility root");
-    await send(s, "Program", [
-      call(
-        "create_program",
-        address(s.source),
-        u64(s.program),
-        sc(s.stipend ? "Employee benefit" : "Grocery relief", "string"),
-        u32(s.stipend ? 1 : 0),
-        address(s.asset === "USDC" ? sac : xlm),
-        i128(s.denomination),
-        u32(s.stipend ? 48 : 3),
-        bhex(s.proof.merkle_root),
-        u64(1),
-        u64(Math.floor(Date.now() / 1000) + 86400 * 30),
-        xdr.ScVal.scvVec(config.guardians.map(bhex)),
-        u32(2),
-      ),
-    ]);
-  }
-  if (!done(s, "Funding")) {
-    update("Funding the dedicated program");
-    const id = Buffer.alloc(8);
-    id.writeBigUInt64BE(BigInt(s.program));
-    s.mux = StrKey.encodeMuxedContract(
-      Buffer.concat([Buffer.from(StrKey.decodeContract(vault)), id]),
-    );
-    await send(s, "Funding", [
-      call(
-        "fund_program_muxed",
-        address(s.source),
-        address(s.mux),
-        i128(s.denomination * 10),
-      ),
-    ]);
-  }
+  s.sealed = true;
+  return save(s);
+}
+
+/** Household: check a claim link against the vault before asking for anything. */
+export async function openClaim({ program, index, seed, siblings }) {
+  const { p, asset } = await getProgram(program);
+  const session = {
+    store: voucherStorage(program, index),
+    program,
+    index,
+    siblings,
+    ...credential(seed),
+    name: p.name,
+    asset,
+    denomination: Number(p.denomination),
+    allowed: Number(p.allowed_categories),
+    expires: Number(p.expires_at),
+    epoch: Number(p.epoch),
+    log: [],
+  };
+  const { result } = await ask({
+    op: "inspect",
+    ...credential(seed),
+    index,
+    siblings,
+    program,
+    epoch: session.epoch,
+    denomination: session.denomination,
+  });
+  if (result.root !== hex(p.merkle_root))
+    throw Error("This claim link does not belong to the published list.");
+  const { result: used } = await read(
+    call("is_nullifier_spent", u64(program), bhex(result.nullifier)),
+  );
+  const available = p.total_funded - p.total_claimed - p.total_clawed_back;
+  return {
+    session: { ...session, marker: result.nullifier },
+    problem: used
+      ? "used"
+      : p.paused
+        ? "paused"
+        : session.expires * 1000 < Date.now()
+          ? "closed"
+          : available < p.denomination
+            ? "empty"
+            : null,
+  };
+}
+export async function acceptClaim(session, passkey) {
+  const identity = await enroll(passkey);
+  return save({ ...session, ...sponsorAccount(), identity });
+}
+export async function redeemClaim(s, update) {
+  if (s.pending) await finish(s);
+  if (done(s, "Claim")) return s;
+  await readySponsor(s, update);
+  await deployAccount(s, update);
+  await proveEligibility(s, update);
+  update("Verifying the proof on Stellar");
+  await claim(s);
   return s;
 }
 export async function claim(s) {
@@ -392,10 +608,6 @@ export async function claim(s) {
   ]);
 }
 export async function pay(s, merchant, amount) {
-  if (!/^\d{1,5}(\.\d{1,7})?$/.test(amount) || Number(amount) <= 0)
-    throw Error("Enter a positive amount with up to 7 decimal places.");
-  const [whole, fraction = ""] = amount.split(".");
-  const stroops = BigInt(whole) * 10000000n + BigInt(fraction.padEnd(7, "0"));
   await send(
     s,
     "Payment",
@@ -405,7 +617,7 @@ export async function pay(s, merchant, amount) {
         u64(s.program),
         address(s.owner),
         address(merchant),
-        i128(stroops),
+        i128(stroops(amount)),
       ),
     ],
     { approve: true },

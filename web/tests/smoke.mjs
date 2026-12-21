@@ -25,7 +25,16 @@ try {
     await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   );
   await p.getByText("Evidence", { exact: true }).click();
-  await expect(p.locator(".sheet").first()).toContainText("500 XLM");
+  await expect(p.locator(".sheet").nth(0)).toContainText("= 1,200 XLM");
+  await expect(p.locator(".sheet").nth(1)).toContainText("= 500 XLM");
+  await p.goto("http://127.0.0.1:4199/?agency");
+  await p.getByRole("button", { name: "Add households" }).click();
+  await p.getByRole("button", { name: "Use a sample list" }).click();
+  await p.getByRole("button", { name: "Remove duplicate" }).click();
+  await p.getByRole("button", { name: "Review" }).click();
+  await expect(p.locator(".split")).toContainText("24 household names");
+  await p.goto("http://127.0.0.1:4199/?claim#broken");
+  await expect(p.getByRole("alert")).toContainText("incomplete");
   assert.deepEqual(errors, []);
   console.log("Production UI and offline evidence passed");
 } finally {

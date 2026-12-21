@@ -1,0 +1,112 @@
+{
+  "households": 24,
+  "receipt": {
+    "network": "Stellar Testnet",
+    "vault": "CAHQNMDENYFALZCWCCTDS6VHWLOPTUVKXPGESGXZR33J3HBEMENM3BOI",
+    "program": "57971137823623",
+    "ledger": 6367995,
+    "asset": "XLM",
+    "token": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+    "name": "Riverside flood relief",
+    "allowed": 3,
+    "voucher": "50.0000000",
+    "capacity": "24",
+    "created": 1797863487,
+    "paused": false,
+    "expires": 1800455482,
+    "funded": "1200.0000000",
+    "unclaimed": "1050.0000000",
+    "outstanding": "110.0000000",
+    "settled": "40.0000000",
+    "returned": "0.0000000",
+    "claims": "3",
+    "payments": "2",
+    "epoch": "1",
+    "threshold": 2,
+    "guardians": 3
+  },
+  "log": [
+    {
+      "label": "Program",
+      "hash": "e650003038a68bc79c5830844a837415ce8cd3bca6cd7a9de4872dbda01e4769",
+      "ledger": 6367966
+    },
+    {
+      "label": "Funding",
+      "hash": "50519d30365d998653abb32f1cde08682f6a70dbf8e3cc8da6d6045d14b197d1",
+      "ledger": 6367967
+    },
+    {
+      "label": "Claim",
+      "hash": "15232d56888abc1bfa266e84db937cee7b46487eea750106154e4d551e5aa3e5",
+      "ledger": 6367973
+    },
+    {
+      "label": "Claim",
+      "hash": "9edf6157cf78e57aec745c35d72d73d69cb6015e3d09ab6ece79cc59a480dba4",
+      "ledger": 6367973
+    },
+    {
+      "label": "Payment",
+      "hash": "2a361869a4bd56ffe22ff5c592e3369b14462541a888f1514271fa30794134a7",
+      "ledger": 6367975
+    },
+    {
+      "label": "Claim",
+      "hash": "9eb78c49ea938807db7b44aed57ba2636a331cd35220f57ab1c740b6d0eb9354",
+      "ledger": 6367975
+    },
+    {
+      "label": "Payment",
+      "hash": "c95db77a477a25770c820110930412e7a14d1a42adec3a938f6318a047d391e6",
+      "ledger": 6367978
+    }
+  ],
+  "events": [
+    {
+      "id": "0027350257251688448-0000000001",
+      "hash": "c95db77a477a25770c820110930412e7a14d1a42adec3a938f6318a047d391e6",
+      "ledger": 6367978,
+      "kind": "payment",
+      "merchant": "Amman Fresh Grocer",
+      "amount": "20.0000000",
+      "time": 1797863547
+    },
+    {
+      "id": "0027350244366884864-0000000000",
+      "hash": "9eb78c49ea938807db7b44aed57ba2636a331cd35220f57ab1c740b6d0eb9354",
+      "ledger": 6367975,
+      "kind": "claim",
+      "marker": "1fedbbe5995b836064fcac5aca577f8f5a6a380eea91264b2dfdc558ba2087ea",
+      "amount": "50.0000000",
+      "time": 1797863532
+    },
+    {
+      "id": "0027350244366843904-0000000001",
+      "hash": "2a361869a4bd56ffe22ff5c592e3369b14462541a888f1514271fa30794134a7",
+      "ledger": 6367975,
+      "kind": "payment",
+      "merchant": "Amman Fresh Grocer",
+      "amount": "20.0000000",
+      "time": 1797863532
+    },
+    {
+      "id": "0027350235776970752-0000000000",
+      "hash": "9edf6157cf78e57aec745c35d72d73d69cb6015e3d09ab6ece79cc59a480dba4",
+      "ledger": 6367973,
+      "kind": "claim",
+      "marker": "269cc82bfe5f148efddfd4be678aa565a063a0326e5008695608dd04ecd9dfe5",
+      "amount": "50.0000000",
+      "time": 1797863522
+    },
+    {
+      "id": "0027350235776856064-0000000000",
+      "hash": "15232d56888abc1bfa266e84db937cee7b46487eea750106154e4d551e5aa3e5",
+      "ledger": 6367973,
+      "kind": "claim",
+      "marker": "2f0861be3b2108f5240c670a000b1e39938c117ca8dbbce6786b02900d90b584",
+      "amount": "50.0000000",
+      "time": 1797863522
+    }
+  ]
+}
