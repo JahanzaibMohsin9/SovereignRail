@@ -1,0 +1,51 @@
+{
+  "receipt": {
+    "network": "Stellar Testnet",
+    "vault": "CCAAII6GWCQAIVYZI7DQYCR5UL72WLFM27BJYGF5SQLPNXV6NV6KNBEH",
+    "program": "137039815988595",
+    "ledger": 6360122,
+    "asset": "XLM",
+    "token": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+    "name": "Grocery relief",
+    "allowed": 3,
+    "paused": false,
+    "expires": 1800416218,
+    "funded": "500.0000000",
+    "unclaimed": "450.0000000",
+    "outstanding": "30.0000000",
+    "settled": "20.0000000",
+    "returned": "0.0000000",
+    "claims": "1",
+    "payments": "1",
+    "epoch": "1",
+    "threshold": 2,
+    "guardians": 3
+  },
+  "log": [
+    {
+      "hash": "1406c529714dd515a7a4f1add2ec500e1eb3d3efff1b1c2607bb37e5c700fd84",
+      "ledger": 6360112,
+      "label": "Account"
+    },
+    {
+      "hash": "be3d0dfa1efb90ab73cf4c8dacc23c2d0c3a38d3f81f81f0fdbfc86b53d57d7f",
+      "ledger": 6360113,
+      "label": "Program"
+    },
+    {
+      "hash": "616fd5f4a25b01f52becef9282f01cd452967813be39087477a9ce024378c927",
+      "ledger": 6360114,
+      "label": "Funding"
+    },
+    {
+      "hash": "3b833439a7ff49ff075506d6515ac637ec5ae6f57a460e6b68794755b18fc6cb",
+      "ledger": 6360116,
+      "label": "Claim"
+    },
+    {
+      "hash": "97c930771fea5ffb999ff10f86cbfb1b82dbb2b4e30bc66be33149d9b63b7bfd",
+      "ledger": 6360120,
+      "label": "Payment"
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+[package]
+name = "sovereign-vault"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+soroban-sdk = "30.1.0"
+
+[dev-dependencies]
+soroban-sdk = { version = "30.1.0", features = ["testutils"] }
+zk-prover = { path = "../../zk-prover" }
+ark-bn254 = "0.5"
+ark-groth16 = "0.5"
+ark-ff = "0.5"
+sha2 = "0.10"
+hex = "0.4"

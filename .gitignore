@@ -1,0 +1,43 @@
+# Internal competition research & strategy docs (never commit)
+docs/internal/
+
+# Rust / Soroban
+target/
+**/*.rs.bk
+*.wasm.map
+
+# Node / Web
+node_modules/
+dist/
+build/
+.next/
+.vite/
+*.log
+npm-debug.log*
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+.env.relayer.json
+relayer/data/pk.bin
+*.secret
+*.key
+.stellar/identity/
+
+# ZK build artifacts (keep verifying keys & small circuits tracked as needed)
+circuits/build/
+*.ptau
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+web/public/prover.wasm
+web/public/parameters.bin
+**/test-results/
+**/playwright-report/
+.vercel/
+**/test_snapshots/

@@ -1,0 +1,32 @@
+{
+  "name": "sovereignrail-web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5173",
+    "build": "vite build",
+    "preview": "vite preview --port 4173",
+    "proof": "node scripts/build-proof.mjs",
+    "predev": "npm run proof",
+    "prebuild": "npm run proof",
+    "test:smoke": "node tests/smoke.mjs",
+    "test:live": "node tests/live.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "^5.3.2",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@stellar/stellar-sdk": "^17.5.0",
+    "buffer": "^6.0.3",
+    "idb-keyval": "^6.3.0",
+    "lucide-react": "^0.511.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@vitejs/plugin-react": "^4.5.0",
+    "prettier": "^3.10.3",
+    "vite": "^6.3.5"
+  }
+}

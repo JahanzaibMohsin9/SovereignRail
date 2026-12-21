@@ -1,0 +1,16 @@
+{
+  "name": "sovereignrail-relayer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "deploy:testnet": "node src/deploy-testnet.mjs",
+    "operator": "node src/operator.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "^17.5.0",
+    "express": "^5.1.0"
+  }
+}

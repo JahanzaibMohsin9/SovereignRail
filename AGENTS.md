@@ -1,0 +1,37 @@
+# AGENTS.md — SovereignRail (Stellar Hacks: Full Orbit)
+
+Quick operational reference for developers, hackathon judges, and automated agents inspecting **SovereignRail**.
+
+## Repository Map
+- `contracts/sovereign-vault/` — Soroban Protocol 30 (`soroban-sdk 30.1.0`) vault implementing CAP-80 BN254 Groth16 verification, CAP-84 `MuxedAddress` (`W...`) program funding, CAP-87 M-of-N FIPS 204 ML-DSA-87 governance, CAP-82 `U256` checked utilization math, fixed-denomination zero-XLM claims, and category-restricted merchant redemptions.
+- `contracts/passkey-account/` — Custom Soroban Smart Account (`CustomAccountInterface`) with WebAuthn `secp256r1` passkey auth and bounded delegated session keys (CAP-71-01/02).
+- `zk-prover/` — Rust BN254 Groth16 MiMC-5 Merkle eligibility prover (`ark-bn254`, `ark-groth16`) and FIPS 204 ML-DSA-87 guardian signer (`fips204`).
+- `relayer/` — Optional read-only loopback API, local governance CLI and Testnet deployment tools.
+- `web/` — Standalone React 19 + Vite judge walkthrough with browser proving, sponsored XLM and USDC checkout and public donor receipts.
+- `deployment.testnet.json` — Public manifest of live Stellar Testnet Contract IDs, `W...` muxed addresses, and verified transaction hashes.
+
+## Verification Commands
+```bash
+# 1. Run full Rust contract + real BN254 Groth16 + ML-DSA-87 test suite
+cargo test
+
+# 2. Build optimized Protocol 30 WASMs and release ZK prover
+stellar contract build --package sovereign-vault
+stellar contract build --package passkey-account
+cargo build --release -p zk-prover
+
+# 3. Optional fresh deployment in a separate clean checkout
+cd relayer && npm install && npm run deploy:testnet
+
+# 4. Run the walkthrough against the existing Testnet deployment
+rustup target add wasm32-unknown-unknown
+npm ci --prefix web
+npm run dev --prefix web
+# In another terminal, with Chrome installed
+npm run test:live --prefix web
+```
+
+## Security & Scope Notes
+- `docs/internal/` and `.env.relayer.json` are strictly gitignored.
+- Do not commit `.env.judge-guardians.json`, private keys or `relayer/data/pk.bin`.
+- CAP-84 transfers do not auto-trigger contract callbacks; funding always routes explicitly through `fund_program_muxed(donor, target: MuxedAddress, amount)`.

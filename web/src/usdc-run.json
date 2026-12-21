@@ -1,0 +1,56 @@
+{
+  "receipt": {
+    "network": "Stellar Testnet",
+    "vault": "CCAAII6GWCQAIVYZI7DQYCR5UL72WLFM27BJYGF5SQLPNXV6NV6KNBEH",
+    "program": "196668243114365",
+    "ledger": 6360085,
+    "asset": "USDC",
+    "token": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "name": "Grocery relief",
+    "allowed": 3,
+    "paused": false,
+    "expires": 1800416046,
+    "funded": "5.0000000",
+    "unclaimed": "4.5000000",
+    "outstanding": "0.3000000",
+    "settled": "0.2000000",
+    "returned": "0.0000000",
+    "claims": "1",
+    "payments": "1",
+    "epoch": "1",
+    "threshold": 2,
+    "guardians": 3
+  },
+  "log": [
+    {
+      "hash": "db5c996684b0ef0111ad10655c4fbf72d7eca58e2c322d22008404e9c0dca768",
+      "ledger": 6360077,
+      "label": "Account"
+    },
+    {
+      "hash": "d2852f1d1dbc717eadd2b8b8257bb418942aeabaaccc2e76dec833091be85d91",
+      "ledger": 6360078,
+      "label": "Exchange"
+    },
+    {
+      "hash": "3f517d49eb0cd96e79460128363554f32b8910d5d17915640e2f94e833563722",
+      "ledger": 6360079,
+      "label": "Program"
+    },
+    {
+      "hash": "de8dc338971ee0f0bd294e2cff69ef075fcd61bdec0f0ad09baa58054f25ee33",
+      "ledger": 6360080,
+      "label": "Funding"
+    },
+    {
+      "hash": "84e0946e0d1d412f4fe7311a3947161cf086e47a3d7f4de2cd5ec352cfd2e47f",
+      "ledger": 6360081,
+      "label": "Claim"
+    },
+    {
+      "hash": "a48e1c0f39bf476194d8be0b573c2b6cacefc756e19d416ae471f8a6130b327b",
+      "ledger": 6360083,
+      "label": "Payment"
+    }
+  ]
+}

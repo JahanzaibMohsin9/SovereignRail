@@ -1,0 +1,31 @@
+[package]
+name = "zk-prover"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+name = "zk_prover"
+path = "src/lib.rs"
+
+[[bin]]
+name = "zk-prover"
+path = "src/main.rs"
+
+[dependencies]
+ark-bn254 = "0.5"
+ark-ec = "0.5"
+ark-ff = "0.5"
+ark-groth16 = { version = "0.5", default-features = false, features = ["std"] }
+ark-relations = "0.5"
+ark-r1cs-std = "0.5"
+ark-serialize = "0.5"
+ark-std = "0.5"
+fips204 = "0.4"
+hex = "0.4"
+rand_chacha = "0.3"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+getrandom = { version = "0.2", features = ["custom"] }
