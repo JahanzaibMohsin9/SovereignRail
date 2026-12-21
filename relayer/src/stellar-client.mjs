@@ -256,12 +256,8 @@ function runProverJson(args) {
   return JSON.parse(out);
 }
 
-export function runProverSetup(
-  pkPath,
-  vkPath,
-  seedLabel = "SovereignRail-FullOrbit-2026",
-) {
-  return runProverJson(["setup", pkPath, vkPath, seedLabel]);
+export function runProverSetup(pkPath, vkPath) {
+  return runProverJson(["setup", pkPath, vkPath]);
 }
 
 export function runProverTree(secrets, salts) {

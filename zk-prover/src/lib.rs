@@ -1,14 +1,16 @@
 use ark_bn254::{Bn254, Fq, Fq2, Fr, G1Affine, G2Affine};
 use ark_ec::AffineRepr;
-use ark_ff::{BigInteger, Field, PrimeField};
-use ark_groth16::{Groth16, Proof, ProvingKey, VerifyingKey};
+use ark_ff::{BigInt, BigInteger, Field, PrimeField};
+use ark_groth16::{prepare_verifying_key, Groth16, Proof, ProvingKey, VerifyingKey};
 use ark_r1cs_std::{
     alloc::AllocVar,
     boolean::Boolean,
     eq::EqGadget,
     fields::{fp::FpVar, FieldVar},
 };
-use ark_relations::r1cs::{ConstraintSynthesizer, ConstraintSystemRef, SynthesisError};
+use ark_relations::r1cs::{
+    ConstraintSynthesizer, ConstraintSystem, ConstraintSystemRef, SynthesisError,
+};
 use ark_serialize::{CanonicalDeserialize, CanonicalSerialize};
 use fips204::ml_dsa_87;
 use fips204::traits::{KeyGen, SerDes, Signer, Verifier};
@@ -16,6 +18,10 @@ use rand_chacha::rand_core::SeedableRng;
 use rand_chacha::ChaCha20Rng;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use std::sync::OnceLock;
+
+mod poseidon_constants;
+use poseidon_constants::{MDS, ROUND_CONSTANTS};
 
 #[cfg(target_arch = "wasm32")]
 mod browser;
@@ -23,68 +29,80 @@ mod browser;
 /// Depth of the eligibility Merkle tree (2^8 = 256 leaves per cohort; constant O(1) on-chain verify cost).
 pub const MERKLE_DEPTH: usize = 8;
 
-/// Number of MiMC-5 Feistel rounds (x^5 is a bijection on BN254 Fr since gcd(5, r-1) = 1).
-const MIMC_ROUNDS: usize = 64;
+/// Circomlib Poseidon rounds for two inputs (state width 3, x^5 S-box).
+const FULL_ROUNDS: usize = 8;
+const PARTIAL_ROUNDS: usize = 57;
 
-/// Deterministic domain-separated round constants derived via SHA-256.
-pub fn mimc_constants() -> [Fr; MIMC_ROUNDS] {
-    let mut out = [Fr::from(0u64); MIMC_ROUNDS];
-    for i in 0..MIMC_ROUNDS {
-        let mut h = Sha256::new();
-        h.update(b"SovereignRail::MiMC5::BN254::v1::");
-        h.update((i as u32).to_be_bytes());
-        let digest = h.finalize();
-        out[i] = Fr::from_be_bytes_mod_order(&digest);
-    }
-    out
+/// Round constants and MDS matrix as field elements.
+fn poseidon_params() -> &'static (Vec<[Fr; 3]>, Vec<[Fr; 3]>) {
+    static PARAMS: OnceLock<(Vec<[Fr; 3]>, Vec<[Fr; 3]>)> = OnceLock::new();
+    PARAMS.get_or_init(|| {
+        let rows = |limbs: &[[u64; 4]]| {
+            limbs
+                .chunks(3)
+                .map(|row| [0, 1, 2].map(|i| Fr::from(BigInt::new(row[i]))))
+                .collect()
+        };
+        (rows(&ROUND_CONSTANTS), rows(&MDS))
+    })
 }
 
-/// Native 2-to-1 MiMC-5 sponge hash over BN254 Fr.
-pub fn mimc_hash2(left: Fr, right: Fr) -> Fr {
-    let constants = mimc_constants();
-    let mut xl = left;
-    let mut xr = right;
-    for c in constants {
-        let t = xl + c;
-        let t2 = t.square();
-        let t4 = t2.square();
-        let t5 = t4 * t;
-        let new_l = xr + t5;
-        xr = xl;
-        xl = new_l;
+/// Number of state elements that go through the S-box in this round.
+fn sbox_count(round: usize) -> usize {
+    let half = FULL_ROUNDS / 2;
+    if round < half || round >= half + PARTIAL_ROUNDS {
+        3
+    } else {
+        1
     }
-    xl + xr
 }
 
-/// R1CS gadget for the exact same 2-to-1 MiMC-5 sponge hash.
-fn mimc_hash2_var(
-    left: &FpVar<Fr>,
-    right: &FpVar<Fr>,
-    constants: &[Fr; MIMC_ROUNDS],
-) -> Result<FpVar<Fr>, SynthesisError> {
-    let mut xl = left.clone();
-    let mut xr = right.clone();
-    for c in constants {
-        let c_var = FpVar::<Fr>::constant(*c);
-        let t = &xl + &c_var;
-        let t2 = t.square()?;
-        let t4 = t2.square()?;
-        let t5 = &t4 * &t;
-        let new_l = &xr + &t5;
-        xr = xl;
-        xl = new_l;
+/// Native 2-to-1 Poseidon hash over BN254 Fr, identical to circomlib `Poseidon(2)`.
+///
+/// The hash must be one-way: a caller who can find preimages can build a
+/// Merkle path to any public root and claim without being enrolled.
+pub fn hash2(left: Fr, right: Fr) -> Fr {
+    let (constants, mds) = poseidon_params();
+    let mut state = [Fr::from(0u64), left, right];
+    for (round, constants) in constants.iter().enumerate() {
+        for (x, c) in state.iter_mut().zip(constants) {
+            *x += c;
+        }
+        for x in state.iter_mut().take(sbox_count(round)) {
+            *x *= x.square().square();
+        }
+        state = [0, 1, 2].map(|i| (0..3).map(|j| mds[i][j] * state[j]).sum());
     }
-    Ok(&xl + &xr)
+    state[0]
+}
+
+/// R1CS gadget for the same Poseidon hash.
+fn hash2_var(left: &FpVar<Fr>, right: &FpVar<Fr>) -> Result<FpVar<Fr>, SynthesisError> {
+    let (constants, mds) = poseidon_params();
+    let mut state = [FpVar::zero(), left.clone(), right.clone()];
+    for (round, constants) in constants.iter().enumerate() {
+        for (x, c) in state.iter_mut().zip(constants) {
+            *x += *c;
+        }
+        for x in state.iter_mut().take(sbox_count(round)) {
+            let x4 = x.square()?.square()?;
+            *x = &x4 * &*x;
+        }
+        state = [0, 1, 2]
+            .map(|i| (0..3).fold(FpVar::zero(), |acc, j| acc + &state[j] * mds[i][j]));
+    }
+    let [out, _, _] = state;
+    Ok(out)
 }
 
 /// Compute a Merkle leaf commitment from (secret, salt).
 pub fn compute_leaf(secret: Fr, salt: Fr) -> Fr {
-    mimc_hash2(secret, salt)
+    hash2(secret, salt)
 }
 
 /// Compute a deterministic epoch nullifier = H(secret, program_epoch_hash).
 pub fn compute_nullifier(secret: Fr, program_epoch_hash: Fr) -> Fr {
-    mimc_hash2(secret, program_epoch_hash)
+    hash2(secret, program_epoch_hash)
 }
 
 /// Compute program_epoch_hash matching on-chain Soroban SHA-256 -> Bn254Fr reduction:
@@ -119,7 +137,7 @@ pub fn build_merkle_tree(leaves: &[Fr]) -> (Fr, Vec<Vec<Fr>>) {
     for _ in 0..MERKLE_DEPTH {
         let mut next = Vec::with_capacity(layer.len() / 2);
         for chunk in layer.chunks(2) {
-            next.push(mimc_hash2(chunk[0], chunk[1]));
+            next.push(hash2(chunk[0], chunk[1]));
         }
         layers.push(next.clone());
         layer = next;
@@ -182,8 +200,6 @@ impl EligibilityCircuit {
 
 impl ConstraintSynthesizer<Fr> for EligibilityCircuit {
     fn generate_constraints(self, cs: ConstraintSystemRef<Fr>) -> Result<(), SynthesisError> {
-        let constants = mimc_constants();
-
         // Allocate the 4 public inputs in exact order
         let root_pub = FpVar::new_input(cs.clone(), || {
             self.merkle_root.ok_or(SynthesisError::AssignmentMissing)
@@ -208,7 +224,7 @@ impl ConstraintSynthesizer<Fr> for EligibilityCircuit {
         })?;
 
         // 1. Leaf = H(secret, salt)
-        let mut current = mimc_hash2_var(&secret_var, &salt_var, &constants)?;
+        let mut current = hash2_var(&secret_var, &salt_var)?;
 
         // 2. Verify Merkle path up to merkle_root
         for i in 0..MERKLE_DEPTH {
@@ -221,12 +237,12 @@ impl ConstraintSynthesizer<Fr> for EligibilityCircuit {
             // If is_right == true, hash(sibling, current), else hash(current, sibling)
             let left = is_right.select(&sibling, &current)?;
             let right = is_right.select(&current, &sibling)?;
-            current = mimc_hash2_var(&left, &right, &constants)?;
+            current = hash2_var(&left, &right)?;
         }
         current.enforce_equal(&root_pub)?;
 
         // 3. Enforce deterministic nullifier = H(secret, program_epoch_hash)
-        let computed_nullifier = mimc_hash2_var(&secret_var, &prog_epoch_pub, &constants)?;
+        let computed_nullifier = hash2_var(&secret_var, &prog_epoch_pub)?;
         computed_nullifier.enforce_equal(&nullifier_pub)?;
 
         // 4. Bind recipient_hash into a non-trivial constraint so Groth16 malleability cannot strip it
@@ -282,14 +298,59 @@ pub fn g2_to_soroban_bytes(p: &G2Affine) -> [u8; 128] {
     out
 }
 
-/// Deterministic setup for reproducible hackathon deployment & verification.
-pub fn setup_deterministic(seed: [u8; 32]) -> (ProvingKey<Bn254>, VerifyingKey<Bn254>) {
+/// Groth16 setup from operating system randomness that is never printed or saved.
+/// Anyone who knows the randomness can forge proofs, so there is deliberately no
+/// way to supply a seed. The operator who runs this is still a trusted party.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn setup() -> (ProvingKey<Bn254>, VerifyingKey<Bn254>) {
+    let mut seed = [0u8; 32];
+    getrandom::getrandom(&mut seed).expect("operating system randomness");
     let mut rng = ChaCha20Rng::from_seed(seed);
     let circuit = EligibilityCircuit::empty();
     let pk = Groth16::<Bn254>::generate_random_parameters_with_reduction(circuit, &mut rng)
         .expect("Groth16 setup failed");
     let vk = pk.vk.clone();
     (pk, vk)
+}
+
+/// Check that saved parameters belong to this circuit and to the deployed key.
+pub fn check_parameters(pk: &ProvingKey<Bn254>, deployed: &SorobanVkJson) -> Result<(), String> {
+    if SorobanVkJson::from_vk(&pk.vk) != *deployed {
+        return Err("parameters do not match the deployed verifying key".into());
+    }
+    let (secret, salt) = (Fr::from(1u64), Fr::from(2u64));
+    let (root, layers) = build_merkle_tree(&[compute_leaf(secret, salt)]);
+    let (siblings, is_right) = merkle_proof(&layers, 0);
+    let (epoch, recipient) = (Fr::from(3u64), Fr::from(4u64));
+    let nullifier = compute_nullifier(secret, epoch);
+    let circuit = EligibilityCircuit {
+        merkle_root: Some(root),
+        nullifier_hash: Some(nullifier),
+        program_epoch_hash: Some(epoch),
+        recipient_hash: Some(recipient),
+        secret: Some(secret),
+        salt: Some(salt),
+        path_siblings: siblings.map(Some),
+        path_is_right: is_right.map(Some),
+    };
+    let cs = ConstraintSystem::<Fr>::new_ref();
+    circuit
+        .clone()
+        .generate_constraints(cs.clone())
+        .map_err(|e| e.to_string())?;
+    // A mismatched key can panic inside the prover, so compare sizes first.
+    if pk.a_query.len() != cs.num_instance_variables() + cs.num_witness_variables() {
+        return Err("parameters were generated for a different circuit".into());
+    }
+    let proof = prove_eligibility(pk, circuit, [0; 32]);
+    match Groth16::<Bn254>::verify_proof(
+        &prepare_verifying_key(&pk.vk),
+        &proof,
+        &[root, nullifier, epoch, recipient],
+    ) {
+        Ok(true) => Ok(()),
+        _ => Err("parameters were generated for a different circuit".into()),
+    }
 }
 
 pub fn prove_eligibility(
@@ -304,7 +365,7 @@ pub fn prove_eligibility(
 
 // --- JSON export types for CLI & Relayer integration ---
 
-#[derive(Serialize, Deserialize, Debug, Clone)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct SorobanVkJson {
     pub alpha_g1: String,
     pub beta_g2: String,
@@ -398,5 +459,33 @@ pub fn fr_from_hex_or_str(s: &str) -> Fr {
         let mut h = Sha256::new();
         h.update(s.as_bytes());
         Fr::from_be_bytes_mod_order(&h.finalize())
+    }
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+    use ark_r1cs_std::R1CSVar;
+
+    #[test]
+    fn hash_matches_circom_poseidon() {
+        // circomlib Poseidon([1, 2])
+        let expected = "7853200120776062878684798364095072458815029376092732009249414926327459813530";
+        assert_eq!(hash2(Fr::from(1u64), Fr::from(2u64)).to_string(), expected);
+
+        let cs = ConstraintSystem::<Fr>::new_ref();
+        let l = FpVar::new_witness(cs.clone(), || Ok(Fr::from(1u64))).unwrap();
+        let r = FpVar::new_witness(cs.clone(), || Ok(Fr::from(2u64))).unwrap();
+        assert_eq!(hash2_var(&l, &r).unwrap().value().unwrap().to_string(), expected);
+        assert!(cs.is_satisfied().unwrap());
+    }
+
+    #[test]
+    fn each_setup_is_unique_and_checked() {
+        let (pk, vk) = setup();
+        let (_, other) = setup();
+        assert_ne!(vk, other);
+        assert_eq!(check_parameters(&pk, &SorobanVkJson::from_vk(&vk)), Ok(()));
+        assert!(check_parameters(&pk, &SorobanVkJson::from_vk(&other)).is_err());
     }
 }

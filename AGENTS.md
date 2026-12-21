@@ -5,7 +5,7 @@ Quick operational reference for developers, hackathon judges, and automated agen
 ## Repository Map
 - `contracts/sovereign-vault/` — Soroban Protocol 30 (`soroban-sdk 30.1.0`) vault implementing CAP-80 BN254 Groth16 verification, CAP-84 `MuxedAddress` (`W...`) program funding, CAP-87 M-of-N FIPS 204 ML-DSA-87 governance, CAP-82 `U256` checked utilization math, fixed-denomination zero-XLM claims, and category-restricted merchant redemptions.
 - `contracts/passkey-account/` — Custom Soroban Smart Account (`CustomAccountInterface`) with WebAuthn `secp256r1` passkey auth and bounded delegated session keys (CAP-71-01/02).
-- `zk-prover/` — Rust BN254 Groth16 MiMC-5 Merkle eligibility prover (`ark-bn254`, `ark-groth16`) and FIPS 204 ML-DSA-87 guardian signer (`fips204`).
+- `zk-prover/` — Rust BN254 Groth16 Poseidon Merkle eligibility prover (`ark-bn254`, `ark-groth16`) and FIPS 204 ML-DSA-87 guardian signer (`fips204`).
 - `relayer/` — Optional read-only loopback API, local governance CLI and Testnet deployment tools.
 - `web/` — Standalone React 19 + Vite judge walkthrough with browser proving, sponsored XLM and USDC checkout and public donor receipts.
 - `deployment.testnet.json` — Public manifest of live Stellar Testnet Contract IDs, `W...` muxed addresses, and verified transaction hashes.

@@ -47,6 +47,7 @@ pub enum VaultError {
     InvalidSignerIndex = 21,
     InvalidEpochProgression = 22,
     ZeroBalanceToClawback = 23,
+    NonCanonicalNullifier = 24,
 }
 
 #[contracttype]
@@ -445,6 +446,13 @@ impl SovereignVault {
             return Err(VaultError::InsufficientProgramFunds);
         }
 
+        // `Bn254Fr` reduces modulo r, so n and n + r verify against the same proof.
+        // Accept only the reduced encoding, or each alias would be a fresh nullifier.
+        let nullifier_fr = Bn254Fr::from_bytes(nullifier.clone());
+        if nullifier_fr.to_bytes() != nullifier {
+            return Err(VaultError::NonCanonicalNullifier);
+        }
+
         let null_key = DataKey::Nullifier(program_id, nullifier.clone());
         if env.storage().persistent().has(&null_key) {
             return Err(VaultError::NullifierAlreadySpent);
@@ -452,7 +460,6 @@ impl SovereignVault {
 
         // Recompute public inputs deterministically on-chain so caller/relayer cannot tamper
         let root_fr = Bn254Fr::from_bytes(program.merkle_root.clone());
-        let nullifier_fr = Bn254Fr::from_bytes(nullifier.clone());
         let prog_epoch_fr =
             Self::compute_program_epoch_fr(&env, program.id, program.epoch, program.denomination);
         let recipient_fr = Self::compute_recipient_fr(&env, &recipient);

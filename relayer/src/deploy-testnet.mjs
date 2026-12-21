@@ -75,9 +75,9 @@ async function main() {
   const pkPath = path.join(ARTIFACTS_DIR, "pk.bin");
   const vkPath = path.join(ARTIFACTS_DIR, "vk.json");
   console.log(
-    "[1/10] Generating deterministic BN254 Groth16 setup (pk.bin + vk.json)...",
+    "[1/10] Generating BN254 Groth16 setup from fresh randomness (pk.bin + vk.json)...",
   );
-  const vkJson = runProverSetup(pkPath, vkPath, "SovereignRail-FullOrbit-2026");
+  const vkJson = runProverSetup(pkPath, vkPath);
   console.log(
     `       VK ready: ${vkJson.ic.length} IC points (4 public inputs)`,
   );
@@ -157,7 +157,7 @@ async function main() {
 
   // 6. Build Eligibility Merkle Trees for BOTH Programs (Humanitarian Aid #1001 & Global Payroll #2001)
   console.log(
-    "[6/10] Building BN254 MiMC-5 Merkle eligibility trees (zero PII on-chain)...",
+    "[6/10] Building BN254 Poseidon Merkle eligibility trees (zero PII on-chain)...",
   );
   const aidCohort = [
     {

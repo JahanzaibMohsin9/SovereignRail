@@ -36,7 +36,6 @@ Thumbs.db
 .idea/
 
 web/public/prover.wasm
-web/public/parameters.bin
 **/test-results/
 **/playwright-report/
 .vercel/

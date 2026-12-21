@@ -270,21 +270,16 @@ function History({ log }) {
   );
 }
 function Replay() {
-  const log = evidence
-    .filter((t) =>
-      [6352113, 6352115, 6352117, 6352118, 6352119].includes(t.ledger),
-    )
-    .map((t, i) => ({
-      label: [
-        "Pool funded",
-        "Voucher claimed",
-        "Grocer paid",
-        "Guardian pause",
-        "Guardian resume",
-      ][i],
-      hash: t.txHash,
-      ledger: t.ledger,
-    }));
+  const log = Object.entries({
+    fund_program_1001_cap84_muxed: "Pool funded",
+    claim_voucher_zk_cap80_bn254: "Voucher claimed",
+    redeem_voucher_food_merchant: "Grocer paid",
+    pqc_pause_ml_dsa_87_2of3: "Guardian pause",
+    pqc_unpause_ml_dsa_87_2of3: "Guardian resume",
+  }).map(([step, label]) => {
+    const t = evidence.find((t) => t.step === step);
+    return { label, hash: t.txHash, ledger: t.ledger };
+  });
   return (
     <>
       <section className="sheet panel">
@@ -292,7 +287,8 @@ function Replay() {
         <h2>Two verified purchases</h2>
         <p>
           These Testnet runs used separate fee sponsors, browser proofs and
-          recipient approval. The passkey test used a virtual authenticator.
+          recipient approval. The passkey test used a virtual authenticator. The
+          recording shows an earlier vault.
         </p>
         <a className="primary" href="/demo.mp4">
           <Play size={16} /> Watch the 69-second walkthrough
@@ -313,10 +309,10 @@ function Replay() {
         ))}
       </section>
       <section className="sheet panel">
-        <div className="eyebrow">EARLIER RUN · DEC 20, 2026</div>
+        <div className="eyebrow">DEPLOYMENT RUN · DEC 21, 2026</div>
         <h2>Guardian approvals</h2>
         <p>
-          The original program used a server prover and funded classic checkout.
+          The deployment run used a native prover and funded classic checkout.
           Two guardian signatures authorized each pause and resume. One operator
           controlled the demonstration keys.
         </p>

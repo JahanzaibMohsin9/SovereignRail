@@ -38,7 +38,7 @@ struct MlDsaSignRequest {
 fn main() {
     let args: Vec<String> = env::args().collect();
     if args.len() < 2 {
-        eprintln!("Usage: zk-prover <setup|tree|prove|pqc-keygen|pqc-sign> ...");
+        eprintln!("Usage: zk-prover <setup|check|tree|prove|pqc-keygen|pqc-sign> ...");
         std::process::exit(1);
     }
 
@@ -46,20 +46,20 @@ fn main() {
         "setup" => {
             let pk_out = args.get(2).map(|s| s.as_str()).unwrap_or("pk.bin");
             let vk_out = args.get(3).map(|s| s.as_str()).unwrap_or("vk.json");
-            let seed_label = args
-                .get(4)
-                .map(|s| s.as_str())
-                .unwrap_or("SovereignRail-FullOrbit-2026");
-            let mut h = Sha256::new();
-            h.update(seed_label.as_bytes());
-            let seed: [u8; 32] = h.finalize().into();
-
-            let (pk, vk) = setup_deterministic(seed);
+            let (pk, vk) = setup();
             save_pk(&pk, pk_out);
             let vk_json = SorobanVkJson::from_vk(&vk);
             let serialized = serde_json::to_string_pretty(&vk_json).unwrap();
             std::fs::write(vk_out, &serialized).expect("write vk.json");
             println!("{serialized}");
+        }
+        "check" => {
+            let vk = std::fs::read_to_string(&args[3]).expect("read vk.json");
+            let vk = serde_json::from_str(&vk).expect("parse vk.json");
+            if let Err(e) = check_parameters(&load_pk(&args[2]), &vk) {
+                eprintln!("{e}");
+                std::process::exit(1);
+            }
         }
         "tree" => {
             let input = std::fs::read_to_string(&args[2]).expect("read tree json");

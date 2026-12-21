@@ -20,12 +20,14 @@ const digest = () =>
   fs.existsSync(dest) &&
   createHash("sha256").update(fs.readFileSync(dest)).digest("hex");
 const expected = JSON.parse(fs.readFileSync("web/src/judge.json")).parameters;
-if (digest() !== expected) {
-  cargo(["--bin", "zk-prover"]);
-  execFileSync(
-    "target/release/zk-prover" + (process.platform === "win32" ? ".exe" : ""),
-    ["setup", dest, "target/browser-vk.json"],
+if (digest() !== expected)
+  throw Error(
+    "web/public/parameters.bin is missing or does not match web/src/judge.json",
   );
-  if (digest() !== expected)
-    throw Error("Parameters do not match the deployed verification key");
-}
+// Fails if the circuit changed after the vault was deployed.
+cargo(["--bin", "zk-prover"]);
+execFileSync(
+  "target/release/zk-prover" + (process.platform === "win32" ? ".exe" : ""),
+  ["check", dest, "relayer/data/vk.json"],
+  { stdio: "inherit" },
+);

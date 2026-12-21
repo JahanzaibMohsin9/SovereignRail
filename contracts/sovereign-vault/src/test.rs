@@ -13,7 +13,7 @@ use zk_prover::{
     build_merkle_tree, compute_leaf, compute_nullifier, compute_program_epoch_hash,
     compute_recipient_hash, fr_from_hex_or_str, fr_to_be_bytes, g1_to_soroban_bytes,
     g2_to_soroban_bytes, merkle_proof, ml_dsa_87_keygen_from_seed, ml_dsa_87_sign,
-    prove_eligibility, setup_deterministic, EligibilityCircuit,
+    prove_eligibility, setup, EligibilityCircuit,
 };
 
 fn build_vk(env: &Env, vk: &ark_groth16::VerifyingKey<ark_bn254::Bn254>) -> Groth16VerifyingKey {
@@ -61,6 +61,14 @@ fn sign_ml_dsa_approval(
     }
 }
 
+/// BN254 scalar field modulus r, big-endian.
+fn scalar_modulus() -> [u8; 32] {
+    hex::decode("30644e72e131a029b85045b68181585d2833e84879b9709143e1f593f0000001")
+        .unwrap()
+        .try_into()
+        .unwrap()
+}
+
 fn pk_to_bytesn(env: &Env, pk_hex: &str) -> BytesN<2592> {
     let arr: [u8; 2592] = hex::decode(pk_hex).unwrap().try_into().unwrap();
     BytesN::from_array(env, &arr)
@@ -74,8 +82,8 @@ fn test_full_sovereign_rail_e2e_zk_muxed_and_ml_dsa_87() {
         li.timestamp = 1_766_000_000;
     });
 
-    // 1. Real BN254 Groth16 deterministic setup
-    let (pk, vk_ark) = setup_deterministic([42u8; 32]);
+    // 1. Real BN254 Groth16 setup from fresh randomness
+    let (pk, vk_ark) = setup();
     let vk = build_vk(&env, &vk_ark);
 
     // 2. Deploy token (USDC mock SAC) and SovereignVault
@@ -203,6 +211,24 @@ fn test_full_sovereign_rail_e2e_zk_muxed_and_ml_dsa_87() {
     // Security test B: Double-claim with same nullifier => REJECTED!
     let dup_res = client.try_claim_voucher_zk(&program_id, &beneficiary, &nullifier_bytes, &proof);
     assert_eq!(dup_res, Err(Ok(VaultError::NullifierAlreadySpent)));
+
+    // Security test B2: The same nullifier plus multiples of r is the same field
+    // element, so the proof still verifies. Only the reduced encoding is accepted.
+    let r = U256::from_be_bytes(
+        &env,
+        &Bytes::from_array(&env, &scalar_modulus()),
+    );
+    let mut alias = U256::from_be_bytes(&env, &nullifier_bytes.clone().into());
+    for _ in 0..4 {
+        alias = alias.add(&r);
+        let bytes: BytesN<32> = alias.to_be_bytes().try_into().unwrap();
+        assert_eq!(
+            client.try_claim_voucher_zk(&program_id, &beneficiary, &bytes, &proof),
+            Err(Ok(VaultError::NonCanonicalNullifier))
+        );
+    }
+    assert_eq!(client.get_voucher_balance(&program_id, &beneficiary), denom);
+    assert_eq!(client.get_program(&program_id).claims_count, 1);
 
     // Security test C: Beneficiary tries to spend aid voucher at Travel merchant => REJECTED!
     let bad_cat = client.try_redeem_voucher(&program_id, &beneficiary, &travel_merchant, &100_000_000);
