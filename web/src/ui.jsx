@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import qrcode from "qrcode-generator";
 import {
   ArrowUpRight,
   BriefcaseBusiness,
@@ -15,6 +16,7 @@ import {
   ScanLine,
   ShieldCheck,
   ShoppingBasket,
+  X,
 } from "lucide-react";
 import xlmRun from "./xlm-run.json";
 import usdcRun from "./usdc-run.json";
@@ -39,6 +41,16 @@ export function show(n) {
     BigInt(whole || "0").toLocaleString("en-US") + (tail ? "." + tail : "")
   );
 }
+/** An amount without its asset. Test USDC is written as dollars and cents. */
+export function figure(n, asset) {
+  const text = show(n);
+  if (asset !== "USDC" || text === "—") return text;
+  const [whole, cents = ""] = text.split(".");
+  return "$" + whole + "." + cents.padEnd(2, "0");
+}
+export const cash = (n, asset) => figure(n, asset) + " " + asset;
+export const plural = (n, word) =>
+  `${n} ${word}${String(n) === "1" ? "" : "s"}`;
 export const tx = (hash) => explorer + "/tx/" + hash;
 const categories = [
   "Food",
@@ -115,6 +127,79 @@ export function CopyButton({ text, label, done = "Copied", className }) {
     </button>
   );
 }
+export function saveFile(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+export function Explain({ title = "Technical details", children }) {
+  return (
+    <details className="explain">
+      <summary>{title}</summary>
+      <div>{children}</div>
+    </details>
+  );
+}
+export const LedgerNumber = () => (
+  <Explain title="What is a ledger number?">
+    <p>
+      Stellar adds a numbered page to its public record about every five
+      seconds. The number says which page this was read from, so anyone can
+      check the same moment.
+    </p>
+  </Explain>
+);
+export function Dialog({ label, onClose, children }) {
+  const ref = useRef();
+  useEffect(() => ref.current.showModal(), []);
+  return (
+    <dialog
+      ref={ref}
+      onClose={onClose}
+      onClick={(e) => e.target === ref.current && ref.current.close()}
+      aria-label={label}
+    >
+      <div className="cardview">
+        <button
+          className="close"
+          aria-label="Close"
+          onClick={() => ref.current.close()}
+        >
+          <X size={18} />
+        </button>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+export function Qr({ text, label }) {
+  const { size, path } = useMemo(() => {
+    const qr = qrcode(0, "L");
+    qr.addData(text);
+    qr.make();
+    const size = qr.getModuleCount();
+    let path = "";
+    for (let y = 0; y < size; y++)
+      for (let x = 0; x < size; x++)
+        if (qr.isDark(y, x)) path += `M${x} ${y}h1v1h-1z`;
+    return { size, path };
+  }, [text]);
+  return (
+    <svg
+      className="qr"
+      viewBox={`-4 -4 ${size + 8} ${size + 8}`}
+      role="img"
+      aria-label={label}
+      shapeRendering="crispEdges"
+    >
+      <rect x="-4" y="-4" width={size + 8} height={size + 8} fill="#fff" />
+      <path d={path} fill="#0b2b24" />
+    </svg>
+  );
+}
 export function Notice({ busy, msg }) {
   if (busy)
     return (
@@ -147,6 +232,15 @@ export function Steps({ names, step }) {
     </div>
   );
 }
+/** What the agency sees while its vouchers are being created. */
+export const createStages = (asset) =>
+  [
+    ["Committing", "Create the private verification code"],
+    ["Funding a separate", "Open a test treasury"],
+    ["Exchanging", "Get test USDC"],
+    ["Registering", "Register the spending rules"],
+    ["Funding the dedicated", "Fund every voucher"],
+  ].filter((_, i) => i !== 2 || asset === "USDC");
 /** Progress through a multi-transaction job. `busy` is the current message. */
 export function Stages({ list, busy }) {
   const at = list.findIndex(([key]) => busy.startsWith(key));
@@ -213,7 +307,7 @@ export function Ticket({ title, status, amount, asset, caption, purpose }) {
         <span className="badge">{status}</span>
       </div>
       <div className="value">
-        {show(amount)} <span>{asset}</span>
+        {figure(amount, asset)} <span>{asset}</span>
       </div>
       <div className="ticketfoot">
         <div>
@@ -225,7 +319,15 @@ export function Ticket({ title, status, amount, asset, caption, purpose }) {
     </div>
   );
 }
-export function Checkout({ allowed, shop, onShop, amount, onAmount, asset }) {
+export function Checkout({
+  allowed,
+  coveredOnly,
+  shop,
+  onShop,
+  amount,
+  onAmount,
+  asset,
+}) {
   return (
     <>
       <div className="shops">
@@ -233,6 +335,7 @@ export function Checkout({ allowed, shop, onShop, amount, onAmount, asset }) {
           const Icon = [ShoppingBasket, ShieldCheck, BriefcaseBusiness, Plane][
             i
           ];
+          if (coveredOnly && !(allowed & m.category)) return null;
           return (
             <button
               key={m.address}
@@ -250,6 +353,7 @@ export function Checkout({ allowed, shop, onShop, amount, onAmount, asset }) {
       </div>
       <label htmlFor="amount">{merchants[shop].name}</label>
       <div className="amount">
+        {asset === "USDC" && "$"}
         <input
           id="amount"
           aria-label="Payment amount"
@@ -310,8 +414,8 @@ export function Activity({ id, created, asset, refresh }) {
     <div className="activity">
       <h3>Public activity</h3>
       <p className="note">
-        Each claim shows an anonymous marker. It proves an enrolled household
-        claimed once, without saying which.
+        Each claim shows an anonymous code. It proves a listed household claimed
+        once, without saying which.
         {feed?.partial &&
           feed.remembered &&
           " Older entries were saved earlier. Each amount links to its transaction."}
@@ -345,7 +449,7 @@ export function Activity({ id, created, asset, refresh }) {
                 <b>{e.kind === "claim" ? "A household claimed" : e.merchant}</b>
                 <small>
                   {e.kind === "claim" ? (
-                    <code>marker {e.marker.slice(0, 6)}…</code>
+                    <code>code {e.marker.slice(0, 6)}…</code>
                   ) : (
                     "Paid from a voucher"
                   )}
@@ -354,7 +458,7 @@ export function Activity({ id, created, asset, refresh }) {
                 </small>
               </div>
               <a href={tx(e.hash)} target="_blank" rel="noreferrer">
-                {show(e.amount)} {asset} <ArrowUpRight size={14} />
+                {cash(e.amount, asset)} <ArrowUpRight size={14} />
               </a>
             </div>
           ))}
@@ -390,20 +494,18 @@ export function Totals({ data }) {
               <i />
               {key}
             </span>
-            <b>
-              {show(v)} {data.asset}
-            </b>
+            <b>{cash(v, data.asset)}</b>
           </div>
         ))}
       </div>
       <p className="success">
-        <Check size={18} /> {rows.map(([, v]) => show(v)).join(" + ")} ={" "}
-        {show(data.funded)} {data.asset}
+        <Check size={18} />
+        {rows.map(([, v]) => figure(v, data.asset)).join(" + ")} ={" "}
+        {cash(data.funded, data.asset)}
       </p>
     </>
   );
 }
-const plural = (n, word) => `${n} ${word}${String(n) === "1" ? "" : "s"}`;
 export function Sheet({ id, log = [] }) {
   const recorded = recordedRuns.find((r) => r.receipt.program === String(id));
   if (!log.length && recorded) log = recorded.log;
@@ -429,7 +531,7 @@ export function Sheet({ id, log = [] }) {
     <section className="sheet panel">
       <div className="between">
         <span className="eyebrow">
-          <FileCheck2 size={18} /> DONOR RECEIPT
+          <FileCheck2 size={18} /> LIVE TOTALS
         </span>
         <button className="plain" onClick={() => reload(again + 1)}>
           <RefreshCw size={15} /> Refresh
@@ -455,7 +557,7 @@ export function Sheet({ id, log = [] }) {
             · Ledger {data.ledger}
           </p>
           <div className="total">
-            {show(data.funded)} {data.asset} <small>funded</small>
+            {cash(data.funded, data.asset)} <small>funded</small>
           </div>
           <Totals data={data} />
           <p>
@@ -463,16 +565,16 @@ export function Sheet({ id, log = [] }) {
             · {data.threshold} of {data.guardians} guardians
             <br />
             Pool covers {plural(data.capacity, "voucher")} of{" "}
-            {show(data.voucher)} {data.asset}
+            {cash(data.voucher, data.asset)}
             <br />
             Eligible categories · {policy(data.allowed).join(", ")}
           </p>
           <div className="actions">
-            <a className="outline" href={"/?report=" + id}>
-              <FileText size={16} /> Full report
+            <a className="primary" href={"/?report=" + id}>
+              <FileText size={16} /> Open donor report
             </a>
             <CopyButton
-              className="primary"
+              className="outline"
               text={location.origin + "/?receipt=" + id}
               label="Copy public link"
               done="Link copied"
@@ -496,6 +598,7 @@ export function Sheet({ id, log = [] }) {
             . Totals reflect merchant settlement. They cannot establish which
             items were delivered.
           </p>
+          <LedgerNumber />
           {log.length ? (
             <History log={log} />
           ) : (

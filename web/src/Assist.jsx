@@ -9,18 +9,27 @@ import {
   Store,
   TicketX,
 } from "lucide-react";
-import { forgetCard, merchants, openCard, spendCard, stroops } from "./ledger";
-import { readClaim } from "./roster";
+import {
+  demoCard,
+  forgetCard,
+  merchants,
+  openCard,
+  spendCard,
+  stroops,
+} from "./ledger";
+import { claimLink, readClaim } from "./roster";
 import {
   Checkout,
   Notice,
+  Qr,
   Stages,
   Ticket,
+  cash,
   confirmed,
+  createStages,
   explain,
   policy,
   sentence,
-  show,
 } from "./ui";
 
 const problems = {
@@ -129,6 +138,56 @@ function Scanner({ onRead }) {
   );
 }
 
+/** Visitors have no printed card, so this makes a real one on Testnet. */
+function TryIt({ onCard }) {
+  const [card, setCard] = useState(null),
+    [busy, setBusy] = useState(""),
+    [msg, setMsg] = useState(null);
+  async function make() {
+    setMsg(null);
+    setBusy("Committing");
+    try {
+      setCard(await demoCard(setBusy));
+    } catch (e) {
+      setMsg(explain(e));
+    } finally {
+      setBusy("");
+    }
+  }
+  return (
+    <section className="panel context tryit">
+      <h3>
+        <QrCode size={18} /> No card? Try a demo card
+      </h3>
+      {card ? (
+        <>
+          <p className="note">
+            Use the card here, or open this page on a phone and scan the code
+            with its camera.
+          </p>
+          <Qr text={claimLink(card)} label="QR code of the demo card" />
+          <button className="primary wide" onClick={() => onCard(card)}>
+            Use this card here <ArrowRight size={18} />
+          </button>
+        </>
+      ) : busy ? (
+        <Stages list={createStages("XLM")} busy={busy} />
+      ) : (
+        <>
+          <p className="note">
+            This creates a small test program and one card worth 50 test XLM. It
+            takes about half a minute the first time.
+          </p>
+          <button className="outline" onClick={make}>
+            Make a demo card
+          </button>
+        </>
+      )}
+      <Notice msg={msg} />
+    </section>
+  );
+}
+
 function Scan({ onCard }) {
   const [scanning, setScanning] = useState(false),
     [text, setText] = useState(""),
@@ -161,7 +220,7 @@ function Scan({ onCard }) {
           <Scanner onRead={read} />
         ) : (
           <button className="primary wide" onClick={() => setScanning(true)}>
-            <Camera size={18} /> Scan card
+            <Camera size={18} /> Scan QR code with camera
           </button>
         )}
         {error && <p role="alert">{error}</p>}
@@ -200,6 +259,7 @@ function Scan({ onCard }) {
           give this page to staff and shops they trust.
         </p>
       </section>
+      <TryIt onCard={onCard} />
     </div>
   );
 }
@@ -262,7 +322,7 @@ function Pay({ card, onNext }) {
     if (!s.pending) {
       try {
         if (Number(stroops(amount)) > Math.round(left * 1e7))
-          throw Error(`Only ${show(left)} ${s.asset} is left on this card.`);
+          throw Error(`Only ${cash(left, s.asset)} is left on this card.`);
         if (!(merchants[shop].category & s.allowed))
           throw Error(`This card covers ${purpose.toLowerCase()} only.`);
       } catch (e) {
@@ -293,15 +353,11 @@ function Pay({ card, onNext }) {
           <span>
             <Check size={30} />
           </span>
-          <h1>
-            {show(paid.amount)} {s.asset} paid
-          </h1>
+          <h1>{cash(paid.amount, s.asset)} paid</h1>
           <p>to {paid.shop}</p>
           <div className="row">
             <span>Left on this card</span>
-            <b>
-              {show(paid.left)} {s.asset}
-            </b>
+            <b>{cash(paid.left, s.asset)}</b>
           </div>
           <Notice msg={msg} />
           <p className="note">
@@ -350,6 +406,7 @@ function Pay({ card, onNext }) {
                 <fieldset disabled={!!busy || !!s.pending}>
                   <Checkout
                     allowed={s.allowed}
+                    coveredOnly
                     shop={shop}
                     onShop={(i) => {
                       setShop(i);
@@ -379,7 +436,7 @@ function Pay({ card, onNext }) {
                 >
                   {s.pending
                     ? "Check payment"
-                    : `Pay ${amount || "0"} ${s.asset}`}
+                    : `Pay ${cash(amount || "0", s.asset)}`}
                   <ArrowRight size={18} />
                 </button>
                 {!busy && !s.pending && (

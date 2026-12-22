@@ -25,6 +25,7 @@ import {
   Notice,
   Stages,
   Ticket,
+  cash,
   confirmed,
   day,
   explain,
@@ -251,7 +252,7 @@ export default function Household({ saved }) {
                   onClick={() => run("pay")}
                 >
                   {passkey ? <Fingerprint size={18} /> : <KeyRound size={17} />}
-                  Pay {amount || "0"} {v.asset}
+                  Pay {cash(amount || "0", v.asset)}
                 </button>
               </>
             )}
@@ -265,7 +266,7 @@ export default function Household({ saved }) {
             <ShieldCheck size={18} /> What the public can see
           </h3>
           <div className="row">
-            <span>Your claim marker</span>
+            <span>Your anonymous code</span>
             <code>{v.marker.slice(0, 10)}…</code>
           </div>
           <div className="row">

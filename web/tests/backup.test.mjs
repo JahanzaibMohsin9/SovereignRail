@@ -1,0 +1,62 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { openBackup, sealBackup } from "../src/backup-file.js";
+
+const vault = "CVAULT";
+const session = {
+  store: "agency-CVAULT",
+  program: 42,
+  name: "Riverside flood relief",
+  asset: "USDC",
+  denomination: 250000000,
+  allowed: 3,
+  days: 30,
+  sponsor: "SPONSOR-KEY",
+  source: "GSOURCE",
+  log: [{ label: "Funding", hash: "ab", ledger: 1, ms: 5 }],
+  households: [
+    {
+      name: "Okafor family",
+      ref: "HH-1",
+      seed: "ab".repeat(16),
+      siblings: ["cd".repeat(32)],
+    },
+  ],
+};
+const password = "correct horse";
+
+test("a backup restores the same program", async () => {
+  const { store, ...want } = session;
+  const file = await sealBackup(session, vault, password);
+  assert.deepEqual(await openBackup(file, vault, password), want);
+});
+
+test("the file shows no names, codes or keys", async () => {
+  const file = await sealBackup(session, vault, password);
+  for (const word of ["Okafor", "HH-1", "Riverside", "SPONSOR", "abababab"])
+    assert(!file.includes(word), word);
+});
+
+test("wrong passwords, altered files and other vaults are refused", async () => {
+  const file = await sealBackup(session, vault, password);
+  await assert.rejects(
+    openBackup(file, vault, "wrong horse"),
+    /Wrong password/,
+  );
+  await assert.rejects(openBackup(file, "COTHER", password), /different vault/);
+  await assert.rejects(openBackup("{}", vault, password), /not an agency/);
+  await assert.rejects(openBackup("no", vault, password), /not an agency/);
+  const altered = JSON.parse(file);
+  altered.data = "AAAA" + altered.data.slice(4);
+  await assert.rejects(
+    openBackup(JSON.stringify(altered), vault, password),
+    /Wrong password/,
+  );
+  await assert.rejects(sealBackup(session, vault, "short"), /at least 8/);
+  const broken = await sealBackup(
+    { ...session, program: "x" },
+    vault,
+    password,
+  );
+  await assert.rejects(openBackup(broken, vault, password), /incomplete/);
+});

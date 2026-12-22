@@ -21,9 +21,18 @@ import { enroll, signWith, token, hex } from "./identity";
 import { ask } from "./prover";
 import { credential, newSeed } from "./roster";
 import { cardKeys } from "./card";
+import { openBackup, sealBackup } from "./backup-file";
 import agencyRun from "./agency-run.json";
 export const vault = config.vault;
-export const merchants = manifest.merchants;
+// The first shop was registered in the vault under a longer name.
+const shopNames = { 1: "Fresh Grocer" };
+export const merchants = manifest.merchants.map((m) => ({
+  ...m,
+  name: shopNames[m.category] || m.name,
+  registered: m.name,
+}));
+const shopName = (name) =>
+  merchants.find((m) => m.registered === name)?.name || name;
 export const evidence = manifest.verifiedTransactions;
 export const explorer = "https://stellar.expert/explorer/testnet";
 const net = Networks.TESTNET;
@@ -235,7 +244,7 @@ export async function activity(id, created) {
   const saved =
     agencyRun.receipt.program === String(id) ? agencyRun.events : [];
   for (const e of [...saved, ...((await get(memory)) || []), ...events])
-    known.set(e.id, e);
+    known.set(e.id, e.merchant ? { ...e, merchant: shopName(e.merchant) } : e);
   const all = [...known.values()].sort((a, b) => (a.id < b.id ? 1 : -1));
   if (all.length) await set(memory, all);
   return {
@@ -424,7 +433,8 @@ async function buyUsdc(s, amount, update) {
       Operation.changeTrust({ asset: usdc }),
       Operation.pathPaymentStrictReceive({
         sendAsset: Asset.native(),
-        sendMax: String(Math.ceil(Number(amount) * 10)),
+        // A fresh sponsor holds 10,000 test XLM. Some of it must stay for fees.
+        sendMax: String(Math.min(9000, Math.ceil(Number(amount) * 10))),
         destination: s.source,
         destAsset: usdc,
         destAmount: amount,
@@ -497,6 +507,8 @@ export async function prepare(s, update) {
 
 /** Agency: one credential per household. Names stay in this browser. */
 export function beginAgency({
+  store = agencyStorage,
+  mode = 0,
   name,
   asset,
   amount,
@@ -507,7 +519,8 @@ export function beginAgency({
 }) {
   return save({
     ...sponsorAccount(),
-    store: agencyStorage,
+    store,
+    mode,
     program: programId(),
     name,
     asset,
@@ -539,13 +552,31 @@ export async function publish(s, update) {
   await readySponsor(s, update);
   const total = BigInt(s.denomination) * BigInt(s.households.length);
   await buyUsdc(s, units(total), update);
-  await openProgram(s, { ...s, mode: 0 }, update);
+  await openProgram(s, { ...s, mode: s.mode || 0 }, update);
   await fundProgram(s, s.households.length, update);
   return s;
 }
+/** The faucet always has XLM, so it can stand in when no USDC is on sale. */
+export const canSwitchToXlm = (s) =>
+  s?.asset === "USDC" &&
+  !s.pending &&
+  !done(s, "Exchange") &&
+  !done(s, "Program");
+export function switchToXlm(s) {
+  const each = Math.min(50, Math.floor(9000 / s.households.length));
+  return save({ ...s, asset: "XLM", denomination: each * 1e7 });
+}
+export const backupAgency = (s, password) => sealBackup(s, vault, password);
+export async function restoreBackup(text, password) {
+  const s = await openBackup(text, vault, password);
+  const current = await restoreAgency();
+  if (current && current.program !== s.program)
+    throw Error("This browser already runs another program.");
+  return save({ ...s, store: agencyStorage });
+}
 /** Keep the agency's own notes for the donor report. */
 export const saveDetails = (s, details) => save({ ...s, details });
-/** Delete the claim keys, so this browser can no longer match claims to names. */
+/** Clear the private codes, so this browser cannot match claims to names. */
 export async function seal(s) {
   for (const h of s.households) {
     delete h.seed;
@@ -660,6 +691,28 @@ export async function spendCard(s, merchant, amount, update) {
   }
   update("Paying the shop");
   await pay(s, merchant, amount);
+}
+/** A small funded program of its own, so visitors can try a real card. */
+const demoStorage = "assist-demo-" + vault;
+export async function demoCard(update) {
+  let s = await get(demoStorage);
+  if (!s || s.used >= s.households.length)
+    s = await beginAgency({
+      store: demoStorage,
+      name: "Assisted checkout demo",
+      asset: "XLM",
+      amount: "50",
+      allowed: 3,
+      days: 30,
+      households: Array.from({ length: 8 }, (_, i) => ({
+        name: "Demo card " + (i + 1),
+        ref: "",
+      })),
+    });
+  await publish(s, update);
+  const index = s.used || 0;
+  await save({ ...s, used: index + 1 });
+  return { program: s.program, index, ...s.households[index] };
 }
 /** The card can rebuild all of this, so a shared phone keeps none of it. */
 export const forgetCard = (s) => (s.pending ? undefined : del(s.store));

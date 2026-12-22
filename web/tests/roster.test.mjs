@@ -34,21 +34,57 @@ test("reads CSV, spreadsheet pastes and plain names", () => {
 
 test("finds ID and phone columns with or without headings", () => {
   const want = {
-    name: "Sana",
+    name: "Ana",
     ref: "",
-    id: "00000-1234567-1",
-    phone: "0300-1234567",
+    id: "900-001-041",
+    phone: "+00 555-0101",
   };
   assert.deepEqual(
     parseRoster(
-      "Sr No,Beneficiary Name,Father Name,CNIC No,Mobile Number\n1,Sana,Omar,00000-1234567-1,0300-1234567",
+      "No,Beneficiary Name,Guardian Name,National ID No,Mobile Number\n1,Ana,Omar,900-001-041,+00 555-0101",
     ),
     [{ ...want, ref: "1" }],
   );
-  assert.deepEqual(parseRoster("Sana,0300-1234567,00000-1234567-1"), [want]);
-  assert.deepEqual(parseRoster("Sana,00000-1234567-1,0300-1234567,C9"), [
+  assert.deepEqual(parseRoster("Ana,+00 555-0101,900-001-041"), [want]);
+  assert.deepEqual(parseRoster("Ana,900-001-041,+00 555-0101,C9"), [
     { ...want, ref: "C9" },
   ]);
+  for (const title of [
+    "National ID",
+    "Identity ID",
+    "ID number",
+    "Passport No.",
+    "Refugee ID",
+    "Government ID number",
+  ])
+    assert.equal(parseRoster(`Name,${title}\nAna,X1`)[0].id, "X1", title);
+});
+
+test("recognizes many ID formats without headings", () => {
+  const read = (value) => {
+    const { id, phone, ref } = parseRoster("Ana," + value)[0];
+    return id ? "id" : phone ? "phone" : ref ? "ref" : "";
+  };
+  for (const id of [
+    "ID-0001041",
+    "900-001-041",
+    "AB 12 34 56 C",
+    "X1234567",
+    "123456789012",
+    "٩٠٠٠٠١٠٤١",
+    "1.04E+11",
+  ])
+    assert.equal(read(id), "id", id);
+  for (const phone of [
+    "+1 555-0101",
+    "+00 555-0141",
+    "0555 010 1234",
+    "(555) 010-1234",
+    "555-010-1234",
+  ])
+    assert.equal(read(phone), "phone", phone);
+  for (const ref of ["HH-1041", "1990-04-12", "12/04/1990", "Riverside"])
+    assert.equal(read(ref), "ref", ref);
 });
 
 const repeats = (text) =>
@@ -60,18 +96,21 @@ const repeats = (text) =>
   ]);
 test("the same ID number is a repeat, however it is written", () => {
   assert.deepEqual(
-    repeats("Name,CNIC\nMuhammad Ali,00000-1234567-1\nM. Aly,0000012345671"),
+    repeats("Name,National ID\nHaddad,ID-0001041\nM. Hadad,id 000 1041"),
     [[0, 1, true, "Same ID number"]],
   );
   assert.deepEqual(
-    repeats("Name,CNIC\nA Khan,00000-1234567-1\nB,۰۰۰۰۰۱۲۳۴۵۶۷۱"),
-    [[0, 1, true, "Same ID number"]],
+    repeats("Name,National ID\nA Silva,900-001-041\nB,٩٠٠٠٠١٠٤١\nC,۹۰۰۰۰۱۰۴۱"),
+    [
+      [0, 1, true, "Same ID number"],
+      [0, 2, true, "Same ID number"],
+    ],
   );
 });
 
 test("different people with one name are left alone", () => {
   assert.deepEqual(
-    repeats("Name,CNIC\nA Khan,00000-1234567-1\nA Khan,00000-7654321-1"),
+    repeats("Name,National ID\nA Silva,900-001-041\nA Silva,900-001-042"),
     [],
   );
 });
@@ -79,26 +118,26 @@ test("different people with one name are left alone", () => {
 test("shared phones and similar names are only hints", () => {
   assert.deepEqual(
     repeats(
-      "Name,CNIC,Phone\nSana,00000-1,0300-1234567\nOmar,00000-2,+92 300 1234567",
+      "Name,National ID,Phone\nAna,ID-00001,0555 010 1234\nOmar,ID-00002,+00 555 010 1234",
     ),
     [[0, 1, false, "Same phone"]],
   );
-  assert.deepEqual(repeats("Name\nMuhammad Ali\nOkafor\nMohammed Aly"), [
+  assert.deepEqual(repeats("Name\nLeila Haddad\nOkafor\nLaila Hadad"), [
     [0, 2, false, "Similar name"],
   ]);
-  assert.deepEqual(repeats("Name\nعلی خان\nعمر خان\nعلی خان"), [
+  assert.deepEqual(repeats("Name\nليلى حداد\nعمر حداد\nليلى حداد"), [
     [0, 2, false, "Similar name"],
   ]);
-  const list = parseRoster("Name\nMuhammad Ali\nMohammed Aly");
+  const list = parseRoster("Name\nLeila Haddad\nLaila Hadad");
   list[1].reviewed = true;
   assert.deepEqual(findRepeats(list), []);
 });
 
 test("numbers shortened by Excel are never compared", () => {
-  assert.equal(damagedId("3.52021E+12"), true);
-  assert.equal(damagedId("35202-1234567-1"), false);
+  assert.equal(damagedId("1.04021E+11"), true);
+  assert.equal(damagedId("900-001-041"), false);
   assert.deepEqual(
-    repeats("Name,CNIC\nSana,3.52021E+12\nOmar,3.52021E+12"),
+    repeats("Name,National ID\nAna,1.04021E+11\nOmar,1.04021E+11"),
     [],
   );
 });

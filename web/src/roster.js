@@ -38,14 +38,17 @@ function splitRows(text) {
 }
 
 const headers = {
-  id: /cnic|nicop|^nic\b|national id|identity|^id card/,
+  id: /\b(national|government|identity|identification|resident|citizen|refugee|asylum|passport|social security)\b|^(id|document) ?(card|number|no\.?)\b/,
   phone: /phone|mobile|cell|whatsapp|contact/,
   name: /^(household|family|full |beneficiary |applicant |recipient )?(name|household|family|recipient|beneficiary|applicant)$|^head of (household|family)$/,
   ref: /^(ref|reference|id|code|case|number|no\.?|#)$|( id| ref| reference| number| no\.?| code)$/,
 };
+// Used when a list has no headings. Phones are tried first, because a shared
+// phone is only a hint while an equal ID counts as a repeat.
 const looksLike = {
-  id: /^\d{5}-?\d{7}-?\d$/,
-  phone: /^(\+|0)[\d\s-]{8,16}$/,
+  phone: /^(\+|0)[\d\s()-]{8,18}$|^\(?\d{3}\)?[-. ]\d{3}[-. ]\d{4}$/,
+  // Six digits or more, with optional letters. Dates are left out.
+  id: /^(?!\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}$)(?!\p{L}{5})(?=(\P{Nd}*\p{Nd}){6})[\p{L}\p{Nd}][\p{L}\p{Nd}\s./-]{5,30}$|^\d([.,]\d+)?e\+?\d+$/iu,
 };
 
 /** Read a CSV, a spreadsheet paste or one name per line. */
@@ -99,7 +102,7 @@ export function parseRoster(text) {
 
 const digits = (v) =>
   v.replace(/[٠-٩۰-۹]/g, (d) => String(d.charCodeAt(0) & 15));
-/** Excel turns long numbers into 3.52E+12, which loses the last digits. */
+/** Excel turns long numbers into 1.04E+11, which loses the last digits. */
 export const damagedId = (id) => /^\d([.,]\d+)?e\+?\d+$/i.test(id);
 function idKey(id) {
   if (damagedId(id)) return "";
@@ -108,12 +111,13 @@ function idKey(id) {
     .toUpperCase();
   return key.length < 5 ? "" : key;
 }
-// 0300-1234567 and +92 300 1234567 are the same phone.
+// 0555 010 1234 and +00 555 010 1234 are the same phone, so country and trunk
+// prefixes are ignored.
 function phoneKey(phone) {
   const key = digits(phone).replace(/\D/g, "");
-  return key.length < 7 ? "" : key.slice(-10);
+  return key.length < 7 ? "" : key.slice(-8);
 }
-// Muhammad, Mohammed and Mohamad share the consonants m h m d.
+// Spellings such as Haddad, Hadad and Hadded share the consonants h d d.
 function nameKey(name) {
   const words = name
     .normalize("NFKD")
@@ -240,30 +244,32 @@ export function toCsv(rows) {
   return "\uFEFF" + rows.map((r) => r.map(cell).join(",")).join("\r\n");
 }
 
-// Made-up people. No real CNIC or phone number starts with these zeros.
-export const SAMPLE = `Household,CNIC,Phone,Reference
-Okafor family,00000-0001041-1,0300-0001041,HH-1041
-Rahman family,00000-0001042-1,0300-0001042,HH-1042
-Castillo family,00000-0001043-1,0300-0001043,HH-1043
-Haddad family,00000-0001044-1,0300-0001044,HH-1044
-Nguyen family,00000-0001045-1,0300-0001045,HH-1045
-Mensah family,00000-0001046-1,0300-0001046,HH-1046
-Petrov family,00000-0001047-1,0300-0001047,HH-1047
-Silva family,00000-0001048-1,0300-0001048,HH-1048
-Yilmaz family,00000-0001049-1,0300-0001049,HH-1049
-Banerjee family,00000-0001050-1,0300-0001050,HH-1050
-Kamau family,00000-0001051-1,0300-0001051,HH-1051
-Moreau family,00000-0001052-1,0300-0001052,HH-1052
-Hadad family,00000-0001044-1,0300 0002044,V2-007
-Diallo family,00000-0001053-1,0300-0001053,HH-1053
-Santos family,00000-0001054-1,0300-0001054,HH-1054
-Kowalski family,00000-0001055-1,0300-0001055,HH-1055
-Tesfaye family,00000-0001056-1,0300-0001056,HH-1056
-Alvarez family,00000-0001057-1,0300-0001057,HH-1057
-Ibrahim family,00000-0001058-1,0300-0001057,HH-1058
-Larsen family,00000-0001059-1,0300-0001059,HH-1059
-Popescu family,00000-0001060-1,0300-0001060,HH-1060
-Dlamini family,00000-0001061-1,0300-0001061,HH-1061
-Sharma family,00000-0001062-1,0300-0001062,HH-1062
-Costa family,00000-0001063-1,0300-0001063,HH-1063
-Novak family,00000-0001064-1,0300-0001064,HH-1064`;
+export const COLUMNS = ["Household", "National ID", "Phone", "Reference"];
+
+// Made-up people. +00 is not a country code.
+export const SAMPLE = `Household,National ID,Phone,Reference
+Okafor family,ID-0001041,+00 555-0141,HH-1041
+Rahman family,ID-0001042,+00 555-0142,HH-1042
+Castillo family,ID-0001043,+00 555-0143,HH-1043
+Haddad family,ID-0001044,+00 555-0144,HH-1044
+Nguyen family,ID-0001045,+00 555-0145,HH-1045
+Mensah family,ID-0001046,+00 555-0146,HH-1046
+Petrov family,ID-0001047,+00 555-0147,HH-1047
+Silva family,ID-0001048,+00 555-0148,HH-1048
+Yilmaz family,ID-0001049,+00 555-0149,HH-1049
+Banerjee family,ID-0001050,+00 555-0150,HH-1050
+Kamau family,ID-0001051,+00 555-0151,HH-1051
+Moreau family,ID-0001052,+00 555-0152,HH-1052
+Hadad family,id 000 1044,+00 555-0244,V2-007
+Diallo family,ID-0001053,+00 555-0153,HH-1053
+Santos family,ID-0001054,+00 555-0154,HH-1054
+Kowalski family,ID-0001055,+00 555-0155,HH-1055
+Tesfaye family,ID-0001056,+00 555-0156,HH-1056
+Alvarez family,ID-0001057,+00 555-0157,HH-1057
+Ibrahim family,ID-0001058,+00 555-0157,HH-1058
+Larsen family,ID-0001059,+00 555-0159,HH-1059
+Popescu family,ID-0001060,+00 555-0160,HH-1060
+Dlamini family,ID-0001061,+00 555-0161,HH-1061
+Sharma family,ID-0001062,+00 555-0162,HH-1062
+Costa family,ID-0001063,+00 555-0163,HH-1063
+Novak family,ID-0001064,+00 555-0164,HH-1064`;

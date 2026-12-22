@@ -23,7 +23,12 @@ const phone = { width: 390, height: 844 };
 const desktop = { width: 1440, height: 1000 };
 
 async function run(asset) {
-  const each = asset === "XLM" ? 50 : 0.5;
+  const each = asset === "XLM" ? 50 : 25;
+  const figure = (n) =>
+    asset === "XLM"
+      ? n.toLocaleString("en-US")
+      : "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2 });
+  const cash = (n) => figure(n) + " " + asset;
   const private_ = [...names],
     errors = [],
     pages = [];
@@ -79,7 +84,7 @@ async function run(asset) {
   try {
     const agency = await open("agency", desktop);
     await agency.goto(base + "/?agency");
-    if (asset === "USDC") await button(agency, "USDC").click();
+    if (asset === "XLM") await button(agency, "XLM").click();
     await shot(agency, "1-rules");
     await button(agency, "Add households").click();
     await button(agency, "Use a sample list").click();
@@ -94,18 +99,16 @@ async function run(asset) {
     await expect(agency.locator(".rosterhead")).toContainText("24 households");
     await button(agency, "Review").click();
     await shot(agency, "3-review");
-    await button(
-      agency,
-      `Fund ${(each * 24).toLocaleString("en-US")} ${asset} and publish`,
-    ).click();
+    await expect(agency.locator(".split")).toContainText(cash(each * 24));
+    await button(agency, "Fund & create vouchers").click();
     // Close the tab halfway through and carry on.
     await expect(agency.locator(".stages .active")).toHaveText(
-      "Register the program",
+      "Register the spending rules",
       { timeout: 60000 },
     );
     await shot(agency, "3-publishing");
     await agency.reload();
-    await button(agency, "Resume publishing").click();
+    await button(agency, "Continue creating vouchers").click();
     await expect(agency.locator(".stats")).toContainText("0 of 24", {
       timeout: 100000,
     });
@@ -120,6 +123,14 @@ async function run(asset) {
     for (const { seed } of parsed)
       private_.push(seed, Buffer.from(seed, "hex").toString("latin1"));
     const program = parsed[0].program;
+    const early = await open("early donor", phone);
+    await early.goto(base + "/?report=" + program);
+    await expect(early.locator(".next")).toContainText("No claims yet", {
+      timeout: 45000,
+    });
+    const title = await early.locator(".report h1").boundingBox();
+    assert(title.y < 844 / 2, "the report title starts too low on a phone");
+    await shot(early, "3-report-empty");
 
     async function household(i, { passkey, spend }) {
       const p = await open("household " + i, phone, passkey);
@@ -137,14 +148,16 @@ async function run(asset) {
       if (i === 3) await shot(p, "5-claimed");
       log("household", i, "claimed");
       if (!spend) return;
-      const amount = String(each * 0.4);
+      await expect(p.getByLabel("Payment amount")).toHaveValue(
+        String(each * 0.4),
+      );
       await p.getByRole("button", { name: /Airline/ }).click();
-      await button(p, `Pay ${amount} ${asset}`).click();
+      await button(p, "Pay " + cash(each * 0.4)).click();
       await expect(p.locator(".notice")).toContainText("outside this program", {
         timeout: 40000,
       });
       await button(p, "Grocer").click();
-      await button(p, `Pay ${amount} ${asset}`).click();
+      await button(p, "Pay " + cash(each * 0.4)).click();
       await expect(p.locator(".notice")).toContainText("Payment confirmed", {
         timeout: 60000,
       });
@@ -176,7 +189,7 @@ async function run(asset) {
       cameras.push(camera);
       const shop = await open("shop", phone, false, camera);
       await shop.goto(base + "/?assist");
-      await button(shop, "Scan card").click();
+      await button(shop, "Scan QR code with camera").click();
       await expect(shop.locator("h1")).toHaveText("Take payment.", {
         timeout: 45000,
       });
@@ -184,7 +197,7 @@ async function run(asset) {
       assert.equal(shop.url(), base + "/?assist");
       const checkout = async (p, amount) => {
         await p.getByLabel("Payment amount").fill(amount);
-        const pay = button(p, `Pay ${amount} ${asset}`);
+        const pay = button(p, "Pay " + cash(Number(amount)));
         await expect(pay).toBeDisabled();
         await p.getByRole("checkbox").check();
         await pay.click();
@@ -192,10 +205,9 @@ async function run(asset) {
       await checkout(shop, String(each * 2));
       await expect(shop.locator(".notice")).toContainText("is left");
       await checkout(shop, String(each * 0.4));
-      await expect(shop.locator(".paid")).toContainText(
-        `${each * 0.6} ${asset}`,
-        { timeout: 110000 },
-      );
+      await expect(shop.locator(".paid")).toContainText(cash(each * 0.6), {
+        timeout: 110000,
+      });
       await shot(shop, "5-assisted");
       const kept = await shop.evaluate(async () => {
         const { keys } = await new Promise((ok) => {
@@ -227,12 +239,58 @@ async function run(asset) {
       });
       log("printed card", i, "emptied at a second shop");
     }
+    // A visitor without a card makes one and pays with it.
+    async function visitor() {
+      const p = await open("visitor", phone);
+      await p.goto(base + "/?assist");
+      await button(p, "Make a demo card").click();
+      await button(p, "Use this card here").click({ timeout: 110000 });
+      await expect(p.locator("h1")).toHaveText("Take payment.", {
+        timeout: 45000,
+      });
+      await expect(p.locator(".shops button")).toHaveCount(2);
+      await p.getByLabel("Payment amount").fill("5");
+      await p.getByRole("checkbox").check();
+      await shot(p, "5-demo-card");
+      await button(p, "Pay 5 XLM").click();
+      await expect(p.locator(".paid")).toContainText("45 XLM", {
+        timeout: 110000,
+      });
+      log("visitor paid with a demo card");
+    }
     await Promise.all([
+      visitor(),
       household(3, { spend: true }),
       household(11, { passkey: true, spend: true }),
       household(23, {}),
       assisted(7),
     ]);
+
+    // A backup opens the same program on another computer.
+    const file = agency.waitForEvent("download");
+    await button(agency, "Save backup").click();
+    await agency.getByLabel("Backup password").fill("test password");
+    await button(agency, "Download backup").click();
+    const backup = path.resolve(out, asset + "-backup.json");
+    await (await file).saveAs(backup);
+    const packed = fs.readFileSync(backup, "utf8");
+    for (const word of private_) assert(!packed.includes(word));
+    const other = await open("second computer", desktop);
+    await other.goto(base + "/?agency");
+    await button(other, "Restore a program from a backup").click();
+    await other.getByLabel("Backup file").setInputFiles(backup);
+    await other.getByLabel("Backup password").fill("wrong password");
+    await button(other, "Restore program").click();
+    await expect(other.getByRole("alert")).toContainText("Wrong password");
+    await shot(other, "7-restore");
+    await other.getByLabel("Backup password").fill("test password");
+    await button(other, "Restore program").click();
+    await expect(other.locator(".cards > div")).toHaveCount(24);
+    await button(other, "Show card for Okafor family").click();
+    await expect(
+      other.getByRole("link", { name: "Open as household" }),
+    ).toHaveAttribute("href", links[0]);
+    log("backup restored on another computer");
 
     const copied = await open("copied card", phone);
     await copied.goto(links[3]);
@@ -265,12 +323,15 @@ async function run(asset) {
     await agency.setViewportSize(phone);
     await shot(agency, "9-console-mobile");
     agency.on("dialog", (d) => d.accept());
-    await button(agency, "Delete claim keys").click();
-    await expect(agency.locator(".handout")).toContainText("keys are gone");
+    await button(agency, "Clear private codes from this browser").click();
+    await expect(agency.locator(".handout")).toContainText("codes are cleared");
     await agency.reload();
-    await expect(agency.locator(".handout")).toContainText("keys are gone", {
-      timeout: 20000,
-    });
+    await expect(agency.locator(".handout")).toContainText(
+      "codes are cleared",
+      {
+        timeout: 20000,
+      },
+    );
     await expect(button(agency, "Print cards")).toHaveCount(0);
 
     const donor = await open("donor", phone);
@@ -281,10 +342,10 @@ async function run(asset) {
     });
     await expect(donor.locator(".event .payment")).toHaveCount(4);
     const totals = [each * 20, each * 2.2, each * 1.8, 0].map((n) =>
-      (Math.round(n * 1e7) / 1e7).toLocaleString("en-US"),
+      figure(Math.round(n * 1e7) / 1e7),
     );
     await expect(donor.locator(".sheet .success")).toContainText(
-      totals.join(" + ") + " = " + (each * 24).toLocaleString("en-US"),
+      totals.join(" + ") + " = " + cash(each * 24),
     );
     const seen = await donor.locator("body").innerText();
     for (const word of private_) assert(!seen.includes(word));
@@ -302,10 +363,11 @@ async function run(asset) {
     await shot(donor, "11-report-mobile");
     await agency.setViewportSize(desktop);
     await agency.goto(base + "/?report=" + program);
+    await agency.getByText("Add your organization, area and costs").click();
     await agency.getByLabel("Organization").fill("Example Relief");
     await agency.getByLabel("Distribution area").fill("Riverside");
     await expect(agency.locator(".stated")).toContainText(
-      "25 rows checked before publishing, 1 removed, 1 possible match",
+      "25 rows checked before the vouchers were created, 1 removed, 1 possible match",
     );
     await agency.reload();
     await expect(agency.locator(".report header")).toContainText(

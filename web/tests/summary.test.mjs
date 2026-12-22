@@ -11,10 +11,10 @@ test("the recorded run adds up", () => {
   const r = summarize(run.receipt, run.events);
   assert.equal(r.complete, true);
   assert.deepEqual(r.shops, [
-    { name: "Amman Fresh Grocer", payments: 3, paid: "60.0000000" },
-    { name: "MedCare Field Pharmacy", payments: 1, paid: "30.0000000" },
+    { name: "Fresh Grocer", payments: 3, paid: "30.0000000" },
+    { name: "MedCare Field Pharmacy", payments: 1, paid: "15.0000000" },
   ]);
-  assert.equal(r.remaining, "1110.0000000");
+  assert.equal(r.remaining, "555.0000000");
   assert.equal(
     r.days.reduce((n, d) => n + d.claims, 0),
     4,

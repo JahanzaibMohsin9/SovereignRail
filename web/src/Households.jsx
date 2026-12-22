@@ -2,26 +2,62 @@ import React, { useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
+  Download,
   EyeOff,
   FileUp,
+  Info,
   LockKeyhole,
   ShieldCheck,
   TriangleAlert,
+  Undo2,
   UsersRound,
   X,
 } from "lucide-react";
 import {
+  COLUMNS,
   MAX_HOUSEHOLDS,
   SAMPLE,
   damagedId,
   findRepeats,
   parseRoster,
+  toCsv,
 } from "./roster";
-import { show } from "./ui";
+import { cash, plural, saveFile } from "./ui";
 
-// Below this, an outsider could narrow a claim down by guessing.
-const SMALL_GROUP = 10;
-const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+// How large a group a claim hides in. Below ten, guessing gets easy.
+const crowds = [
+  [50, "Strong"],
+  [10, "Good"],
+  [0, "Weak"],
+];
+function Crowd({ count }) {
+  const at = crowds.findIndex(([from]) => count >= from);
+  const level = crowds.length - at;
+  return (
+    <div className={"crowd level" + level}>
+      <EyeOff size={18} />
+      <div>
+        <b>
+          1 of {plural(count, "household")}{" "}
+          <small>· names never leave this device</small>
+        </b>
+        <p>
+          {level === 1
+            ? "A small group is easier to guess. Ten or more households hide each claim better."
+            : `When someone claims, the public can only tell it was one of these ${count}.`}
+        </p>
+      </div>
+      <span className="meter">
+        <span>
+          {crowds.map((_, i) => (
+            <i key={i} className={i < level ? "on" : ""} />
+          ))}
+        </span>
+        {crowds[at][1]} privacy
+      </span>
+    </div>
+  );
+}
 
 function ImportList({ onLoad }) {
   const [over, setOver] = useState(false),
@@ -60,9 +96,7 @@ function ImportList({ onLoad }) {
       >
         <FileUp size={26} />
         <b>Drop a CSV or choose a file</b>
-        <small>
-          One household per row · CNIC, phone and reference optional
-        </small>
+        <small>One household per row. Only the name is required.</small>
       </button>
       <input
         ref={input}
@@ -75,6 +109,24 @@ function ImportList({ onLoad }) {
           e.target.value = "";
         }}
       />
+      <div className="columnsof">
+        <div>
+          <b>Expected columns</b>
+          <button
+            className="plain"
+            onClick={() =>
+              saveFile(
+                "household-list-template.csv",
+                toCsv([COLUMNS]),
+                "text/csv",
+              )
+            }
+          >
+            <Download size={15} /> Download CSV template
+          </button>
+        </div>
+        <code>{COLUMNS.join(", ")}</code>
+      </div>
       {pasting ? (
         <div className="field">
           <textarea
@@ -82,7 +134,9 @@ function ImportList({ onLoad }) {
             rows={6}
             value={text}
             aria-label="Household list"
-            placeholder={"Name, CNIC, Phone\nOkafor family, 00000-0001041-1"}
+            placeholder={
+              "Household, National ID, Phone\nOkafor family, ID-0001041, +00 555-0141"
+            }
             onChange={(e) => setText(e.target.value)}
           />
           <button className="outline" onClick={() => load(text)}>
@@ -185,7 +239,26 @@ export default function Households({
   const kept = list.filter((h) => h.reviewed).length;
   const tooMany = list.length > MAX_HOUSEHOLDS;
   const tooMuch = sum > limit;
-  const remove = (rows) => setList(list.filter((_, i) => !rows.includes(i)));
+  const [removed, setRemoved] = useState(null);
+  function remove(rows) {
+    setRemoved(rows.toSorted((a, b) => a - b).map((i) => [i, list[i]]));
+    setList(list.filter((_, i) => !rows.includes(i)));
+  }
+  function undo() {
+    const next = [...list];
+    for (const [i, h] of removed) next.splice(i, 0, h);
+    setList(next);
+    setRemoved(null);
+  }
+  const why = !list.length
+    ? "Add a list to continue."
+    : repeats.length
+      ? `Resolve ${plural(repeats.length, "possible repeat")} above to continue.`
+      : tooMany
+        ? `Shorten the list to ${MAX_HOUSEHOLDS} households to continue.`
+        : tooMuch
+          ? "Lower the voucher amount to continue."
+          : "";
   const keep = (rows) =>
     setList(
       list.map((h, i) => (rows.includes(i) ? { ...h, reviewed: true } : h)),
@@ -201,9 +274,8 @@ export default function Households({
         <div>
           <b>This list stays in your browser</b>
           <p>
-            CNICs and phone numbers are only used to find repeats, then
-            discarded when you publish. The ledger receives one fingerprint of
-            the whole list.
+            IDs and phone numbers only help find repeats, then they are
+            discarded. No name or ID is ever uploaded.
           </p>
         </div>
       </div>
@@ -218,10 +290,17 @@ export default function Households({
         <>
           <div className="between rosterhead">
             <b>{plural(list.length, "household")}</b>
-            <button className="plain" onClick={() => setList([])}>
+            <button
+              className="plain"
+              onClick={() => {
+                setList([]);
+                setRemoved(null);
+              }}
+            >
               Replace list
             </button>
           </div>
+          <Crowd count={list.length} />
           {repeats.length ? (
             <Repeats
               list={list}
@@ -240,7 +319,7 @@ export default function Households({
           {damaged > 0 && (
             <p role="alert">
               Excel shortened {plural(damaged, "ID number")} (for example
-              3.52E+12), so {damaged === 1 ? "it was" : "they were"} not
+              1.04E+11), so {damaged === 1 ? "it was" : "they were"} not
               checked. Format that column as text and export again.
             </p>
           )}
@@ -264,12 +343,6 @@ export default function Households({
               </div>
             ))}
           </div>
-          {list.length < SMALL_GROUP && (
-            <p className="note hint">
-              <EyeOff size={16} /> Small groups are easier to guess. With{" "}
-              {SMALL_GROUP} or more households, each claim blends in better.
-            </p>
-          )}
           {tooMany && (
             <p role="alert">
               A program holds up to {MAX_HOUSEHOLDS} households. Split this list
@@ -278,21 +351,32 @@ export default function Households({
           )}
           {!tooMany && tooMuch && (
             <p role="alert">
-              This pool needs {show(sum)} {asset}. This Testnet demo can fund up
-              to {show(limit)} {asset}. Lower the voucher amount.
+              This list needs {cash(sum, asset)}. This demo can fund up to{" "}
+              {cash(limit, asset)}.
             </p>
           )}
         </>
       )}
       <div className="pager">
+        {removed && (
+          <p className="undo" role="status">
+            {removed.length === 1
+              ? `Removed ${removed[0][1].name}.`
+              : `Removed ${removed.length} rows.`}
+            <button className="plain" onClick={undo}>
+              <Undo2 size={15} /> Undo
+            </button>
+          </p>
+        )}
+        {why && (
+          <p className="why" role="status">
+            <Info size={16} /> {why}
+          </p>
+        )}
         <button className="outline" onClick={onBack}>
-          <ArrowLeft size={17} /> Rules
+          <ArrowLeft size={17} /> Back
         </button>
-        <button
-          className="primary"
-          disabled={!list.length || !!repeats.length || tooMany || tooMuch}
-          onClick={onNext}
-        >
+        <button className="primary" disabled={!!why} onClick={onNext}>
           Review <ArrowRight size={18} />
         </button>
       </div>

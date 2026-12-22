@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from "react";
 import {
+  ArrowRight,
   ArrowUpRight,
   Check,
   Download,
+  Info,
   Printer,
   TriangleAlert,
 } from "lucide-react";
@@ -17,7 +19,19 @@ import {
 } from "./ledger";
 import { summarize } from "./summary";
 import { toCsv } from "./roster";
-import { CopyButton, Link, day, policy, sentence, show, tx } from "./ui";
+import {
+  CopyButton,
+  Link,
+  cash,
+  day,
+  figure,
+  plural,
+  policy,
+  saveFile,
+  sentence,
+  show,
+  tx,
+} from "./ui";
 
 const when = (time) =>
   new Date(time * 1000).toLocaleString("en-GB", {
@@ -26,7 +40,6 @@ const when = (time) =>
     hour: "2-digit",
     minute: "2-digit",
   });
-const plural = (n, word) => `${n} ${word}${String(n) === "1" ? "" : "s"}`;
 const count = (n) => Number(n).toLocaleString("en-US");
 
 function Details({ agency, onChange }) {
@@ -43,18 +56,18 @@ function Details({ agency, onChange }) {
     </label>
   );
   return (
-    <section className="panel details noprint">
-      <h3>Add your own details</h3>
+    <details className="panel details noprint">
+      <summary>Add your organization, area and costs</summary>
       <p className="note">
         Optional. These stay in this browser and appear on your printed copy
-        only. Leave out household names and CNICs.
+        only. Leave out household names and ID numbers.
       </p>
       <div className="trio">
         {field("organization", "Organization", "Your organization")}
         {field("location", "Distribution area", "City or district")}
         {field("costs", "Administrative costs", "Paid separately, amount")}
       </div>
-    </section>
+    </details>
   );
 }
 
@@ -116,13 +129,13 @@ export default function Report({ id }) {
       </p>
     );
   const { asset } = data;
-  const money = (n) => show(n) + " " + asset;
+  const money = (n) => cash(n, asset);
   const own = agency?.details || {};
   const checks = agency?.checks;
   const missing = report.missing.claims + report.missing.payments;
   function download() {
     const csv = toCsv([
-      ["Date", "Type", "Shop or claim marker", "Amount", "Asset", "Proof"],
+      ["Date", "Type", "Shop or anonymous code", "Amount", "Asset", "Proof"],
       ...report.events.map((e) => [
         new Date(e.time * 1000).toISOString(),
         e.kind === "claim" ? "Voucher claimed" : "Shop paid",
@@ -132,12 +145,7 @@ export default function Report({ id }) {
         tx(e.hash),
       ]),
     ]);
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `distribution-${id}.csv`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    saveFile(`distribution-${id}.csv`, csv, "text/csv");
   }
   return (
     <div className="reportpage">
@@ -148,7 +156,7 @@ export default function Report({ id }) {
         </p>
         <div className="tools">
           <button className="primary" onClick={() => window.print()}>
-            <Printer size={16} /> Print or save PDF
+            <Printer size={16} /> Print or PDF
           </button>
           <button className="outline" onClick={download}>
             <Download size={16} /> CSV
@@ -161,6 +169,24 @@ export default function Report({ id }) {
           />
         </div>
       </div>
+      {data.claims === "0" && (
+        <div className="info next noprint" role="status">
+          <Info />
+          <div>
+            <b>No claims yet</b>
+            <p>
+              {agency
+                ? "Hand out the cards next. Each claim and payment appears here within seconds, and the report fills itself in."
+                : "The money is in place and the totals below are live. Claims and payments appear here as households use their cards."}
+            </p>
+          </div>
+          {agency && (
+            <a className="outline" href="/?agency">
+              Hand out cards <ArrowRight size={16} />
+            </a>
+          )}
+        </div>
+      )}
       {agency && (
         <Details
           agency={agency}
@@ -197,22 +223,22 @@ export default function Report({ id }) {
           </div>
           <div>
             <strong>
-              {show(data.funded)}
-              <small> {asset}</small>
+              {figure(data.funded, asset)}
+              {asset !== "USDC" && <small> {asset}</small>}
             </strong>
             <span>funds received</span>
           </div>
           <div>
             <strong>
-              {show(data.settled)}
-              <small> {asset}</small>
+              {figure(data.settled, asset)}
+              {asset !== "USDC" && <small> {asset}</small>}
             </strong>
             <span>paid to shops</span>
           </div>
           <div>
             <strong>
-              {show(report.remaining)}
-              <small> {asset}</small>
+              {figure(report.remaining, asset)}
+              {asset !== "USDC" && <small> {asset}</small>}
             </strong>
             <span>not yet spent</span>
           </div>
@@ -301,8 +327,8 @@ export default function Report({ id }) {
                 <Check size={16} />
                 <span>
                   Stated by the agency, not on the ledger: {checks.imported}{" "}
-                  rows checked before publishing, {checks.removed} removed,{" "}
-                  {checks.kept} possible{" "}
+                  rows checked before the vouchers were created,{" "}
+                  {checks.removed} removed, {checks.kept} possible{" "}
                   {checks.kept === 1 ? "match" : "matches"} reviewed and kept.
                 </span>
               </li>
@@ -336,7 +362,12 @@ export default function Report({ id }) {
                     </td>
                     <td>{money(e.amount)}</td>
                     <td>
-                      <a href={tx(e.hash)} target="_blank" rel="noreferrer">
+                      <a
+                        href={tx(e.hash)}
+                        target="_blank"
+                        rel="noreferrer"
+                        title="Open this transaction in a public explorer"
+                      >
                         {e.hash.slice(0, 8)} <ArrowUpRight size={13} />
                       </a>
                     </td>
@@ -346,13 +377,38 @@ export default function Report({ id }) {
             </table>
           </section>
         )}
-        <section className="note">
+        <section className="reading">
+          <h3>How to read this report</h3>
+          <dl>
+            <div>
+              <dt>Household code</dt>
+              <dd>
+                An anonymous code for one claim. It shows that a listed
+                household claimed once, without saying which.
+              </dd>
+            </div>
+            <div>
+              <dt>Proof</dt>
+              <dd>
+                The start of a transaction’s ID on Stellar. Open it to check the
+                amount and time in a public explorer, without trusting this
+                page.
+              </dd>
+            </div>
+            <div>
+              <dt>Ledger {data.ledger}</dt>
+              <dd>
+                The numbered page of Stellar’s public record that these totals
+                were read from. A new page is added about every five seconds.
+              </dd>
+            </div>
+          </dl>
           <p className="note">
-            Households appear as anonymous codes to protect their privacy. This
-            report shows that shops were paid. It cannot show which items were
-            handed over. Read from{" "}
-            <Link href={explorer + "/contract/" + vault}>the vault</Link> at
-            ledger {data.ledger}. Times are in this device’s time zone.
+            Figures come from{" "}
+            <Link href={explorer + "/contract/" + vault}>the vault</Link>, and
+            anyone with the link sees the same ones. They show that shops were
+            paid, not which items were handed over. Times are in this device’s
+            time zone.
           </p>
         </section>
       </article>

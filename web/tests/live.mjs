@@ -53,14 +53,14 @@ async function run(asset) {
     }
     await p.goto(base, { waitUntil: "networkidle" });
     if (passkey) {
-      await button("5 USDC").click();
+      await button("$5.00 USDC").click();
       await button("Passkey").click();
     }
     await pause(3500);
     await button("Start live demo").click();
     await status("Funding confirmed");
     await pause();
-    await button(passkey ? "Claim 0.5 USDC" : "Claim 50 XLM").click();
+    await button(passkey ? "Claim $0.50 USDC" : "Claim 50 XLM").click();
     await status("Claim confirmed");
     await pause();
     if (!recording) {
@@ -73,7 +73,7 @@ async function run(asset) {
     await status("Already claimed");
     await pause(3000);
     await button("Airline").click();
-    const approve = button(passkey ? "Approve 0.2 USDC" : "Approve 20 XLM");
+    const approve = button(passkey ? "Approve $0.20 USDC" : "Approve 20 XLM");
     await pause(1100);
     await approve.click();
     await status("outside this program");
@@ -81,7 +81,7 @@ async function run(asset) {
     if (!recording) {
       await button("Grocer").click();
       await p.getByLabel("Payment amount").fill("99");
-      await button("Approve 99 " + asset).click();
+      await button(passkey ? "Approve $99.00 USDC" : "Approve 99 XLM").click();
       await status("Insufficient voucher balance");
       await p.getByLabel("Payment amount").fill(passkey ? "0.20" : "20");
     }
@@ -91,22 +91,22 @@ async function run(asset) {
     await status("Payment confirmed");
     await expect(p.locator(".value")).toContainText(passkey ? "0.3" : "30");
     await pause(3500);
-    await button("Verify donor receipt").click();
+    await button("Check live totals").click();
     await expect(p.locator(".sheet .success")).toContainText(
-      passkey ? "4.5 + 0.3 + 0.2 + 0 = 5" : "450 + 30 + 20 + 0 = 500",
+      passkey
+        ? "$4.50 + $0.30 + $0.20 + $0.00 = $5.00 USDC"
+        : "450 + 30 + 20 + 0 = 500",
       { timeout: 30000 },
     );
     await pause(5200);
     const id = (await p.locator(".sheet h2").innerText()).split("#")[1];
-    const log = await p
-      .locator(".sheet .history a")
-      .evaluateAll((links) =>
-        links.map((a) => ({
-          hash: a.href.split("/").pop(),
-          ledger: Number(a.textContent.match(/\d+/)[0]),
-          label: a.previousElementSibling.textContent,
-        })),
-      );
+    const log = await p.locator(".sheet .history a").evaluateAll((links) =>
+      links.map((a) => ({
+        hash: a.href.split("/").pop(),
+        ledger: Number(a.textContent.match(/\d+/)[0]),
+        label: a.previousElementSibling.textContent,
+      })),
+    );
     const link = base + "/?receipt=" + id;
     console.log(asset, link);
     const publicPage = await browser.newPage({

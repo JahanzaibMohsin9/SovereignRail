@@ -161,44 +161,44 @@ async function main() {
   );
   const aidCohort = [
     {
-      label: "Family Cohort #01 (Amman)",
+      label: "Family Cohort #01",
       secret: crypto.randomBytes(32).toString("hex"),
       salt: crypto.randomBytes(32).toString("hex"),
     },
     {
-      label: "Family Cohort #02 (Irbid)",
+      label: "Family Cohort #02",
       secret: crypto.randomBytes(32).toString("hex"),
       salt: crypto.randomBytes(32).toString("hex"),
     },
     {
-      label: "Family Cohort #03 (Zarqa)",
+      label: "Family Cohort #03",
       secret: crypto.randomBytes(32).toString("hex"),
       salt: crypto.randomBytes(32).toString("hex"),
     },
     {
-      label: "Family Cohort #04 (Aqaba)",
+      label: "Family Cohort #04",
       secret: crypto.randomBytes(32).toString("hex"),
       salt: crypto.randomBytes(32).toString("hex"),
     },
   ];
   const payrollCohort = [
     {
-      label: "Staff Engineer #01 (Lagos)",
+      label: "Staff Engineer #01",
       secret: crypto.randomBytes(32).toString("hex"),
       salt: crypto.randomBytes(32).toString("hex"),
     },
     {
-      label: "Protocol Researcher #02 (Buenos Aires)",
+      label: "Protocol Researcher #02",
       secret: crypto.randomBytes(32).toString("hex"),
       salt: crypto.randomBytes(32).toString("hex"),
     },
     {
-      label: "Product Designer #03 (Manila)",
+      label: "Product Designer #03",
       secret: crypto.randomBytes(32).toString("hex"),
       salt: crypto.randomBytes(32).toString("hex"),
     },
     {
-      label: "Security Auditor #04 (Warsaw)",
+      label: "Security Auditor #04",
       secret: crypto.randomBytes(32).toString("hex"),
       salt: crypto.randomBytes(32).toString("hex"),
     },
@@ -282,7 +282,7 @@ async function main() {
 
   const merchants = [
     {
-      name: "Amman Fresh Grocer",
+      name: "Fresh Grocer",
       category: CATEGORIES.FOOD,
       categoryName: "Food & Groceries",
       address: foodMerchantKp.publicKey(),
@@ -410,7 +410,7 @@ async function main() {
     signerKeypair: beneficiary0Kp,
   });
   recordTx("redeem_voucher_food_merchant", redeemRes, {
-    merchant: "Amman Fresh Grocer",
+    merchant: "Fresh Grocer",
     amountXlm: 20,
   });
 

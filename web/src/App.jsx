@@ -33,11 +33,12 @@ import {
   Steps,
   Ticket,
   agencyRun,
+  cash,
   confirmed,
   explain,
+  figure,
   recordedRuns,
   short,
-  show,
 } from "./ui";
 import Agency from "./Agency";
 import Household from "./Household";
@@ -45,12 +46,7 @@ import Assist from "./Assist";
 import Report from "./Report";
 
 const repo = "https://github.com/JahanzaibMohsin9/SovereignRail";
-const steps = [
-  "Fund program",
-  "Claim voucher",
-  "Pay merchant",
-  "Verify receipt",
-];
+const steps = ["Fund program", "Claim voucher", "Pay merchant", "Check totals"];
 function Replay() {
   const log = Object.entries({
     fund_program_1001_cap84_muxed: "Pool funded",
@@ -66,7 +62,7 @@ function Replay() {
   return (
     <>
       <section className="sheet panel">
-        <div className="eyebrow">AGENCY RUN · DEC 21, 2026</div>
+        <div className="eyebrow">AGENCY RUN · DEC 22, 2026</div>
         <h2>{agencyRun.households} households, one private list</h2>
         <p>
           A sample list was committed to one root. Three households claimed from
@@ -75,9 +71,10 @@ function Replay() {
           card were refused.
         </p>
         <p>
-          {show(agency.unclaimed)} unclaimed + {show(agency.outstanding)} in
-          vouchers + {show(agency.settled)} paid = {show(agency.funded)}{" "}
-          {agency.asset}
+          {figure(agency.unclaimed, agency.asset)} unclaimed +{" "}
+          {figure(agency.outstanding, agency.asset)} in vouchers +{" "}
+          {figure(agency.settled, agency.asset)} paid ={" "}
+          {cash(agency.funded, agency.asset)}
         </p>
         <Link href={"/?report=" + agency.program}>Open the donor report</Link>
         <History log={agencyRun.log} />
@@ -100,8 +97,9 @@ function Replay() {
               {r.asset === "XLM" ? "Browser key" : "WebAuthn passkey"}
             </h3>
             <p>
-              {show(r.unclaimed)} unclaimed + {show(r.outstanding)} in vouchers
-              + {show(r.settled)} paid = {show(r.funded)} {r.asset}
+              {figure(r.unclaimed, r.asset)} unclaimed +{" "}
+              {figure(r.outstanding, r.asset)} in vouchers +{" "}
+              {figure(r.settled, r.asset)} paid = {cash(r.funded, r.asset)}
             </p>
             <Link href={"/?receipt=" + r.program}>Check live totals</Link>
             <History log={log} />
@@ -215,7 +213,7 @@ function Walkthrough() {
               <div className="eyebrow">04 / ACCOUNTABILITY</div>
               <h1>Follow the funds.</h1>
               <p>
-                Share the receipt with a donor. They can independently read
+                Share this page with a donor. They can independently read
                 program totals without an account or access to your device.
               </p>
               <button className="outline" onClick={() => setView(false)}>
@@ -255,7 +253,7 @@ function Walkthrough() {
                       aria-pressed={asset === t}
                       onClick={() => setAsset(t)}
                     >
-                      {t === "XLM" ? "500 XLM" : "5 USDC"}
+                      {t === "XLM" ? "500 XLM" : cash(5, t)}
                     </button>
                   ))}
                 </div>
@@ -309,8 +307,8 @@ function Walkthrough() {
                 <div>
                   <b>One claim per credential</b>
                   <p>
-                    Each round has a unique claim marker. After claiming, try
-                    using it again.
+                    Each claim leaves an anonymous code that works once. After
+                    claiming, try using it again.
                   </p>
                 </div>
               </div>
@@ -319,7 +317,7 @@ function Walkthrough() {
                 disabled={!!busy}
                 onClick={() => run("claim")}
               >
-                Claim {denomination} {asset} <ArrowRight size={18} />
+                Claim {cash(denomination, asset)} <ArrowRight size={18} />
               </button>
             </>
           ) : (
@@ -328,7 +326,7 @@ function Walkthrough() {
               <h1>{paid ? "Payment settled." : "Choose a merchant."}</h1>
               <p>
                 {paid
-                  ? "Your voucher balance reflects the confirmed payment. Open the donor receipt to check the entire pool."
+                  ? "Your voucher balance reflects the confirmed payment. Open the live totals to check the entire pool."
                   : stipend
                     ? "Try the grocer to test the restriction, then pay for software."
                     : "Try the airline to test the restriction, then pay the grocer."}
@@ -358,7 +356,7 @@ function Walkthrough() {
                 onClick={() => run("pay")}
               >
                 {method ? <Fingerprint size={18} /> : <KeyRound size={17} />}{" "}
-                Approve {show(amount)} {asset}
+                Approve {cash(amount, asset)}
               </button>
               {paid && (
                 <button
@@ -369,7 +367,7 @@ function Walkthrough() {
                     setView(true);
                   }}
                 >
-                  Verify donor receipt <ArrowRight size={18} />
+                  Check live totals <ArrowRight size={18} />
                 </button>
               )}
             </>
@@ -454,8 +452,8 @@ function Walkthrough() {
                     ],
                     [
                       FileCheck2,
-                      "An independent receipt",
-                      "Check every balance against the Stellar vault.",
+                      "Totals anyone can check",
+                      "Compare every balance with the Stellar vault.",
                     ],
                   ].map(([Icon, title, detail]) => (
                     <div key={title} className="feature">
@@ -502,10 +500,10 @@ export default function App() {
                 Agency
               </a>
               <a
-                href={"/?receipt=" + agencyRun.receipt.program}
+                href={"/?report=" + agencyRun.receipt.program}
                 aria-current={page === "receipt" || page === "report"}
               >
-                Donor receipt
+                Donor report
               </a>
               <a href="/?replay" aria-current={page === "replay"}>
                 Evidence

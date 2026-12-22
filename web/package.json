@@ -10,7 +10,7 @@
     "proof": "node scripts/build-proof.mjs",
     "predev": "npm run proof",
     "prebuild": "npm run proof",
-    "test:unit": "node --test tests/roster.test.mjs tests/summary.test.mjs tests/card.test.mjs",
+    "test:unit": "node --test tests/roster.test.mjs tests/summary.test.mjs tests/card.test.mjs tests/backup.test.mjs",
     "test:smoke": "node tests/smoke.mjs",
     "test:live": "node tests/live.mjs",
     "test:agency": "node tests/agency.mjs"

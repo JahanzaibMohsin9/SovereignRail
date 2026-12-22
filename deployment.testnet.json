@@ -16,10 +16,10 @@
       "muxedWAddress": "WAHQNMDENYFALZCWCCTDS6VHWLOPTUVKXPGESGXZR33J3HBEMENM2AAAAAAAAAAD5EXGW",
       "merkleRoot": "203cd2b7577b0986322587cbf66c766d1a97313695e4238feec3eaaada064859",
       "cohortLabels": [
-        "Family Cohort #01 (Amman)",
-        "Family Cohort #02 (Irbid)",
-        "Family Cohort #03 (Zarqa)",
-        "Family Cohort #04 (Aqaba)"
+        "Family Cohort #01",
+        "Family Cohort #02",
+        "Family Cohort #03",
+        "Family Cohort #04"
       ]
     },
     "2001": {
@@ -30,10 +30,10 @@
       "muxedWAddress": "WAHQNMDENYFALZCWCCTDS6VHWLOPTUVKXPGESGXZR33J3HBEMENM2AAAAAAAAAAH2GYRA",
       "merkleRoot": "079d7bf0325efa23f772a0153fab2f5c0a4bb6e9264ecb4381646d02aed948fb",
       "cohortLabels": [
-        "Staff Engineer #01 (Lagos)",
-        "Protocol Researcher #02 (Buenos Aires)",
-        "Product Designer #03 (Manila)",
-        "Security Auditor #04 (Warsaw)"
+        "Staff Engineer #01",
+        "Protocol Researcher #02",
+        "Product Designer #03",
+        "Security Auditor #04"
       ]
     }
   },

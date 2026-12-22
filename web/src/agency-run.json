@@ -3,21 +3,21 @@
   "receipt": {
     "network": "Stellar Testnet",
     "vault": "CAHQNMDENYFALZCWCCTDS6VHWLOPTUVKXPGESGXZR33J3HBEMENM3BOI",
-    "program": "92263329130959",
-    "ledger": 6368467,
-    "asset": "XLM",
-    "token": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+    "program": "44346538022414",
+    "ledger": 6376589,
+    "asset": "USDC",
+    "token": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
     "name": "Riverside flood relief",
     "allowed": 3,
-    "voucher": "50.0000000",
+    "voucher": "25.0000000",
     "capacity": "24",
-    "created": 1797865787,
+    "created": 1797906457,
     "paused": false,
-    "expires": 1800457778,
-    "funded": "1200.0000000",
-    "unclaimed": "1000.0000000",
-    "outstanding": "110.0000000",
-    "settled": "90.0000000",
+    "expires": 1800498450,
+    "funded": "600.0000000",
+    "unclaimed": "500.0000000",
+    "outstanding": "55.0000000",
+    "settled": "45.0000000",
     "returned": "0.0000000",
     "claims": "4",
     "payments": "4",
@@ -28,127 +28,127 @@
   "log": [
     {
       "label": "Program",
-      "hash": "3f1756e5e3dccf7a7be3040143e3977748b405bebaaae2d90528ed36a548004e",
-      "ledger": 6368426
+      "hash": "9bce167a86afebfcfb8557c1886fe7502e2a1b0c22239d34f3ec97b26bd6549f",
+      "ledger": 6376560
     },
     {
       "label": "Funding",
-      "hash": "c00679b9f2f4ec05152dbc62742653594bda140db97a92b21bb53b532f9b2579",
-      "ledger": 6368427
+      "hash": "221712b2e69a30ce48f0da85009679d9f64bc5ff8eb3cedbc196bdbbe0140661",
+      "ledger": 6376561
     },
     {
       "label": "Claim",
-      "hash": "072d58547d333c69a5cd3d47aa361ce34d25721568ed3c6c7d7c0cb05c57ca02",
-      "ledger": 6368432
+      "hash": "2cb94a3f7392cc7a6b7f44c4d50c618a03ee0d97dad57b0a228cfe8d855385bf",
+      "ledger": 6376565
     },
     {
       "label": "Claim",
-      "hash": "d004d79db287d83ea4b6c4338cf9c0bc96d557a92225736e37b9ab0f5a4f84dd",
-      "ledger": 6368433
+      "hash": "6d0f3b5ba01e9e9b685a5a97b5aa7ff87e889f53e35f8fcd83a8bc040284db4d",
+      "ledger": 6376566
     },
     {
       "label": "Claim",
-      "hash": "f2ef03bb19e6a3e995bf9f40ec4cd9bdb6df288d4754d3f8ed56b41d19f3e2b9",
-      "ledger": 6368433
-    },
-    {
-      "label": "Payment",
-      "hash": "e5b99f6f3e43d39858f735b25d273c8a1f473f0f98f33cd2e5b1561e8554a025",
-      "ledger": 6368434
+      "hash": "8372f4a59014ca1f6e6afce1690e360f9961e342b68471178de42ebdcd58866d",
+      "ledger": 6376566
     },
     {
       "label": "Claim",
-      "hash": "6ee0ae7c7798231d9f7f8f0d77400c86ab35defabc359c346ec1812dde4e2ce6",
-      "ledger": 6368434
+      "hash": "3f2b746c83a0e6ca92412b948df814cd683093ffae9dca31cc2d847cbe1c20e9",
+      "ledger": 6376566
     },
     {
       "label": "Payment",
-      "hash": "099cb193fddfb7ae02275116a3a97b2577d236bcbcc3ba6ee79493541d66537d",
-      "ledger": 6368435
+      "hash": "6744d0e7f292de9b17b9427136434a5e5326f9caccb704dd696f25eaff41aa27",
+      "ledger": 6376567
     },
     {
       "label": "Payment",
-      "hash": "e792d6101d0236673b87fb9d578e0fc08f5ff971252da0431bed274206095b7a",
-      "ledger": 6368436
+      "hash": "41aa77031a03f42410de7f333700a9206dd472e7d44e51e7190a7f58495bc11d",
+      "ledger": 6376567
     },
     {
       "label": "Payment",
-      "hash": "0733778aa772dafee47e984264b641639009b8cfe8889154ba53ba6870055f1d",
-      "ledger": 6368439
+      "hash": "94b73ceb0e04a5418cc02f8d54e883028a8af1681e97ab62b144876189a87049",
+      "ledger": 6376568
+    },
+    {
+      "label": "Payment",
+      "hash": "34da2fc230cccaa599198324ab4ee695f4bb6948769391b598bb2a59364d3fe0",
+      "ledger": 6376569
     }
   ],
   "events": [
     {
-      "id": "0027352237231644672-0000000001",
-      "hash": "0733778aa772dafee47e984264b641639009b8cfe8889154ba53ba6870055f1d",
-      "ledger": 6368439,
+      "id": "0027387155315752960-0000000001",
+      "hash": "34da2fc230cccaa599198324ab4ee695f4bb6948769391b598bb2a59364d3fe0",
+      "ledger": 6376569,
       "kind": "payment",
       "merchant": "MedCare Field Pharmacy",
-      "amount": "30.0000000",
-      "time": 1797865852
+      "amount": "15.0000000",
+      "time": 1797906502
     },
     {
-      "id": "0027352224346726400-0000000001",
-      "hash": "e792d6101d0236673b87fb9d578e0fc08f5ff971252da0431bed274206095b7a",
-      "ledger": 6368436,
+      "id": "0027387151020773376-0000000001",
+      "hash": "94b73ceb0e04a5418cc02f8d54e883028a8af1681e97ab62b144876189a87049",
+      "ledger": 6376568,
       "kind": "payment",
-      "merchant": "Amman Fresh Grocer",
-      "amount": "20.0000000",
-      "time": 1797865837
+      "merchant": "Fresh Grocer",
+      "amount": "10.0000000",
+      "time": 1797906497
     },
     {
-      "id": "0027352220051824640-0000000001",
-      "hash": "099cb193fddfb7ae02275116a3a97b2577d236bcbcc3ba6ee79493541d66537d",
-      "ledger": 6368435,
+      "id": "0027387146725855232-0000000001",
+      "hash": "41aa77031a03f42410de7f333700a9206dd472e7d44e51e7190a7f58495bc11d",
+      "ledger": 6376567,
       "kind": "payment",
-      "merchant": "Amman Fresh Grocer",
-      "amount": "20.0000000",
-      "time": 1797865832
+      "merchant": "Fresh Grocer",
+      "amount": "10.0000000",
+      "time": 1797906492
     },
     {
-      "id": "0027352215756836864-0000000000",
-      "hash": "6ee0ae7c7798231d9f7f8f0d77400c86ab35defabc359c346ec1812dde4e2ce6",
-      "ledger": 6368434,
-      "kind": "claim",
-      "marker": "2937c3f792f68bb4dc3918be12a7f65e4fe83ce70eee594c6761a29a90ca06ae",
-      "amount": "50.0000000",
-      "time": 1797865827
-    },
-    {
-      "id": "0027352215756775424-0000000001",
-      "hash": "e5b99f6f3e43d39858f735b25d273c8a1f473f0f98f33cd2e5b1561e8554a025",
-      "ledger": 6368434,
+      "id": "0027387146725838848-0000000001",
+      "hash": "6744d0e7f292de9b17b9427136434a5e5326f9caccb704dd696f25eaff41aa27",
+      "ledger": 6376567,
       "kind": "payment",
-      "merchant": "Amman Fresh Grocer",
-      "amount": "20.0000000",
-      "time": 1797865827
+      "merchant": "Fresh Grocer",
+      "amount": "10.0000000",
+      "time": 1797906492
     },
     {
-      "id": "0027352211461906432-0000000000",
-      "hash": "f2ef03bb19e6a3e995bf9f40ec4cd9bdb6df288d4754d3f8ed56b41d19f3e2b9",
-      "ledger": 6368433,
+      "id": "0027387142430908416-0000000000",
+      "hash": "3f2b746c83a0e6ca92412b948df814cd683093ffae9dca31cc2d847cbe1c20e9",
+      "ledger": 6376566,
       "kind": "claim",
-      "marker": "0b8cdbf50ca6f4252d63610849c22dfb0991a98546c7db3edc709a08b2630e15",
-      "amount": "50.0000000",
-      "time": 1797865822
+      "marker": "1d055e91ff395f14212b667878f5945037d5be596b35d8400b1d7a8fb8eba523",
+      "amount": "25.0000000",
+      "time": 1797906487
     },
     {
-      "id": "0027352211461828608-0000000000",
-      "hash": "d004d79db287d83ea4b6c4338cf9c0bc96d557a92225736e37b9ab0f5a4f84dd",
-      "ledger": 6368433,
+      "id": "0027387142430883840-0000000000",
+      "hash": "8372f4a59014ca1f6e6afce1690e360f9961e342b68471178de42ebdcd58866d",
+      "ledger": 6376566,
       "kind": "claim",
-      "marker": "0886e9ec6e1a240fd81d43015ebb11727a69cf3d795849764fe13dafbf006773",
-      "amount": "50.0000000",
-      "time": 1797865822
+      "marker": "11d4f149a6a9249597e258adf536871f75961dabd41d36efac09491af442ac2f",
+      "amount": "25.0000000",
+      "time": 1797906487
     },
     {
-      "id": "0027352207166906368-0000000000",
-      "hash": "072d58547d333c69a5cd3d47aa361ce34d25721568ed3c6c7d7c0cb05c57ca02",
-      "ledger": 6368432,
+      "id": "0027387142430871552-0000000000",
+      "hash": "6d0f3b5ba01e9e9b685a5a97b5aa7ff87e889f53e35f8fcd83a8bc040284db4d",
+      "ledger": 6376566,
       "kind": "claim",
-      "marker": "2007b4a01322ad49eafee0706e7f7e6f9c21d4c66499d9d1e09038e9e6ce6c0e",
-      "amount": "50.0000000",
-      "time": 1797865817
+      "marker": "22cd390733015dc306020840a3750966b7dd2ee11ad9c1de10ddcc0653285ad1",
+      "amount": "25.0000000",
+      "time": 1797906487
+    },
+    {
+      "id": "0027387138135875584-0000000000",
+      "hash": "2cb94a3f7392cc7a6b7f44c4d50c618a03ee0d97dad57b0a228cfe8d855385bf",
+      "ledger": 6376565,
+      "kind": "claim",
+      "marker": "0977f79a7e14aaec42daa236b1bf9ee494cd0a4ead0b31ed1c4fbd7f5e028caa",
+      "amount": "25.0000000",
+      "time": 1797906482
     }
   ]
 }

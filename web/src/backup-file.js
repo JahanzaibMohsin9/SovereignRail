@@ -1,0 +1,110 @@
+// Agency backups. The file holds names and every private voucher code, so it is
+// encrypted with a password before it leaves the browser.
+import { Buffer } from "buffer";
+import { MAX_HOUSEHOLDS } from "./roster.js";
+
+const FORMAT = "sovereignrail-agency-backup";
+const ROUNDS = 600000;
+export const MIN_PASSWORD = 8;
+
+async function passwordKey(password, salt, rounds) {
+  const material = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(password.normalize("NFKC")),
+    "PBKDF2",
+    false,
+    ["deriveKey"],
+  );
+  return crypto.subtle.deriveKey(
+    { name: "PBKDF2", hash: "SHA-256", salt, iterations: rounds },
+    material,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"],
+  );
+}
+const text64 = (b) => Buffer.from(b).toString("base64");
+const from64 = (t) => new Uint8Array(Buffer.from(String(t), "base64"));
+
+export async function sealBackup(session, vault, password) {
+  if (password.length < MIN_PASSWORD)
+    throw Error(`Use a password with at least ${MIN_PASSWORD} characters.`);
+  const { store, ...data } = session;
+  const salt = crypto.getRandomValues(new Uint8Array(16)),
+    iv = crypto.getRandomValues(new Uint8Array(12));
+  const encrypted = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv },
+    await passwordKey(password, salt, ROUNDS),
+    new TextEncoder().encode(JSON.stringify(data)),
+  );
+  return JSON.stringify(
+    {
+      format: FORMAT,
+      version: 1,
+      vault,
+      created: new Date().toISOString(),
+      encryption: "AES-256-GCM, PBKDF2-SHA-256",
+      rounds: ROUNDS,
+      salt: text64(salt),
+      iv: text64(iv),
+      data: text64(encrypted),
+    },
+    null,
+    2,
+  );
+}
+
+const isHex = (v, length) =>
+  typeof v === "string" && v.length === length && /^[0-9a-f]+$/.test(v);
+const isCard = (h) =>
+  typeof h?.name === "string" &&
+  typeof h.ref === "string" &&
+  (h.seed === undefined || isHex(h.seed, 32)) &&
+  (h.siblings === undefined ||
+    (Array.isArray(h.siblings) &&
+      h.siblings.length <= 8 &&
+      h.siblings.every((s) => isHex(s, 64))));
+const isSession = (s) =>
+  Number.isSafeInteger(s?.program) &&
+  typeof s.name === "string" &&
+  ["XLM", "USDC"].includes(s.asset) &&
+  Number.isSafeInteger(s.denomination) &&
+  s.denomination > 0 &&
+  Number.isInteger(s.allowed) &&
+  Number.isInteger(s.days) &&
+  typeof s.sponsor === "string" &&
+  typeof s.source === "string" &&
+  Array.isArray(s.log) &&
+  Array.isArray(s.households) &&
+  s.households.length > 0 &&
+  s.households.length <= MAX_HOUSEHOLDS &&
+  s.households.every(isCard);
+
+export async function openBackup(text, vault, password) {
+  let file;
+  try {
+    file = JSON.parse(text);
+  } catch {
+    /* Reported below with every other unknown file. */
+  }
+  if (file?.format !== FORMAT || file.version !== 1)
+    throw Error("That is not an agency backup file.");
+  if (file.vault !== vault)
+    throw Error("This backup belongs to a different vault.");
+  let session;
+  try {
+    if (!(file.rounds >= 100000 && file.rounds <= 5000000)) throw Error();
+    const key = await passwordKey(password, from64(file.salt), file.rounds);
+    const plain = await crypto.subtle.decrypt(
+      { name: "AES-GCM", iv: from64(file.iv) },
+      key,
+      from64(file.data),
+    );
+    session = JSON.parse(new TextDecoder().decode(plain));
+  } catch {
+    throw Error("Wrong password, or the file is damaged.");
+  }
+  if (!isSession(session)) throw Error("This backup is incomplete.");
+  delete session.store;
+  return session;
+}

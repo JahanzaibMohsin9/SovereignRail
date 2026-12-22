@@ -164,7 +164,7 @@ fn test_full_sovereign_rail_e2e_zk_muxed_and_ml_dsa_87() {
     // 6. Register merchants (Food = allowed, Travel = blocked for this aid program)
     client.register_merchant(
         &food_merchant,
-        &String::from_str(&env, "Amman Fresh Grocer"),
+        &String::from_str(&env, "Fresh Grocer"),
         &CAT_FOOD,
     );
     client.register_merchant(
