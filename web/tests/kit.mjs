@@ -25,8 +25,8 @@ export async function scan(p, selector) {
     copy.setAttribute("height", size);
     const image = new Image();
     image.src =
-      "data:image/svg+xml;base64," +
-      btoa(new XMLSerializer().serializeToString(copy));
+      "data:image/svg+xml," +
+      encodeURIComponent(new XMLSerializer().serializeToString(copy));
     await image.decode();
     const canvas = Object.assign(document.createElement("canvas"), {
       width: size,

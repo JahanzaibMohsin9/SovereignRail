@@ -204,4 +204,69 @@ async function demo() {
   await settled(till);
   console.log("the demo program works from an empty browser");
 }
-await run({ shop, join, demo });
+/** A page that closes right after paying must not mistake the next bill for it. */
+async function unfinished() {
+  const p = await agency("agency", { list: "Name\nAda\nBen" });
+  const cards = await links(p);
+  const { program } = readClaim(new URL(cards[0]).hash);
+  const [ada, till] = await Promise.all([
+    open("ada", phone, cards[0]),
+    open("till", tablet, "/?merchant=" + program),
+  ]);
+  await till.locator(".picks button").first().click({ timeout: 60000 });
+  await button(ada, "Claim privately").click({ timeout: 60000 });
+  await claimed(ada);
+  // The payment is sent, but this page never hears that it was confirmed.
+  const rpc = /soroban-testnet/;
+  const hold = (page) =>
+    page.route(rpc, (route) =>
+      route.request().postDataJSON()?.method === "getTransaction"
+        ? undefined
+        : route.fallback(),
+    );
+  const paid = async (amount) => {
+    await settled(till);
+    await expect(till.locator(".settled h1")).toHaveText(amount + " XLM");
+  };
+  async function approve(amount) {
+    await charge(till, amount);
+    await ada.getByLabel("Six-digit till code").fill(await code(till));
+    await button(ada.locator(".readcode"), "Open").click();
+    await button(ada, `Approve ${amount} XLM`).click();
+    await paid(amount);
+  }
+  async function card(amount, closing) {
+    await charge(till, amount);
+    await button(till, "Scan printed card").click();
+    await till.getByLabel("Or paste the card’s link").fill(cards[1]);
+    await button(till.locator(".readcode"), "Open").click();
+    await till.getByRole("checkbox").check({ timeout: 60000 });
+    if (closing) await hold(till);
+    await till.locator(".primary.wide").click();
+    await paid(amount);
+  }
+  await hold(ada);
+  await approve("7");
+  await ada.goto("about:blank");
+  await ada.unroute(rpc);
+  await ada.goto(cards[0]);
+  await button(till, "Next customer").click();
+  await approve("9");
+  await notice(ada, "Payment confirmed");
+  await expect(ada.locator(".ticket")).toContainText("34");
+  console.log("a voucher paid the next bill after an unfinished payment");
+
+  await button(till, "Next customer").click();
+  await card("4");
+  await button(till, "Next customer").click();
+  await card("5", true);
+  await till.unroute(rpc);
+  await till.reload();
+  await card("6");
+  await expect(till.locator(".takings strong")).toHaveText("31 XLM", {
+    timeout: 40000,
+  });
+  console.log("a printed card did the same, and the day's total adds up");
+}
+
+await run({ shop, join, demo, unfinished });

@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Camera } from "lucide-react";
+import { say } from "./i18n";
 
 /**
  * Reads QR codes from the camera. Frames are never stored or sent. `onRead`
- * returns true once it has what it needs. `fallback` names another way in.
+ * returns true once it has what it needs. `fallback` is a hint at another way in.
  */
 export function Scanner({ onRead, fallback }) {
   const video = useRef(),
@@ -70,16 +71,17 @@ export function Scanner({ onRead, fallback }) {
   }, []);
   return (
     <div className="scanner">
-      <video ref={video} muted playsInline aria-label="Camera view" />
+      <video ref={video} muted playsInline aria-label={say("Camera view")} />
       {state === "ready" ? (
         <i aria-hidden="true" />
       ) : (
         <p role="status">
           {state === "starting"
-            ? "Starting the camera…"
+            ? say("Starting the camera…")
             : state === "denied"
-              ? `Camera access is off. Allow it in your browser settings, or ${fallback}.`
-              : `No camera found. You can ${fallback}.`}
+              ? say("Camera access is off. Allow it in your browser settings.")
+              : say("No camera found.")}{" "}
+          {state !== "starting" && fallback}
         </p>
       )}
     </div>
@@ -94,7 +96,7 @@ export function ReadCode({ onRead, button, label, disabled }) {
     <div className="readcode">
       {scanning ? (
         <Scanner
-          fallback="paste it below"
+          fallback={say("You can paste the code below.")}
           onRead={(code) => {
             const done = onRead(code);
             if (done) setScanning(false);
@@ -128,7 +130,7 @@ export function ReadCode({ onRead, button, label, disabled }) {
           />
         </label>
         <button className="outline" disabled={disabled || !text.trim()}>
-          Open
+          {say("Open")}
         </button>
       </form>
     </div>

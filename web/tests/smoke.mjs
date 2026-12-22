@@ -29,14 +29,23 @@ try {
   );
   await p.getByText("Evidence", { exact: true }).click();
   await expect(p.getByRole("heading", { level: 1 })).toHaveCount(1);
-  await expect(p.locator(".sheet").nth(0)).toContainText(
+  await expect(p.locator(".sheet:not(.verify)").nth(0)).toContainText(
     "$45.00 paid = $600.00 USDC",
   );
-  await expect(p.locator(".sheet").nth(1)).toContainText("= 500 XLM");
-  const guarded = p.locator(".sheet").nth(2);
+  await expect(p.locator(".sheet:not(.verify)").nth(1)).toContainText(
+    "= 500 XLM",
+  );
+  const guarded = p.locator(".sheet:not(.verify)").nth(2);
   await expect(guarded).toContainText("Program paused");
   await expect(guarded).toContainText("New round opened");
-  await expect(p.locator(".sheet").nth(3)).toContainText("Pass cancelled");
+  await expect(p.locator(".sheet:not(.verify)").nth(3)).toContainText(
+    "Pass cancelled",
+  );
+  // The checks run against Testnet with other libraries, and only read.
+  await p.getByRole("button", { name: "Verify now" }).click();
+  await expect(p.locator(".score")).toHaveText("7 of 7 passed", {
+    timeout: 60000,
+  });
   await p.goto("http://127.0.0.1:4199/?agency");
   const button = (name) => p.getByRole("button", { name, exact: true });
   // Every link stays visible and clickable, and no page scrolls sideways.

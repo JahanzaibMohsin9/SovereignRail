@@ -1,3 +1,4 @@
+import { phrase } from "./i18n.js";
 import { Buffer } from "buffer";
 import { xdr } from "@stellar/stellar-sdk";
 const bytes = xdr.ScVal.scvBytes;
@@ -7,7 +8,7 @@ export const token = () => hex(random());
 
 export async function enroll(passkey) {
   if (!isSecureContext)
-    throw Error("Open on HTTPS or localhost for device authorization.");
+    throw Error(phrase("Open on HTTPS or localhost for device authorization."));
   if (!passkey) {
     const pair = await crypto.subtle.generateKey(
       { name: "ECDSA", namedCurve: "P-256" },
@@ -24,7 +25,9 @@ export async function enroll(passkey) {
     };
   }
   if (!window.PublicKeyCredential)
-    throw Error("Passkeys are unavailable here. Use the browser key option.");
+    throw Error(
+      phrase("Passkeys are unavailable here. Use the browser key option."),
+    );
   const result = await navigator.credentials.create({
     publicKey: {
       rp: { name: "SovereignRail", id: location.hostname },

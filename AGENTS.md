@@ -7,7 +7,8 @@ Quick operational reference for developers, hackathon judges, and automated agen
 - `contracts/passkey-account/` — Custom Soroban Smart Account (`CustomAccountInterface`) with WebAuthn `secp256r1` passkey auth and delegated Ed25519 session keys (CAP-71-01/02) bounded by program, shop, amount, purchase count and deadline.
 - `zk-prover/` — Rust BN254 Groth16 Poseidon Merkle eligibility prover (`ark-bn254`, `ark-groth16`, depth 12 for 4,096 households) and FIPS 204 ML-DSA-87 guardian signer (`fips204`). The browser runs both as WebAssembly, built with the `prover` profile.
 - `relayer/` — Optional read-only loopback API, local governance CLI and Testnet deployment tools.
-- `web/` — Standalone React 19 + Vite judge walkthrough with browser proving, sponsored XLM and USDC checkout, public donor receipts, and an agency console (`/?agency`) that turns a household list into private claim cards with encrypted backups, assisted checkout for printed cards (`/?assist`) a printable donor report (`/?report=ID`), browser-signed guardian controls, spending passes (`/?pass`), a shop till (`/?merchant`), guardian signing across devices (`/?guardian`), household self-enrollment (`/?enroll`) and a side-by-side view of the household, shop and donor pages.
+- `web/` — Standalone React 19 + Vite judge walkthrough with browser proving, sponsored XLM and USDC checkout, public donor receipts, and an agency console (`/?agency`) that turns a household list into private claim cards with encrypted backups, assisted checkout for printed cards (`/?assist`) a printable donor report (`/?report=ID`), browser-signed guardian controls, spending passes (`/?pass`), a shop till (`/?merchant`), guardian signing across devices (`/?guardian`), household self-enrollment (`/?enroll`), co-funding from the donor report (`/?fund=W...`), an offline app with signed offline payments, English, Spanish, French and Arabic field pages and a side-by-side view of the household, shop and donor pages.
+- `scripts/judge-verify.mjs` — `npm run judge`: seven read-only checks against Testnet with separate cryptography libraries. The same checks run in the browser at `/?replay`.
 - `deployment.testnet.json` — Public manifest of live Stellar Testnet Contract IDs, `W...` muxed addresses, and verified transaction hashes.
 
 ## Verification Commands
@@ -32,9 +33,16 @@ npm run dev --prefix web
 npm run test:live --prefix web
 npm run test:agency --prefix web
 npm run test:guardians --prefix web   # or add -- guardians | expiry | early | beside | scale
-npm run test:till --prefix web             # shop till; or add -- shop | join | demo
+npm run test:till --prefix web             # shop till; or add -- shop | join | demo | unfinished
 npm run test:multi-guardian --prefix web   # guardians in separate browser profiles
 npm run test:enroll --prefix web           # households that keep their own secret
+npm run test:cofund --prefix web           # several donors, one pool; or add -- gifts | dollars
+npm run test:languages --prefix web        # four languages at three sizes
+# Offline tests need the production build: npm run build && npm run preview in web,
+# then set BASE_URL to the address it prints
+npm run test:offline --prefix web          # or add -- office | shop | cancelled
+# Read-only checks of the live deployment, a few seconds
+npm run judge
 # Shops, bills, three donors and refunds on Testnet, with fresh accounts
 npm run check:vault --prefix relayer
 ```

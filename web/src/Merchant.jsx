@@ -4,6 +4,8 @@ import {
   Check,
   QrCode,
   ReceiptText,
+  ScanLine,
+  ShieldCheck,
   Store,
   TicketX,
 } from "lucide-react";
@@ -27,6 +29,9 @@ import {
 import { billLink, packShop } from "./packet";
 import { claimLink } from "./roster";
 import Assist from "./Assist";
+import { Collect, Queue } from "./Queue";
+import { syncBook } from "./settle";
+import { locale, phrase, say } from "./i18n";
 import {
   CopyButton,
   Link,
@@ -35,13 +40,14 @@ import {
   ShopLabel,
   Stages,
   cash,
+  clockTime,
   createStages,
   explain,
   kindChoices,
   openShops,
-  plural,
   tx,
   useCountdown,
+  useOnline,
 } from "./ui";
 
 /** A shop that is not on the list yet makes an account and asks to be added. */
@@ -55,7 +61,7 @@ function Join({ program, found, onBack }) {
   async function create(e) {
     e.preventDefault();
     setMsg(null);
-    setBusy("Opening an account for the shop");
+    setBusy(phrase("Opening an account for the shop"));
     try {
       const { source } = await newShopAccount(found.asset, setBusy);
       setDetails({ name: name.trim(), category, address: source });
@@ -68,49 +74,56 @@ function Join({ program, found, onBack }) {
   if (details)
     return (
       <section className="panel">
-        <h1>Ask the agency.</h1>
+        <h1>{say("Ask the agency.")}</h1>
         <p>
-          Send these details to the agency running program #{program}. Two of
-          its guardians approve the shop, then your till opens.
+          {say(
+            "Send these details to the agency running program #{program}. Two of its guardians approve the shop, then your till opens.",
+            { program },
+          )}
         </p>
         <div className="row">
-          <span>Shop</span>
+          <span>{say("Shop")}</span>
           <b>{details.name}</b>
         </div>
         <CopyButton
           className="primary wide"
           text={packShop(details)}
-          label="Copy shop details"
-          done="Details copied"
+          label={say("Copy shop details")}
+          done={say("Details copied")}
         />
         <a
           className="outline wide"
           href={`/?merchant=${program}-${details.address}`}
         >
-          Open my till once approved
+          {say("Open my till once approved")}
         </a>
         <p className="note under">
-          This browser holds the key to the shop’s test account. The agency
-          never sees it.
+          {say(
+            "This browser holds the key to the shop’s test account. The agency never sees it.",
+          )}
         </p>
       </section>
     );
   return (
     <section className="panel">
-      <h1>Add your shop.</h1>
-      <p>Two guardians of “{found.name}” have to approve it.</p>
+      <h1>{say("Add your shop.")}</h1>
+      <p>
+        {say("Two guardians of “{program}” have to approve it.", {
+          program: found.name,
+        })}
+      </p>
       <form onSubmit={create}>
         <label className="field">
-          <span>Shop name</span>
+          <span>{say("Shop name")}</span>
           <input
             value={name}
             maxLength={40}
-            placeholder="Corner Bakery"
+            placeholder={say("Corner Bakery")}
             onChange={(e) => setName(e.target.value)}
           />
         </label>
         <div className="field">
-          <span id="sells">It sells</span>
+          <span id="sells">{say("It sells")}</span>
           <div className="chips" role="group" aria-labelledby="sells">
             {choices.map(([bit, label]) => (
               <button
@@ -126,11 +139,11 @@ function Join({ program, found, onBack }) {
         </div>
         <Notice busy={busy} msg={msg} />
         <button className="primary wide" disabled={!!busy || !name.trim()}>
-          Create shop account
+          {say("Create shop account")}
         </button>
       </form>
       <button className="plain restart" onClick={onBack}>
-        Back
+        {say("Back")}
       </button>
     </section>
   );
@@ -142,7 +155,9 @@ function Setup({ start, error, onOpen }) {
     [joining, setJoining] = useState(false),
     [demo, setDemo] = useState(""),
     [busy, setBusy] = useState(""),
-    [msg, setMsg] = useState(error ? { kind: "error", text: error } : null);
+    [msg, setMsg] = useState(
+      error ? { kind: "error", text: say(error) } : null,
+    );
   async function find(id) {
     const [{ p, asset }, shops] = await Promise.all([
       getProgram(id),
@@ -167,12 +182,13 @@ function Setup({ start, error, onOpen }) {
       setBusy("");
     }
   }
-  const search = () => run("Finding its shops", () => find(Number(program)));
+  const search = () =>
+    run(phrase("Finding its shops"), () => find(Number(program)));
   useEffect(() => {
     if (start) search();
   }, []);
   const make = () =>
-    run("Committing", async () => {
+    run(phrase("Committing"), async () => {
       const card = await demoCard(setBusy);
       setDemo(claimLink(card));
       setProgram(String(card.program));
@@ -193,13 +209,18 @@ function Setup({ start, error, onOpen }) {
     <div className="household">
       <section className="panel">
         <div className="eyebrow">
-          <Store size={16} /> SHOP TILL
+          <Store size={16} /> {say("SHOP TILL")}
         </div>
-        <h1>{found ? "Which shop is this?" : "Open a till."}</h1>
+        <h1>{found ? say("Which shop is this?") : say("Open a till.")}</h1>
         <p>
           {found
-            ? `“${found.name}” pays these shops. Only two guardians together can add another.`
-            : "Charge vouchers from any phone or tablet. There is nothing to install, and the money arrives in seconds."}
+            ? say(
+                "“{program}” pays these shops. Only two guardians together can add another.",
+                { program: found.name },
+              )
+            : say(
+                "Charge vouchers from any phone or tablet. There is nothing to install, and the money arrives in seconds.",
+              )}
         </p>
         {found ? (
           <>
@@ -208,7 +229,7 @@ function Setup({ start, error, onOpen }) {
                 <button
                   key={shop.address}
                   onClick={() =>
-                    run("Opening the till", () =>
+                    run(phrase("Opening the till"), () =>
                       onOpen(Number(program), shop.address, demo),
                     )
                   }
@@ -223,7 +244,7 @@ function Setup({ start, error, onOpen }) {
               ))}
             </div>
             <button className="plain restart" onClick={() => setJoining(true)}>
-              My shop is not listed
+              {say("My shop is not listed")}
             </button>
           </>
         ) : making ? (
@@ -237,7 +258,7 @@ function Setup({ start, error, onOpen }) {
           >
             <label className="field">
               <span>
-                Program number <small>From the agency</small>
+                {say("Program number")} <small>{say("From the agency")}</small>
               </span>
               <input
                 value={program}
@@ -249,7 +270,7 @@ function Setup({ start, error, onOpen }) {
               className="primary wide"
               disabled={!!busy || !program || program.length > 15}
             >
-              Find shops <ArrowRight size={18} />
+              {say("Find shops")} <ArrowRight size={18} />
             </button>
           </form>
         )}
@@ -258,14 +279,15 @@ function Setup({ start, error, onOpen }) {
       {!found && !making && (
         <section className="panel context tryit">
           <h3>
-            <QrCode size={18} /> Just looking around?
+            <QrCode size={18} /> {say("Just looking around?")}
           </h3>
           <p className="note">
-            This makes a small test program with a customer’s voucher, so you
-            can try both sides. It takes about half a minute the first time.
+            {say(
+              "This makes a small test program with a customer’s voucher, so you can try both sides. It takes about half a minute the first time.",
+            )}
           </p>
           <button className="outline" disabled={!!busy} onClick={make}>
-            Use a demo program
+            {say("Use a demo program")}
           </button>
         </section>
       )}
@@ -284,29 +306,50 @@ function Takings({ t, list }) {
   return (
     <section className="panel context takings">
       <h3>
-        <ReceiptText size={18} /> Today at this shop
+        <ReceiptText size={18} /> {say("Today at this shop")}
       </h3>
       <div className="between">
         <strong>{list ? cash(Number(total) / 1e7, t.asset) : "—"}</strong>
-        <span className="note">{plural(rows.length, "payment")}</span>
+        <span className="note">
+          {say("Payments: {count}", { count: rows.length })}
+        </span>
       </div>
       {rows.slice(0, 6).map((e) => (
         <div className="row" key={e.id}>
           <span>
-            {new Date(e.time * 1000).toLocaleTimeString([], {
+            {new Date(e.time * 1000).toLocaleTimeString(locale(), {
               hour: "2-digit",
               minute: "2-digit",
             })}
-            {e.reference ? ` · bill ${String(e.reference).slice(-4)}` : ""}
+            {e.reference
+              ? " · " +
+                say("bill {number}", { number: String(e.reference).slice(-4) })
+              : ""}
           </span>
           <Link href={tx(e.hash)}>{cash(e.amount, t.asset)}</Link>
         </div>
       ))}
       <p className="note">
-        Read from Stellar, so it includes every till this shop uses in this
-        program.
+        {say(
+          "Read from Stellar, so it includes every till this shop uses in this program.",
+        )}
       </p>
     </section>
+  );
+}
+
+/** Whether this till could check approvals if the connection dropped now. */
+function Ready({ t }) {
+  if (!t.book) return null;
+  const known = Object.keys(t.book.accounts).length;
+  return (
+    <p className="note ready">
+      <ShieldCheck size={15} />
+      {say(
+        "Works without a connection. Vouchers this till can check: {count}, updated {time}.",
+        { count: known, time: clockTime(t.book.time) },
+      )}
+    </p>
   );
 }
 
@@ -317,7 +360,10 @@ function Till({ t, onLeave }) {
     [msg, setMsg] = useState(null),
     [scanning, setScanning] = useState(false),
     [paid, setPaid] = useState(null),
-    [list, setList] = useState(null);
+    [list, setList] = useState(null),
+    [collecting, setCollecting] = useState(false),
+    [, redraw] = useState(0);
+  const online = useOnline();
   const left = useCountdown(bill ? bill.expires : 0);
   const current = useRef();
   current.current = bill;
@@ -331,8 +377,20 @@ function Till({ t, onLeave }) {
       .then(setList)
       .catch(() => {});
   useEffect(() => {
-    refresh();
-  }, []);
+    if (online) refresh();
+  }, [online]);
+  // Whatever a till needs to check approvals later is saved while it can be.
+  useEffect(() => {
+    if (!online) return;
+    const sync = () =>
+      !t.pending &&
+      syncBook(t)
+        .then(() => redraw((n) => n + 1))
+        .catch(() => {});
+    sync();
+    const timer = setInterval(sync, 45000);
+    return () => clearInterval(timer);
+  }, [online, !!paid]);
   // The vault says when a bill is settled, whoever sent the payment.
   useEffect(() => {
     if (!bill || paid) return;
@@ -371,17 +429,21 @@ function Till({ t, onLeave }) {
     try {
       next = newBill(t, amount);
     } catch (e) {
-      return setMsg({ kind: "blocked", text: e.message });
+      return setMsg({ kind: "blocked", text: say(e.message) });
     }
     await keep(next);
-    setBusy("Getting a till code");
+    if (!online) return;
+    setBusy(phrase("Getting a till code"));
     try {
       const code = await postBill(t, next, setBusy);
       if (current.current?.reference === next.reference)
         await keep({ ...next, code });
     } catch (e) {
       // The QR code already works. Only typing the digits needs the ledger.
-      setMsg({ kind: "blocked", text: "No till code: " + e.message });
+      setMsg({
+        kind: "blocked",
+        text: say("No till code: {reason}", { reason: say(e.message) }),
+      });
     } finally {
       setBusy("");
     }
@@ -393,16 +455,62 @@ function Till({ t, onLeave }) {
         bill={{ ...bill, amount: value, name: t.name, asset: t.asset }}
         onCancel={() => setScanning(false)}
         onPaid={(rest) => {
-          setPaid((now) => ({
-            ...now,
-            amount: value,
-            reference: bill.reference,
-            left: rest,
-          }));
+          // The till may have seen the payment first and moved on since.
+          const { reference } = bill;
+          const open = current.current?.reference === reference;
+          setPaid((now) =>
+            open || now?.reference === reference
+              ? { ...now, amount: value, reference, left: rest }
+              : now,
+          );
+          if (!open) return;
           setScanning(false);
           keep(null);
         }}
       />
+    );
+  if (collecting && bill)
+    return (
+      <Collect
+        t={t}
+        bill={bill}
+        online={online}
+        onCancel={() => setCollecting(false)}
+        onDone={(item) => {
+          setCollecting(false);
+          setBill(null);
+          setMsg(null);
+          setAmount("");
+          setPaid({
+            amount: Number(item.amount) / 1e7,
+            reference: item.reference,
+            offline: item.state === "queued",
+          });
+        }}
+      />
+    );
+  if (paid?.offline)
+    return (
+      <div className="household">
+        <section className="panel paid settled offline" role="status">
+          <span>
+            <ShieldCheck size={34} />
+          </span>
+          <h1>{cash(paid.amount, t.asset)}</h1>
+          <p className="queuedbadge">
+            {say("Verified offline · Queued for settlement")}
+          </p>
+          <p className="note">
+            {say(
+              "The customer’s signature and limits are correct. The money arrives when you settle, which has to be within 24 hours.",
+            )}
+          </p>
+          <button className="primary wide" onClick={() => setPaid(null)}>
+            {say("Next customer")} <ArrowRight size={18} />
+          </button>
+        </section>
+        <Queue t={t} online={online} onChange={refresh} />
+      </div>
     );
   if (paid)
     return (
@@ -412,27 +520,29 @@ function Till({ t, onLeave }) {
             <Check size={34} />
           </span>
           <h1>{cash(paid.amount, t.asset)}</h1>
-          <p>settled on Stellar</p>
+          <p>{say("settled on Stellar")}</p>
           <div className="row">
-            <span>Paid to</span>
+            <span>{say("Paid to")}</span>
             <b>{t.name}</b>
           </div>
           <div className="row">
-            <span>Bill</span>
+            <span>{say("Bill")}</span>
             <b>{String(paid.reference).slice(-4)}</b>
           </div>
           {paid.left !== undefined && (
             <div className="row">
-              <span>Left on the card</span>
+              <span>{say("Left on the card")}</span>
               <b>{cash(paid.left, t.asset)}</b>
             </div>
           )}
           <div className="row">
-            <span>Receipt</span>
+            <span>{say("Receipt")}</span>
             {proof ? (
-              <Link href={tx(proof.hash)}>Ledger {proof.ledger}</Link>
+              <Link href={tx(proof.hash)}>
+                {say("Ledger {ledger}", { ledger: proof.ledger })}
+              </Link>
             ) : (
-              <span className="note">Looking it up…</span>
+              <span className="note">{say("Looking it up…")}</span>
             )}
           </div>
           <button
@@ -442,7 +552,7 @@ function Till({ t, onLeave }) {
               setAmount("");
             }}
           >
-            Next customer <ArrowRight size={18} />
+            {say("Next customer")} <ArrowRight size={18} />
           </button>
         </section>
         <Takings t={t} list={list} />
@@ -456,26 +566,51 @@ function Till({ t, onLeave }) {
           <p>{t.name}</p>
           {left ? (
             <>
-              <Qr text={billLink(bill)} label="QR code of this bill" />
-              <div className="tillcode">
-                <small>Or type this code in the voucher</small>
-                <strong aria-label="Till code">
-                  {bill.code ? (
-                    bill.code.slice(0, 3) + " " + bill.code.slice(3)
-                  ) : (
-                    <i>··· ···</i>
+              <Qr text={billLink(bill)} label={say("QR code of this bill")} />
+              {online ? (
+                <div className="tillcode">
+                  <small>{say("Or type this code in the voucher")}</small>
+                  <strong aria-label={say("Till code")} dir="ltr">
+                    {bill.code ? (
+                      bill.code.slice(0, 3) + " " + bill.code.slice(3)
+                    ) : (
+                      <i>··· ···</i>
+                    )}
+                  </strong>
+                </div>
+              ) : (
+                <p className="note">
+                  {say(
+                    "The customer scans this and approves. Then scan the code on their screen, or their printed card.",
                   )}
-                </strong>
-              </div>
+                </p>
+              )}
               <p className="waiting" role="status">
-                <i /> Waiting for the customer · {left}
+                <i /> {say("Waiting for the customer · {time}", { time: left })}
               </p>
-              <button
-                className="outline wide"
-                onClick={() => setScanning(true)}
-              >
-                <QrCode size={18} /> Scan printed card
-              </button>
+              {online ? (
+                <>
+                  <button
+                    className="outline wide"
+                    onClick={() => setScanning(true)}
+                  >
+                    <QrCode size={18} /> {say("Scan printed card")}
+                  </button>
+                  <button
+                    className="plain restart"
+                    onClick={() => setCollecting(true)}
+                  >
+                    {say("The customer has no connection")}
+                  </button>
+                </>
+              ) : (
+                <button
+                  className="primary wide"
+                  onClick={() => setCollecting(true)}
+                >
+                  <ScanLine size={18} /> {say("Scan the customer’s approval")}
+                </button>
+              )}
               {t.demo && (
                 <a
                   className="plain demo"
@@ -483,12 +618,14 @@ function Till({ t, onLeave }) {
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Open the demo customer’s voucher
+                  {say("Open the demo customer’s voucher")}
                 </a>
               )}
             </>
           ) : (
-            <p role="alert">This bill has expired. Nothing was charged.</p>
+            <p role="alert">
+              {say("This bill has expired. Nothing was charged.")}
+            </p>
           )}
           <button
             className="plain restart"
@@ -497,7 +634,7 @@ function Till({ t, onLeave }) {
               setMsg(null);
             }}
           >
-            {left ? "Cancel this bill" : "Write a new bill"}
+            {left ? say("Cancel this bill") : say("Write a new bill")}
           </button>
           <Notice msg={msg} />
         </section>
@@ -509,14 +646,16 @@ function Till({ t, onLeave }) {
         <div className="eyebrow">
           <Store size={16} /> <span>{t.name}</span>
         </div>
-        <h1>Enter the bill.</h1>
+        <h1>{say("Enter the bill.")}</h1>
         <p>
-          For vouchers of “{t.programName}”. The customer approves the exact
-          amount.
+          {say(
+            "For vouchers of “{program}”. The customer approves the exact amount.",
+            { program: t.programName },
+          )}
         </p>
         {t.active ? (
           <form onSubmit={charge}>
-            <label htmlFor="charge">Amount</label>
+            <label htmlFor="charge">{say("Amount")}</label>
             <div className="amount big">
               {t.asset === "USDC" && "$"}
               <input
@@ -530,20 +669,24 @@ function Till({ t, onLeave }) {
               {t.asset}
             </div>
             <button className="primary wide" disabled={!!busy || !amount}>
-              Charge voucher <ArrowRight size={18} />
+              {say("Charge voucher")} <ArrowRight size={18} />
             </button>
           </form>
         ) : (
           <p role="alert">
-            Guardians have stopped payments to this shop. Contact the agency.
+            {say(
+              "Guardians have stopped payments to this shop. Contact the agency.",
+            )}
           </p>
         )}
         <Notice busy={busy} msg={msg} />
         <button className="plain restart" onClick={onLeave}>
-          Use a different shop
+          {say("Use a different shop")}
         </button>
       </section>
-      <Takings t={t} list={list} />
+      {!!t.queue?.length && <Queue t={t} online={online} onChange={refresh} />}
+      {(online || list) && <Takings t={t} list={list} />}
+      <Ready t={t} />
     </div>
   );
 }
@@ -585,8 +728,8 @@ export default function Merchant({ at }) {
     return (
       <section className="household panel stop">
         <TicketX size={30} hidden />
-        <h2>Opening the till</h2>
-        <p role="status">Reading the shop from Stellar Testnet…</p>
+        <h2>{say("Opening the till")}</h2>
+        <p role="status">{say("Reading the shop from Stellar Testnet…")}</p>
       </section>
     );
   return <Setup start={Number(program) || 0} error={error} onOpen={open} />;

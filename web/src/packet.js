@@ -1,6 +1,7 @@
 // Text that people pass between devices: guardian keys, signing requests,
 // enrollment codes, shop details and bills. There is no server in between, so
 // each reader checks the shape of what it is given.
+import { phrase } from "./i18n.js";
 import { Buffer } from "buffer";
 
 // The order of the BN254 scalar field. A commitment is always below it.
@@ -224,6 +225,8 @@ export function readBill(fragment) {
     reference <= 0 ||
     !Number.isSafeInteger(expires)
   )
-    throw Error("That is not a shop’s bill. Scan the code on the till again.");
+    throw Error(
+      phrase("That is not a shop’s bill. Scan the code on the till again."),
+    );
   return { program, shop, amount: Number(amount) / 1e7, reference, expires };
 }

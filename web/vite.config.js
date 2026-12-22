@@ -1,7 +1,8 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import offlineCache from "./scripts/offline-cache.mjs";
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), offlineCache()],
   server: {
     port: 5173,
     fs: {

@@ -26,7 +26,7 @@ The static app talks directly to Stellar Testnet. It implements fee sponsorship 
 
 `/?assist` serves people without a smartphone. A staff member or shop scans the printed card, and [`card.js`](../web/src/card.js) derives a fee sponsor, a P-256 signing key and an account address from the card's seed. Any phone that scans the card therefore finds the same voucher and its remaining balance. After each payment the phone deletes its session. Camera frames are read locally.
 
-This trades security for access. When a household claims on its own phone, a new key is made there, and the card stops working. When a card is used through assisted checkout, the card stays the key: anyone who has scanned, copied or exported it can spend what is left, only at approved shops. The checkbox confirming that the household agrees is a reminder for staff and is not enforced by the vault. Payments need a connection, because an offline shop could not tell whether a voucher was already spent. **Make a demo card** publishes a small eight-card Testnet program from the visitor's own browser, so the page can be tried alone.
+This trades security for access. When a household claims on its own phone, a new key is made there, and the card stops working. When a card is used through assisted checkout, the card stays the key: anyone who has scanned, copied or exported it can spend what is left, only at approved shops. The checkbox confirming that the household agrees is a reminder for staff and is not enforced by the vault. A first payment with a card needs a connection. After that, a till can take the card [offline](#payments-without-a-connection) with limits. **Make a demo card** publishes a small eight-card Testnet program from the visitor's own browser, so the page can be tried alone.
 
 Each transaction hash is saved before the transaction is sent, so publishing and claiming both resume after a closed tab.
 
@@ -60,15 +60,38 @@ A donor's share is unclaimed × given ÷ funded. Rounding every share down would
 
 Entries are keyed by donor and not by position, so several donors can fund one program in the same ledger. Each entry names the donor before it, which lets `get_donors` list them all without relying on events.
 
+The donor report shows the program's CAP-84 `W…` address, a QR code that opens `/?fund`, and a **Co-fund this relief pool** panel ([`cofunding.js`](../web/src/cofunding.js)). The browser makes a Testnet account for the visitor and gives XLM or USDC through `fund_program_muxed`. The donor table shows each gift with the share that would return if claims closed now. Sending tokens straight to the `W…` address does not fund the program, and the panel says so.
+
 ### Shops and bills
 
 Seven default shops cover every category an agency can choose. The operator registers those. Guardians can add a local shop to one program, or stop a default shop there, without affecting other programs. `MerchantRegisteredEvent` records each change.
 
 A payment can carry a bill number, which the vault accepts once a day at most. `open_bill` posts a payment request for ten minutes under a six-digit code.
 
-`/?merchant` is a shop's till ([`till.js`](../web/src/till.js)). **Charge voucher** shows a QR code at once and posts the six-digit code to the ledger. The customer's voucher reads the bill, takes the shop's name from the vault and not from the code, and pays with the bill number. The till polls `get_bill_payment` about every two seconds, so it turns green whoever sent the payment. A printed card is scanned from the same bill. The day's total comes from public events. Bills, like payments, are public. A till needs a connection.
+`/?merchant` is a shop's till ([`till.js`](../web/src/till.js)). **Charge voucher** shows a QR code at once and posts the six-digit code to the ledger. The customer's voucher reads the bill, takes the shop's name from the vault and not from the code, and pays with the bill number. The till polls `get_bill_payment` about every two seconds, so it turns green whoever sent the payment. A printed card is scanned from the same bill. The day's total comes from public events. Bills, like payments, are public.
 
 **Register a local shop** in the agency console collects a name, a kind and an account, and then two guardian signatures. A shop can also make its own test account at `/?merchant` and send the agency its public details.
+
+### Working offline
+
+A production build registers a [service worker](../web/src/sw.js) that stores the app, the prover, its parameters and the icons. After one visit with a connection, an officer can import a list, resolve repeats, build the tree, save a backup and print cards with no connection. The cards work once the program has been created and funded online. Hosting must use HTTPS or localhost. `npm run dev` does not register the worker.
+
+### Payments without a connection
+
+1. While online, the till saves which key signs for each claimed voucher or pass and what is left on it.
+2. Offline, the customer scans the bill. Their device signs the exact `redeem_voucher` authorization ([`offline.js`](../web/src/offline.js)): vault, program, shop, amount, bill number, nonce and expiry ledger. It shows the result as a QR code.
+3. The till ([`settle.js`](../web/src/settle.js)) checks the P-256 or Ed25519 signature, the bill, the saved balance, the pass limits and approvals it has already queued. It then shows **Verified offline · Queued for settlement**.
+4. Online again, **Settle all now** sends one transaction per approval. The vault checks each one again.
+
+A signature cannot show that the voucher was not spent elsewhere meanwhile. The shop carries that risk until it settles. It is limited to what the till last saw on the voucher, or to the pass limit, and an approval lapses after 17,280 ledgers, about a day. If a pass is cancelled before settlement, the vault refuses the payment and the shop is not paid. A till cannot check a voucher that was claimed after its last update.
+
+### Languages
+
+The claim, voucher, pass, assisted checkout, till and enrollment pages and the printed cards are in English, Spanish, French and Arabic, with a right-to-left layout for Arabic. English text is the key in [`lang/`](../web/src/lang), and a unit test fails when a phrase is missing. Native speakers have not reviewed the translations. The agency console, donor report and evidence pages are in English.
+
+### Independent checks
+
+`npm run judge` and the **Verify cryptographically** panel on the evidence page run the same seven checks ([`audit.js`](../web/src/audit.js)). They read recorded transactions from Horizon and current state from the Testnet RPC, verify the Groth16 proof with `@noble/curves` and the ML-DSA-87 signatures with `@noble/post-quantum`, and add up each recorded program from its donors, claims and shops. They simulate a repeat claim and a cancelled pass to see the refusals, and send no transactions. The personal-data check covers the last seven days, which is as far back as the RPC keeps events.
 
 ### Storage
 

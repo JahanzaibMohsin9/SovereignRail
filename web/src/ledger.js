@@ -24,6 +24,7 @@ import { cardKeys } from "./card";
 import { openBackup, sealBackup } from "./backup-file";
 import agencyRun from "./agency-run.json";
 import guardianRun from "./guardian-run.json";
+import { phrase } from "./i18n";
 export const vault = config.vault;
 export const merchants = manifest.merchants;
 export const explorer = "https://stellar.expert/explorer/testnet";
@@ -54,23 +55,25 @@ export const restoreAgency = () => get(agencyStorage);
 export const forgetAgency = () => del(agencyStorage);
 export const restoreVoucher = (program, index) =>
   get(voucherStorage(program, index));
-const messages = {
-  5: "Program not found",
-  6: "Invalid amount",
-  9: "Program paused",
-  10: "Claims have closed",
-  11: "Claims are still open",
-  12: "Pool exhausted",
-  13: "Already claimed this round",
-  14: "Eligibility proof rejected",
-  15: "Unknown merchant",
-  16: "Merchant category is outside this program",
-  17: "Insufficient voucher balance",
-  23: "Nothing is left to return",
-  25: "This card was cancelled",
-  27: "This shop cannot be added",
-  28: "This bill was already paid",
-  29: "That till code is in use",
+export const messages = {
+  5: phrase(
+    "This program has not started yet. Try again when the agency says it is open.",
+  ),
+  6: phrase("Invalid amount"),
+  9: phrase("Program paused"),
+  10: phrase("Claims have closed"),
+  11: phrase("Claims are still open"),
+  12: phrase("Pool exhausted"),
+  13: phrase("Already claimed this round"),
+  14: phrase("Eligibility proof rejected"),
+  15: phrase("Unknown merchant"),
+  16: phrase("Merchant category is outside this program"),
+  17: phrase("Insufficient voucher balance"),
+  23: phrase("Nothing is left to return"),
+  25: phrase("This card was cancelled"),
+  27: phrase("This shop cannot be added"),
+  28: phrase("This bill was already paid"),
+  29: phrase("That till code is in use"),
 };
 export class Refusal extends Error {
   constructor(reason, meanings = messages) {
@@ -79,12 +82,28 @@ export class Refusal extends Error {
     this.code = code;
   }
 }
+/** Thrown at once without a connection, so a page can use what it has saved. */
+export class Offline extends Error {
+  constructor() {
+    super(phrase("There is no connection. Try again once you are online."));
+  }
+}
 async function retryTransport(operation) {
   for (let n = 0; ; n++) {
+    if (!navigator.onLine) throw new Offline();
     try {
       return await operation();
     } catch (e) {
-      if (n >= 2 || e instanceof Refusal) throw e;
+      if (e instanceof Refusal) throw e;
+      if (n >= 2) {
+        // Wi-Fi without internet still counts as online for the browser, and the
+        // SDK then reports a missing account. So ask whether anything answers.
+        const reached = await server.getHealth().then(
+          () => true,
+          () => false,
+        );
+        throw reached ? e : new Offline();
+      }
       await wait(900 * (n + 1));
     }
   }
@@ -111,7 +130,9 @@ async function fundSponsor(source) {
     }
   }
   throw Error(
-    "Testnet faucet busy. Resume setup in a moment or view the saved evidence.",
+    phrase(
+      "Testnet faucet busy. Resume setup in a moment or view the saved evidence.",
+    ),
   );
 }
 async function build(source, ops) {
@@ -128,7 +149,8 @@ async function simulate(tx, mode, meanings) {
   );
   if (rpc.Api.isSimulationError(sim))
     throw new Refusal(accountError(sim) || sim.error, meanings);
-  if (!sim.result) throw Error("No simulation result. Try again shortly.");
+  if (!sim.result)
+    throw Error(phrase("No simulation result. Try again shortly."));
   return sim;
 }
 /**
@@ -143,15 +165,19 @@ function accountError(sim) {
   const code = events?.match(/"error":\{"contract":(\d+)\}/)?.[1];
   return code && `Error(Contract, #${code})`;
 }
+let last;
+/** The newest ledger this page has read, and when. Offline pages count on. */
+export const clock = () => last;
 export async function read(op) {
   const sim = await simulate(await build(merchants[0].address, [op]));
+  last = { ledger: sim.latestLedger, time: Date.now() };
   return { result: scValToNative(sim.result.retval), ledger: sim.latestLedger };
 }
 export const units = (n) =>
   String(n / 10000000n) + "." + String(n % 10000000n).padStart(7, "0");
 export function stroops(amount) {
   if (!/^\d{1,5}(\.\d{1,7})?$/.test(amount) || Number(amount) <= 0)
-    throw Error("Enter a positive amount with up to 7 decimal places.");
+    throw Error(phrase("Enter a positive amount with up to 7 decimal places."));
   const [whole, fraction = ""] = amount.split(".");
   return BigInt(whole) * 10000000n + BigInt(fraction.padEnd(7, "0"));
 }
@@ -202,6 +228,7 @@ export async function receipt(id) {
     name: p.name,
     allowed: Number(p.allowed_categories),
     voucher: units(p.denomination),
+    donors: p.donors_count,
     // The pool can never pay out more vouchers than this.
     capacity: String((funded - returned) / p.denomination),
     vouchers: String(funded / p.denomination),
@@ -259,6 +286,7 @@ export async function activity(id, created) {
           ...base,
           kind: "claim",
           marker: hex(value.nullifier),
+          owner: value.recipient,
           amount: units(value.denomination),
           time: Number(value.timestamp),
         });
@@ -317,6 +345,66 @@ export async function activity(id, created) {
     remembered: all.length > events.length,
   };
 }
+/**
+ * What the public ledger holds for these voucher accounts: the key that signs
+ * for each one, and its balance. A shop's till saves this to work offline.
+ */
+export async function readAccounts(program, owners, known = {}) {
+  const at = (contract, key) =>
+    xdr.LedgerKey.contractData(
+      new xdr.LedgerKeyContractData({
+        contract: new Address(contract).toScAddress(),
+        key,
+        durability: xdr.ContractDataDurability.persistent,
+      }),
+    );
+  const wanted = owners.flatMap((owner) => [
+    at(
+      vault,
+      xdr.ScVal.scvVec([
+        xdr.ScVal.scvSymbol("Voucher"),
+        u64(program),
+        address(owner),
+      ]),
+    ),
+    // An account's key never changes, so it is read once.
+    ...(known[owner]
+      ? []
+      : [at(owner, xdr.ScVal.scvLedgerKeyContractInstance())]),
+  ]);
+  const found = [];
+  for (let i = 0; i < wanted.length; i += 200) {
+    const { entries } = await retryTransport(() =>
+      server.getLedgerEntries(...wanted.slice(i, i + 200)),
+    );
+    found.push(...entries.map((e) => e.val.contractData));
+  }
+  const accounts = {};
+  for (const { contract, val } of found) {
+    if (val.type !== "scvContractInstance") continue;
+    const { executable, storage } = val.instance;
+    const code = executable.wasmHash && hex(executable.wasmHash.toXdr());
+    const held = Object.fromEntries(
+      (storage || []).map((e) => [scValToNative(e.key)[0], e.val]),
+    );
+    // Any other contract could follow rules this app does not know.
+    if (code !== config.accountWasm || scValToNative(held.Vault) !== vault)
+      continue;
+    accounts[Address.fromScAddress(contract).toString()] = {
+      publicKey: scValToNative(held.PasskeyPubkey),
+      origin: new TextDecoder().decode(scValToNative(held.Origin)),
+      rpHash: scValToNative(held.RpHash),
+    };
+  }
+  for (const [owner, account] of Object.entries(known))
+    accounts[owner] ||= account;
+  for (const { key, val } of found) {
+    if (val.type === "scvContractInstance") continue;
+    const account = accounts[scValToNative(key)[2]];
+    if (account) account.balance = String(scValToNative(val));
+  }
+  return accounts;
+}
 export async function balance(s) {
   const { result } = await read(
     call("get_voucher_balance", u64(s.program), address(s.owner)),
@@ -349,7 +437,9 @@ async function confirm(hash, started) {
       });
     await wait(1400);
   }
-  throw Error("Confirmation pending. Resume to check this transaction.");
+  throw Error(
+    phrase("Confirmation pending. Resume to check this transaction."),
+  );
 }
 // Other tabs and the split view refresh as soon as a transaction lands.
 const channel = new BroadcastChannel("sovereignrail-" + vault);
@@ -375,9 +465,15 @@ export async function finish(s) {
 }
 /**
  * Sign and send as the session's fee sponsor. `approve` is the signer for the
- * one contract call that needs the voucher owner's own authorization.
+ * one contract call that needs the voucher owner's own authorization. `signed`
+ * is that authorization when the owner gave it earlier, without a connection.
  */
-export async function send(s, label, ops, { classic, approve, meanings } = {}) {
+export async function send(
+  s,
+  label,
+  ops,
+  { classic, approve, signed, onSigned, meanings, what } = {},
+) {
   if (s.pending) {
     await finish(s);
     return;
@@ -385,8 +481,8 @@ export async function send(s, label, ops, { classic, approve, meanings } = {}) {
   const sponsor = Keypair.fromSecret(s.sponsor);
   let tx = await build(sponsor.publicKey(), ops);
   if (!classic) {
-    let sim = await simulate(tx, undefined, meanings);
     if (approve) {
+      const sim = await simulate(tx, undefined, meanings);
       const entries = sim.result.auth;
       if (
         entries.length !== 1 ||
@@ -400,25 +496,28 @@ export async function send(s, label, ops, { classic, approve, meanings } = {}) {
           hex(tx.operations[0].func.invokeContract.toXdr())
       )
         throw Error("Purchase details do not match");
-      const signed = await authorizeEntry(
+      signed = await authorizeEntry(
         entries[0],
         approve,
         sim.latestLedger + 40,
         net,
         s.owner,
       );
+      onSigned?.(signed);
+    }
+    if (signed) {
       const op = Operation.invokeHostFunction({
         func: tx.operations[0].func,
         auth: [signed],
       });
       tx = await build(sponsor.publicKey(), [op]);
-      sim = await simulate(tx, "enforce", meanings);
     }
+    const sim = await simulate(tx, signed ? "enforce" : undefined, meanings);
     tx = rpc.assembleTransaction(tx, sim).build();
   }
   tx.sign(sponsor);
   // Saved before sending, so a closed tab can still find this transaction.
-  s.pending = { label, hash: hex(tx.hash()), started: Date.now() };
+  s.pending = { label, what, hash: hex(tx.hash()), started: Date.now() };
   await save(s);
   // Identical signed envelope and sequence on retries, never a second purchase.
   const r = await retryTransport(() => server.sendTransaction(tx));
@@ -458,16 +557,16 @@ export const done = (s, label) => s.log.some((t) => t.label === label);
 // Setup steps. Each one is skipped when the saved session already has it.
 export async function readySponsor(s, update) {
   if (s.ready) return;
-  update("Funding a separate fee sponsor");
+  update(phrase("Funding a separate fee sponsor"));
   await fundSponsor(s.source);
   s.ready = true;
   await save(s);
 }
 async function deployAccount(s, update) {
   if (s.owner) return;
-  update("Deploying the recipient account");
+  update(phrase("Deploying the recipient account"));
   const i = s.identity;
-  await send(s, "Account", [
+  await send(s, phrase("Account"), [
     Operation.createCustomContract({
       address: new Address(s.source),
       wasmHash: raw(config.accountWasm),
@@ -483,7 +582,7 @@ async function deployAccount(s, update) {
 }
 async function proveEligibility(s, update) {
   if (s.proof) return;
-  update("Proving eligibility in this browser");
+  update(phrase("Proving eligibility in this browser"));
   const { result, ms } = await ask({
     op: "prove",
     secret: s.secret,
@@ -508,7 +607,7 @@ export async function newShopAccount(asset, update) {
   s.log = [];
   await readySponsor(s, update);
   if (asset === "USDC") {
-    update("Letting the shop receive test USDC");
+    update(phrase("Letting the shop receive test USDC"));
     await send(s, "Trust", [Operation.changeTrust({ asset: usdc })], {
       classic: true,
     });
@@ -562,13 +661,26 @@ async function openProgram(
     ),
   ]);
 }
-export async function fundProgram(s, vouchers, update) {
-  update("Funding the dedicated program");
+/** The CAP-84 address of one program's pool inside the vault. */
+export function poolAddress(program) {
   const id = Buffer.alloc(8);
-  id.writeBigUInt64BE(BigInt(s.program));
-  s.mux = StrKey.encodeMuxedContract(
+  id.writeBigUInt64BE(BigInt(program));
+  return StrKey.encodeMuxedContract(
     Buffer.concat([Buffer.from(StrKey.decodeContract(vault)), id]),
   );
+}
+/** The program behind a pool address, or null if it is not one of this vault. */
+export function poolProgram(target) {
+  if (!StrKey.isValidMuxedContract(target)) return null;
+  const data = Buffer.from(StrKey.decodeMuxedContract(target));
+  const program = String(data.readBigUInt64BE(32));
+  return poolAddress(program) === target ? program : null;
+}
+export const fundProgram = (s, vouchers, update) =>
+  fund(s, BigInt(s.denomination) * BigInt(vouchers), update);
+/** `amount` is in stroops. The vault records who gave it. */
+export async function fund(s, amount, update) {
+  update("Funding the dedicated program");
   await send(
     s,
     "Funding",
@@ -576,8 +688,8 @@ export async function fundProgram(s, vouchers, update) {
       call(
         "fund_program_muxed",
         address(s.source),
-        address(s.mux),
-        i128(BigInt(s.denomination) * BigInt(vouchers)),
+        address(poolAddress(s.program)),
+        i128(amount),
       ),
     ],
     {
@@ -659,26 +771,31 @@ export function beginAgency({
 }
 const spareCount = (n) =>
   Math.min(Math.max(3, Math.ceil(n / 20)), MAX_HOUSEHOLDS - n);
+/** Everything a card needs is made here, on this device, without a connection. */
+export async function prepareCards(s, update) {
+  if (s.root) return s;
+  update("Committing households to one root");
+  const cards = [...s.households, ...s.spares];
+  const [{ result }, guardians] = await Promise.all([
+    ask({
+      op: "tree",
+      credentials: cards.map(({ seed, commitment }) =>
+        commitment ? { commitment } : credential(seed),
+      ),
+    }),
+    newGuardians(s.invited),
+  ]);
+  cards.forEach((c) => (c.siblings = result.paths[c.index]));
+  s.guardians = guardians;
+  delete s.invited;
+  s.root = result.root;
+  return save(s);
+}
+/** Until this is set, the agency means to publish straight away. */
+export const keepForLater = (s) => save({ ...s, prepared: true });
 export async function publish(s, update) {
   if (s.pending) await finish(s);
-  if (!s.root) {
-    update("Committing households to one root");
-    const cards = [...s.households, ...s.spares];
-    const [{ result }, guardians] = await Promise.all([
-      ask({
-        op: "tree",
-        credentials: cards.map(({ seed, commitment }) =>
-          commitment ? { commitment } : credential(seed),
-        ),
-      }),
-      newGuardians(s.invited),
-    ]);
-    cards.forEach((c) => (c.siblings = result.paths[c.index]));
-    s.guardians = guardians;
-    delete s.invited;
-    s.root = result.root;
-    await save(s);
-  }
+  await prepareCards(s, update);
   await readySponsor(s, update);
   const total = BigInt(s.denomination) * BigInt(s.households.length);
   if (!done(s, "Exchange")) await buyUsdc(s, units(total), update);
@@ -734,7 +851,8 @@ export async function restoreBackup(text, password) {
   return save({ ...s, store: agencyStorage });
 }
 /** Keep the agency's own notes for the donor report. */
-export const saveDetails = (s, details) => save({ ...s, details });
+export const saveDetails = (s, details, lang = s.lang) =>
+  save({ ...s, details, lang });
 /** Clear the private codes, so this browser cannot match claims to names. */
 export async function seal(s) {
   for (const h of s.households) {
@@ -776,7 +894,9 @@ export async function openClaim({ program, index, seed, siblings }) {
     denomination: session.denomination,
   });
   if (result.root !== hex(p.merkle_root))
-    throw Error("This claim link does not belong to the published list.");
+    throw Error(
+      phrase("This claim link does not belong to the published list."),
+    );
   const [{ result: used }, { result: cancelled }] = await Promise.all(
     ["is_nullifier_spent", "is_card_cancelled"].map((method) =>
       read(call(method, u64(program), bhex(result.nullifier))),
@@ -804,7 +924,7 @@ export async function acceptClaim(session, passkey) {
 }
 /** Each round is its own claim, made with the same card. */
 export const claimLabel = (s) =>
-  s.epoch > 1 ? `Round ${s.epoch} claim` : "Claim";
+  s.epoch > 1 ? `Round ${s.epoch} claim` : phrase("Claim");
 export const claimDue = (s) => !done(s, claimLabel(s));
 /** Move a saved voucher to the round its card has just been checked against. */
 export function nextRound(s, { epoch, secret, salt, siblings, marker }) {
@@ -817,7 +937,7 @@ export async function redeemClaim(s, update) {
   await readySponsor(s, update);
   await deployAccount(s, update);
   await proveEligibility(s, update);
-  update("Verifying the proof on Stellar");
+  update(phrase("Verifying the proof on Stellar"));
   await claim(s);
   return s;
 }
@@ -866,12 +986,13 @@ async function accountExists(id) {
   }
 }
 export async function spendCard(s, merchant, amount, update, reference) {
+  // Opening a card finishes older payments, so this one was sent from here.
   if (s.pending?.label === "Payment") return finish(s);
   if (!s.claimed) {
     await redeemClaim(s, update);
     s.claimed = true;
   }
-  update("Paying the shop");
+  update(phrase("Paying the shop"));
   await pay(s, merchant, amount, reference);
 }
 /** A small funded program of its own, so visitors can try a real card. */
@@ -917,11 +1038,28 @@ export async function claim(s) {
     ),
   ]);
 }
+/** What a payment is for, to tell it from an earlier one left unfinished. */
+export const purchase = (shop, amount, reference) =>
+  [shop, stroops(String(amount)), reference].join(":");
+/** Record what a closed page left behind. True if it was this same payment. */
+export async function finishEarlier(s, what) {
+  if (!s.pending) return false;
+  const same = s.pending.what === what;
+  try {
+    await finish(s);
+  } catch (e) {
+    // An earlier payment that failed does not stop a different one.
+    if (same || !e.failed) throw e;
+  }
+  return same;
+}
 /** `reference` is a shop's bill number. The vault takes each one only once. */
 export async function pay(s, merchant, amount, reference = 0) {
+  const what = purchase(merchant, amount, reference);
+  if (await finishEarlier(s, what)) return;
   await send(
     s,
-    "Payment",
+    phrase("Payment"),
     [
       call(
         "redeem_voucher",
@@ -932,6 +1070,6 @@ export async function pay(s, merchant, amount, reference = 0) {
         u64(reference),
       ),
     ],
-    { approve: signWith(s.identity, s.owner) },
+    { approve: signWith(s.identity, s.owner), what },
   );
 }

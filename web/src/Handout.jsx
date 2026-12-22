@@ -19,16 +19,10 @@ import {
   Trash2,
   UserPlus,
 } from "lucide-react";
-import {
-  enrollHousehold,
-  explorer,
-  getShops,
-  onActivity,
-  receipt,
-  seal,
-} from "./ledger";
+import { enrollHousehold, explorer, onActivity, receipt, seal } from "./ledger";
 import { claimLink, toCsv } from "./roster";
 import { BackupDialog } from "./Backup";
+import { CardLanguage, SHEET, usePrinter } from "./Cards";
 import Beside from "./Beside";
 import {
   Controls,
@@ -52,7 +46,6 @@ import {
   cash,
   explain,
   figure,
-  openShops,
   policy,
   saveFile,
   sentence,
@@ -317,55 +310,6 @@ function Dashboard({ s, data, stale, onBeside }) {
   );
 }
 
-const SHEET = 200;
-function PrintCards({ s, from, list }) {
-  const shops = openShops(s.allowed, list)
-    .slice(0, 3)
-    .map((m) => m.name);
-  return (
-    <div className="printout">
-      {s.households.slice(from, from + SHEET).map((h) => (
-        <article key={h.index}>
-          <div>
-            <h2>{h.name}</h2>
-            <p>{h.ref}</p>
-            <strong>{cash(s.denomination / 1e7, s.asset)}</strong>
-            <p>
-              {s.name}
-              <br />
-              {sentence(policy(s.allowed))}
-            </p>
-            <small>
-              {h.seed ? (
-                <>
-                  Scan with your phone camera to claim. It works once.
-                  <br />
-                  No smartphone? Take this card to{" "}
-                  {shops.join(" or ") || "an approved shop"}. Staff can scan it
-                  for you.
-                  <br />
-                  Keep this card safe, like cash.
-                </>
-              ) : (
-                <>
-                  Scan with the phone you enrolled with. It opens on no other
-                  phone.
-                  <br />
-                  New phone? Enter your recovery code there first.
-                </>
-              )}
-            </small>
-          </div>
-          <Qr
-            text={claimLink({ ...s, ...h })}
-            label={"QR code for " + h.name}
-          />
-        </article>
-      ))}
-    </div>
-  );
-}
-
 /** A late arrival gets one of the sealed spare cards. */
 function AddDialog({ s, onClose, onChange }) {
   const [name, setName] = useState(""),
@@ -512,6 +456,7 @@ function Cards({
                 <UserPlus size={16} /> Add household
               </button>
             )}
+            <CardLanguage s={s} onChange={onChange} />
           </div>
         )}
       </div>
@@ -623,8 +568,8 @@ function Cards({
 
 export default function Handout({ s, setS, onReset }) {
   const { data, stale } = useReceipt(s.program);
-  const [printing, setPrinting] = useState(null),
-    [open, setOpen] = useState(null),
+  const { print, printout } = usePrinter(s);
+  const [open, setOpen] = useState(null),
     [action, setAction] = useState(null),
     [adding, setAdding] = useState(false),
     [asking, setAsking] = useState(false),
@@ -647,18 +592,6 @@ export default function Handout({ s, setS, onReset }) {
       view: card || shop ? view : "report",
     });
   }
-  useEffect(() => {
-    if (!printing) return;
-    const after = () => setPrinting(null);
-    window.addEventListener("afterprint", after);
-    window.print();
-    return () => window.removeEventListener("afterprint", after);
-  }, [printing]);
-  // The cards name the shops that are approved on the day they are printed.
-  const print = (from) =>
-    getShops(s.program)
-      .catch(() => undefined)
-      .then((list) => setPrinting({ from, list }));
   async function finish() {
     if (
       confirm(
@@ -728,7 +661,7 @@ export default function Handout({ s, setS, onReset }) {
           </button>
         </section>
       </div>
-      {printing && <PrintCards s={s} {...printing} />}
+      {printout}
       {action && data && (
         <GuardianDialog
           s={s}

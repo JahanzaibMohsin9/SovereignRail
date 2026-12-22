@@ -1,14 +1,14 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   EyeOff,
   Fingerprint,
   KeyRound,
   LoaderCircle,
-  ReceiptText,
   RotateCw,
   ShieldCheck,
   TicketX,
+  WifiOff,
 } from "lucide-react";
 import {
   acceptClaim,
@@ -26,9 +26,11 @@ import {
 import { Passes } from "./Pass";
 import { readClaim } from "./roster";
 import { readBill } from "./packet";
-import { checkBill, findBill, vouchersFor } from "./till";
+import { checkBill, vouchersFor } from "./till";
+import { approveBill, remember, reserved, useCollected } from "./approvals";
 import { ownSeed } from "./enrollment";
-import { ReadCode } from "./Scanner";
+import { Approved, OpenBill, Outstanding } from "./Bills";
+import { phrase, say } from "./i18n";
 import {
   Approval,
   Bill,
@@ -40,96 +42,53 @@ import {
   cash,
   confirmed,
   day,
+  clockTime,
   explain,
   firstShop,
   policy,
   sentence,
+  useOnline,
 } from "./ui";
 
 const problems = {
   used: [
-    "This card was already used.",
-    "Each card works once. If you did not claim it, contact the agency that gave you the card.",
+    phrase("This card was already used."),
+    phrase(
+      "Each card works once. If you did not claim it, contact the agency that gave you the card.",
+    ),
   ],
   cancelled: [
-    "This card was cancelled.",
-    "The agency cancelled it because it was reported lost. Ask them for your new card.",
+    phrase("This card was cancelled."),
+    phrase(
+      "The agency cancelled it because it was reported lost. Ask them for your new card.",
+    ),
   ],
   paused: [
-    "Claims are paused.",
-    "The agency has paused this program. Keep your card and try again later.",
+    phrase("Claims are paused."),
+    phrase(
+      "The agency has paused this program. Keep your card and try again later.",
+    ),
   ],
   closed: [
-    "Claims have closed.",
-    "The claim period for this program has ended. Contact the agency for help.",
+    phrase("Claims have closed."),
+    phrase(
+      "The claim period for this program has ended. Contact the agency for help.",
+    ),
   ],
   empty: [
-    "This pool is empty.",
-    "Every funded voucher has been claimed. Contact the agency for help.",
+    phrase("This pool is empty."),
+    phrase(
+      "Every funded voucher has been claimed. Contact the agency for help.",
+    ),
   ],
 };
 const stages = [
-  ["Funding a separate", "Preparing your voucher"],
-  ["Deploying", "Creating your private account"],
-  ["Proving", "Proving you are eligible"],
-  ["Verifying", "Claiming on Stellar"],
+  ["Funding a separate", phrase("Preparing your voucher")],
+  ["Deploying", phrase("Creating your private account")],
+  ["Proving", phrase("Proving you are eligible")],
+  ["Verifying", phrase("Claiming on Stellar")],
 ];
-/** Find a bill by the shop's QR code or by the six digits on its till. */
-function OpenBill({ program, busy, onBill }) {
-  const [error, setError] = useState(""),
-    [looking, setLooking] = useState(false);
-  async function open(find) {
-    setError("");
-    setLooking(true);
-    try {
-      const bill = await find();
-      if (bill.program !== program)
-        throw Error("This bill is for a different program.");
-      onBill(await checkBill(bill));
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setLooking(false);
-    }
-  }
-  function read(value, typed) {
-    const code = value.replace(/\s/g, "");
-    if (typed && /^\d{6}$/.test(code)) {
-      open(() => findBill(program, Number(code)));
-      return true;
-    }
-    if (!value.includes("?pay#")) {
-      setError("Enter the six digits on the till, or scan its code.");
-      return false;
-    }
-    open(async () => readBill(value));
-    return true;
-  }
-  return (
-    <section className="panel context">
-      <h3>
-        <ReceiptText size={18} /> Does the shop show a bill?
-      </h3>
-      <p className="note">
-        Scan it or type its six digits. The shop and amount fill in by
-        themselves.
-      </p>
-      <ReadCode
-        button="Scan the shop’s code"
-        label="Six-digit till code"
-        disabled={busy || looking}
-        onRead={read}
-      />
-      {looking && (
-        <p className="note" role="status">
-          Looking up the bill…
-        </p>
-      )}
-      {error && <p role="alert">{error}</p>}
-    </section>
-  );
-}
-
+const round7 = (n) => Math.max(0, Math.round(n * 1e7) / 1e7);
 const hasClaimed = (s) => !!s?.log.some((t) => /claim$/i.test(t.label));
 
 export default function Household({ saved, paying }) {
@@ -143,25 +102,40 @@ export default function Household({ saved, paying }) {
     [round, setRound] = useState(0),
     [shops, setShops] = useState(),
     [bill, setBill] = useState(null),
+    [approval, setApproval] = useState(null),
+    [stale, setStale] = useState(0),
     [shop, setShop] = useState(),
     [amount, setAmount] = useState("");
+  const online = useOnline();
   async function sync(session) {
     // The balance is read first, so a new step never appears without its amount.
-    const [money, found, list] = hasClaimed(session)
-      ? await Promise.all([
-          balance(session).catch(() => null),
-          receipt(session.program).catch(() => null),
-          getShops(session.program).catch(() => null),
-        ])
-      : [];
-    if (list) {
-      setShops(list);
-      setShop((now) => now || firstShop(session.allowed, list));
+    const view =
+      hasClaimed(session) &&
+      (await remember(session, async () => {
+        const [money, { epoch }, list] = await Promise.all([
+          balance(session),
+          receipt(session.program),
+          getShops(session.program),
+        ]);
+        return { money, round: Number(epoch), shops: list };
+      }).catch(() => null));
+    if (view) {
+      setShops(view.shops);
+      setShop((now) => now || firstShop(session.allowed, view.shops));
+      setRound(view.round);
     }
+    setStale(view?.stale ? view.clock.time : 0);
     setS(snapshot(session));
-    setLeft(money ?? null);
-    if (found) setRound(Number(found.epoch));
+    setLeft(view ? round7(view.money - reserved(session)) : null);
   }
+  // A step waits for this, so an older copy is never saved over a newer one.
+  const refreshing = useRef();
+  const refresh = () => (refreshing.current = sync(snapshot(s)));
+  // Money set aside offline settles while this page is away. Read it again.
+  useEffect(() => {
+    if (online && s && !busy) refresh();
+  }, [online]);
+  useCollected(s?.approvals, busy, refresh);
   // Once the session is saved, the address no longer needs the credential.
   const settle = (session) =>
     window.history.replaceState(
@@ -186,7 +160,9 @@ export default function Household({ saved, paying }) {
         [saved] = await vouchersFor(asked.program);
         if (!saved)
           throw Error(
-            "This phone holds no voucher for the shop’s program. Scan the bill with the phone that claimed it, or give the shop your printed card.",
+            phrase(
+              "This phone holds no voucher for the shop’s program. Scan the bill with the phone that claimed it, or give the shop your printed card.",
+            ),
           );
       }
       const link = saved ? null : readClaim(location.hash);
@@ -198,6 +174,7 @@ export default function Household({ saved, paying }) {
         // The same card opens a new round for a voucher that is saved here.
         if (link && !link.seed) link.seed = await ownSeed(link).catch(() => "");
         const found =
+          navigator.onLine &&
           link?.seed &&
           !session.pending &&
           (await openClaim(link).catch(() => null));
@@ -207,7 +184,7 @@ export default function Household({ saved, paying }) {
         setPasskey(!!session.identity.id);
         prefill(session);
         await sync(session);
-        if (asked) setBill(await checkBill(asked));
+        if (asked) setBill(await checkBill(asked, session.view?.shops));
       } else if (link) {
         // A household that enrolled itself holds the secret its link leaves out.
         link.seed ||= await ownSeed(link);
@@ -215,17 +192,26 @@ export default function Household({ saved, paying }) {
         prefill(found.session);
         setOffer(found);
       } else
-        throw Error("This voucher is not saved here. Open your card again.");
+        throw Error(
+          phrase("This voucher is not saved here. Open your card again."),
+        );
     })().catch((e) => {
       setError(e.message);
-      if (paying) setMsg({ kind: "error", text: e.message });
+      if (paying) setMsg({ kind: "error", text: say(e.message) });
     });
   }, []);
   async function run(action) {
     if (busy) return;
     setMsg(null);
-    setBusy(action === "pay" ? "Checking the rules and paying" : "Preparing");
+    setBusy(
+      action === "claim"
+        ? phrase("Preparing")
+        : action === "pay"
+          ? phrase("Checking the rules and paying")
+          : phrase("Approving on this device"),
+    );
     // Work on a copy. The screen changes once Stellar has confirmed the step.
+    await refreshing.current;
     let current = snapshot(s);
     try {
       if (action === "claim") {
@@ -233,6 +219,13 @@ export default function Household({ saved, paying }) {
         settle(current);
         setS(snapshot(current));
         await redeemClaim(current, setBusy);
+      } else if (action === "approve") {
+        setApproval(await approveBill(current, bill));
+        setBill(null);
+        // The balance drops at once. Nothing here waits for a connection.
+        setS(snapshot(current));
+        setLeft(round7(current.view.money - reserved(current)));
+        return;
       } else if (bill) {
         await pay(current, bill.shop, bill.amount, bill.reference);
         setBill(null);
@@ -251,10 +244,10 @@ export default function Household({ saved, paying }) {
     return (
       <section className="household panel stop">
         <TicketX size={30} />
-        <h1>We can’t open this card.</h1>
-        <p role="alert">{error}</p>
+        <h1>{say("We can’t open this card.")}</h1>
+        <p role="alert">{say(error)}</p>
         <button className="outline" onClick={() => location.reload()}>
-          Try again
+          {say("Try again")}
         </button>
       </section>
     );
@@ -262,43 +255,55 @@ export default function Household({ saved, paying }) {
     return (
       <section className="household panel stop">
         <LoaderCircle size={30} className="spin" />
-        <h2>Checking your card</h2>
-        <p role="status">Reading the program from Stellar Testnet…</p>
+        <h2>{say("Checking your card")}</h2>
+        <p role="status">{say("Reading the program from Stellar Testnet…")}</p>
       </section>
     );
   const again = hasClaimed(s) && claimDue(s);
   const done = hasClaimed(s) && !again;
   const problem = !s && problems[offer.problem];
   const purpose = sentence(policy(v.allowed));
+  const Key = s?.identity.id ? Fingerprint : KeyRound;
+  const short = left !== null && bill && left < bill.amount;
   return (
     <div className="household">
       <Ticket
         title={v.name.toUpperCase()}
-        status={done ? "Yours" : problem ? "Unavailable" : "Ready to claim"}
+        status={say(
+          done
+            ? phrase("Yours")
+            : problem
+              ? phrase("Unavailable")
+              : phrase("Ready to claim"),
+        )}
         amount={done ? (left ?? "—") : v.denomination / 1e7}
         asset={v.asset}
-        caption={done ? "Left to spend on" : "Spend on"}
+        caption={done ? say("Left to spend on") : say("Spend on")}
         purpose={purpose}
       />
       <section className="panel">
         {problem ? (
           <>
-            <h1>{problem[0]}</h1>
-            <p>{problem[1]}</p>
+            <h1>{say(problem[0])}</h1>
+            <p>{say(problem[1])}</p>
             {offer.problem === "used" && (
               <a className="outline inline" href={"/?assist" + location.hash}>
-                Did staff scan it for you? Check its balance
+                {say("Did staff scan it for you? Check its balance")}
               </a>
             )}
           </>
         ) : !done ? (
           <>
             <h1>
-              {again ? `Round ${s.epoch} is open.` : "Your voucher is ready."}
+              {again
+                ? say("Round {round} is open.", { round: s.epoch })
+                : say("Your voucher is ready.")}
             </h1>
             <p>
-              Claim it on this device, then pay at any approved shop. Claims
-              close {day(v.expires)}.
+              {say(
+                "Claim it on this device, then pay at any approved shop. Claims close {day}.",
+                { day: day(v.expires) },
+              )}
             </p>
             {busy ? (
               <Stages list={stages} busy={busy} />
@@ -306,16 +311,20 @@ export default function Household({ saved, paying }) {
               <>
                 {!s && (
                   <fieldset>
-                    <b>How should this device approve payments?</b>
+                    <b>{say("How should this device approve payments?")}</b>
                     <Approval passkey={passkey} onChange={setPasskey} />
                   </fieldset>
                 )}
-                <button className="primary wide" onClick={() => run("claim")}>
+                <button
+                  className="primary wide"
+                  disabled={!online}
+                  onClick={() => run("claim")}
+                >
                   {again
-                    ? `Claim round ${s.epoch}`
+                    ? say("Claim round {round}", { round: s.epoch })
                     : s
-                      ? "Continue claiming"
-                      : "Claim privately"}
+                      ? say("Continue claiming")
+                      : say("Claim privately")}
                   <ArrowRight size={18} />
                 </button>
               </>
@@ -323,45 +332,63 @@ export default function Household({ saved, paying }) {
             <div className="info">
               <EyeOff />
               <div>
-                <b>Your name is not published</b>
+                <b>{say("Your name is not published")}</b>
                 <p>
-                  This device proves you are on the list without saying who you
-                  are. Shops and donors see a payment, not a name.
+                  {say(
+                    "This device proves you are on the list without saying who you are. Shops and donors see a payment, not a name.",
+                  )}
                 </p>
               </div>
             </div>
             {!s && !busy && readClaim(location.hash).seed && (
               <a className="handoff" href={"/?assist" + location.hash}>
                 <span>
-                  <b>Helping someone without a smartphone?</b>
-                  <small>Pay a shop from their card instead.</small>
+                  <b>{say("Helping someone without a smartphone?")}</b>
+                  <small>{say("Pay a shop from their card instead.")}</small>
                 </span>
                 <ArrowRight size={18} />
               </a>
             )}
           </>
+        ) : approval ? (
+          <Approved
+            approval={approval}
+            asset={v.asset}
+            onDone={() => setApproval(null)}
+          />
         ) : bill ? (
           <>
-            <h1>Pay this bill?</h1>
+            <h1>{say("Pay this bill?")}</h1>
             <Bill bill={bill} asset={v.asset} />
-            {left !== null && left < bill.amount && (
+            {short && (
               <p role="alert">
-                Your voucher has {cash(left, v.asset)} left. Ask the shop to
-                lower the bill.
+                {say(
+                  "Your voucher has {amount} left. Ask the shop to lower the bill.",
+                  { amount: cash(left, v.asset) },
+                )}
+              </p>
+            )}
+            {!online && (
+              <p className="note">
+                {say(
+                  "You have no connection. You can still approve this bill, and the shop collects the money later.",
+                )}
               </p>
             )}
             <button
               className="primary wide"
-              disabled={!!busy || left === null || left < bill.amount}
-              onClick={() => run("pay")}
+              disabled={!!busy || left === null || short}
+              onClick={() => run(online ? "pay" : "approve")}
             >
-              {s.identity.id ? (
-                <Fingerprint size={18} />
-              ) : (
-                <KeyRound size={17} />
-              )}
-              Approve {cash(bill.amount, v.asset)}
+              <Key size={18} />
+              {say("Approve {amount}", { amount: cash(bill.amount, v.asset) })}
             </button>
+            {online && !busy && !short && (
+              <button className="outline wide" onClick={() => run("approve")}>
+                <WifiOff size={17} />
+                {say("The shop has no connection")}
+              </button>
+            )}
             {!busy && (
               <button
                 className="plain restart"
@@ -370,28 +397,43 @@ export default function Household({ saved, paying }) {
                   setMsg(null);
                 }}
               >
-                Not now
+                {say("Not now")}
               </button>
             )}
           </>
         ) : (
           <>
-            <h1>{left === 0 ? "All spent." : "Spend your voucher."}</h1>
+            <h1>
+              {left === 0 ? say("All spent.") : say("Spend your voucher.")}
+            </h1>
             {round > s.epoch && (
               <div className="info">
                 <RotateCw />
                 <div>
-                  <b>Round {round} is open</b>
-                  <p>Scan your card again to claim your next voucher.</p>
+                  <b>{say("Round {round} is open", { round })}</b>
+                  <p>
+                    {say("Scan your card again to claim your next voucher.")}
+                  </p>
                 </div>
               </div>
             )}
             <p>
               {left === 0
-                ? "Your voucher has been used in full."
-                : `Choose a shop. This program covers ${purpose.toLowerCase()}.`}
+                ? say("Your voucher has been used in full.")
+                : online
+                  ? say("Choose a shop. This program covers {purpose}.", {
+                      purpose: purpose.toLowerCase(),
+                    })
+                  : say(
+                      "You have no connection. Scan the shop’s code below to approve its bill.",
+                    )}
+              {!!stale && (
+                <small>
+                  {say("Balance from {time}.", { time: clockTime(stale) })}
+                </small>
+              )}
             </p>
-            {left !== 0 && shops && (
+            {left !== 0 && shops && online && (
               <>
                 <fieldset disabled={!!busy}>
                   <Checkout
@@ -412,8 +454,10 @@ export default function Household({ saved, paying }) {
                   disabled={!!busy}
                   onClick={() => run("pay")}
                 >
-                  {passkey ? <Fingerprint size={18} /> : <KeyRound size={17} />}
-                  Pay {cash(amount || "0", v.asset)}
+                  <Key size={18} />
+                  {say("Pay {amount}", {
+                    amount: cash(amount || "0", v.asset),
+                  })}
                 </button>
               </>
             )}
@@ -421,9 +465,10 @@ export default function Household({ saved, paying }) {
         )}
         <Notice busy={done ? busy : ""} msg={msg} />
       </section>
-      {done && !!left && !bill && (
+      {done && !!left && !bill && !approval && (
         <OpenBill
           program={v.program}
+          shops={shops}
           busy={!!busy}
           onBill={(next) => {
             setBill(next);
@@ -432,7 +477,8 @@ export default function Household({ saved, paying }) {
           }}
         />
       )}
-      {done && left !== null && shops && !bill && (
+      {done && !approval && <Outstanding s={s} onShow={setApproval} />}
+      {done && left !== null && shops && online && !bill && !approval && (
         <Passes
           s={s}
           left={left}
@@ -444,20 +490,21 @@ export default function Household({ saved, paying }) {
       {done && (
         <section className="panel context">
           <h3>
-            <ShieldCheck size={18} /> What the public can see
+            <ShieldCheck size={18} /> {say("What the public can see")}
           </h3>
           <div className="row">
-            <span>Your anonymous code</span>
+            <span>{say("Your anonymous code")}</span>
             <code>{v.marker.slice(0, 10)}…</code>
           </div>
           <div className="row">
-            <span>Your name</span>
-            <b>Not published</b>
+            <span>{say("Your name")}</span>
+            <b>{say("Not published")}</b>
           </div>
           <History log={s.log} />
           <p className="note">
-            Your voucher is saved in this browser. Clearing its data removes
-            access.
+            {say(
+              "Your voucher is saved in this browser. Clearing its data removes access.",
+            )}
           </p>
         </section>
       )}

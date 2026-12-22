@@ -1,6 +1,8 @@
 // Household lists and claim links. Everything here runs in the agency's or the
 // household's browser. Nothing in this file touches the network.
+import { phrase } from "./i18n.js";
 import { Buffer } from "buffer";
+import { readGrant } from "./offline.js";
 import { fromUrl64, hasEnrollCode, readEnrollCode, url64 } from "./packet.js";
 
 export const MAX_LEVELS = 12;
@@ -212,7 +214,7 @@ export const credential = (seed) => ({
 
 // The part after # is never sent to a server. A household that made its own
 // secret gets a link without one, which is useless to anybody else.
-export function claimLink({ program, index, seed, siblings }) {
+export function claimLink({ program, index, seed, siblings, lang }) {
   const head = Buffer.alloc(HEAD);
   head[0] = seed ? VERSION : PATH;
   head.writeUIntBE(program, 1, 6);
@@ -222,7 +224,8 @@ export function claimLink({ program, index, seed, siblings }) {
     Buffer.from(seed || "", "hex"),
     ...siblings.map((s) => Buffer.from(s, "hex")),
   ]);
-  return location.origin + "/?claim#" + url64(data);
+  const page = lang && lang !== "en" ? "/?claim&lang=" + lang : "/?claim";
+  return location.origin + page + "#" + url64(data);
 }
 export function readClaim(fragment) {
   const data = fromUrl64(fragment.replace(/^#/, ""));
@@ -230,14 +233,14 @@ export function readClaim(fragment) {
   const start = own ? HEAD : HEAD + 16;
   const levels = (data.length - start) / 32;
   if (data[0] === 1 && data.length >= 24)
-    throw Error("This card belongs to an earlier version of the demo.");
+    throw Error(phrase("This card belongs to an earlier version of the demo."));
   if (
     (data[0] !== VERSION && !own) ||
     !Number.isInteger(levels) ||
     levels < 0 ||
     levels > MAX_LEVELS
   )
-    throw Error("This claim link is incomplete. Scan the card again.");
+    throw Error(phrase("This claim link is incomplete. Scan the card again."));
   return {
     program: data.readUIntBE(1, 6),
     index: data.readUInt16BE(7),
@@ -249,25 +252,27 @@ export function readClaim(fragment) {
 }
 
 /** A spending pass: which voucher, and the seed of its own limited key. */
-export const passLink = ({ program, owner, seed }) =>
+export const passLink = ({ program, owner, seed, grant }) =>
   location.origin +
   "/?pass#" +
-  url64(Buffer.from(JSON.stringify([program, owner, seed])));
+  url64(JSON.stringify([program, owner, seed, ...(grant ? [grant] : [])]));
 export function readPass(fragment) {
   try {
-    const [program, owner, seed] = JSON.parse(
+    const [program, owner, seed, grant] = JSON.parse(
       fromUrl64(fragment.replace(/^#/, "")).toString(),
     );
     if (
       Number.isSafeInteger(program) &&
       /^C[A-Z2-7]{55}$/.test(owner) &&
-      /^[0-9a-f]{64}$/.test(seed)
+      /^[0-9a-f]{64}$/.test(seed) &&
+      // Passes made before offline payments carry no proof of their limits.
+      (grant === undefined || readGrant(grant))
     )
-      return { program, owner, seed };
+      return { program, owner, seed, ...(grant && { grant }) };
   } catch {
     /* Reported below. */
   }
-  throw Error("This pass link is incomplete. Ask for it again.");
+  throw Error(phrase("This pass link is incomplete. Ask for it again."));
 }
 
 /** Spreadsheet-safe CSV. A leading = + - @ would run as a formula. */

@@ -20,6 +20,7 @@ import {
   u64,
   vault,
 } from "./ledger";
+import { phrase } from "./i18n";
 
 // The vault keeps a posted code for ten minutes.
 const OPEN_FOR = 600;
@@ -32,14 +33,20 @@ const random = (bytes) =>
 export const lastTill = () => get(last);
 /** Each shop and program has its own till, with an account that pays its fees. */
 export async function openTill(program, shop) {
-  const [{ p, asset }, shops] = await Promise.all([
-    getProgram(program),
-    getShops(program),
-  ]);
-  const found = shops.find((s) => s.address === shop);
-  if (!found) throw Error("This shop is not approved for the program.");
   const store = ["till", vault, program, shop].join("-");
-  const t = (await get(store)) || {
+  const saved = await get(store);
+  let facts;
+  try {
+    facts = await Promise.all([getProgram(program), getShops(program)]);
+  } catch (e) {
+    // A till that was opened here before keeps working without a connection.
+    if (saved && !(e instanceof Refusal)) return saved;
+    throw e;
+  }
+  const [{ p, asset }, shops] = facts;
+  const found = shops.find((s) => s.address === shop);
+  if (!found) throw Error(phrase("This shop is not approved for the program."));
+  const t = saved || {
     ...sponsorAccount(),
     store,
     program,
@@ -69,7 +76,7 @@ export const newBill = (t, amount) => ({
 export async function postBill(t, bill, update) {
   if (t.pending) await finish(t);
   await readySponsor(t, update);
-  update("Getting a till code");
+  update(phrase("Getting a till code"));
   for (let tries = 0; ; tries++) {
     const code = random(4) % 1000000;
     try {
@@ -108,7 +115,7 @@ export async function takings(t) {
 export async function findBill(program, code) {
   const { result } = await read(call("get_bill", u64(program), u32(code)));
   if (!result)
-    throw Error("No bill has that code. Check the number on the till.");
+    throw Error(phrase("No bill has that code. Check the number on the till."));
   return {
     program,
     shop: result.merchant,
@@ -125,14 +132,25 @@ export async function vouchersFor(program) {
     .map((k) => `${program}-${k.slice(start.length)}`);
 }
 /** Look the shop up in the vault, so a bill cannot borrow another shop's name. */
-export async function checkBill(bill) {
-  const shop = (await getShops(bill.program)).find(
-    (s) => s.address === bill.shop,
-  );
+export async function checkBill(bill, saved) {
+  let shops, paid;
+  try {
+    [shops, paid] = await Promise.all([
+      getShops(bill.program),
+      paidTowards(bill),
+    ]);
+  } catch (e) {
+    // Without a connection, the shops this voucher saw last time have to do.
+    if (!saved) throw e;
+    shops = saved;
+  }
+  const shop = shops.find((s) => s.address === bill.shop);
   if (!shop?.active)
-    throw Error("That shop is not approved for this program. Do not pay it.");
+    throw Error(
+      phrase("That shop is not approved for this program. Do not pay it."),
+    );
   if (bill.expires * 1000 < Date.now())
-    throw Error("This bill has expired. Ask the shop for a new one.");
-  if (await paidTowards(bill)) throw Error("This bill was already paid.");
+    throw Error(phrase("This bill has expired. Ask the shop for a new one."));
+  if (paid) throw Error(phrase("This bill was already paid."));
   return { ...bill, name: shop.name };
 }

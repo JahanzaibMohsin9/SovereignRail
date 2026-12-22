@@ -5,6 +5,7 @@ import {
   Check,
   Download,
   Info,
+  HandCoins,
   Printer,
   TriangleAlert,
 } from "lucide-react";
@@ -17,8 +18,10 @@ import {
   saveDetails,
   vault,
 } from "./ledger";
+import { donors as readDonors } from "./governance";
 import { summarize } from "./summary";
 import { toCsv } from "./roster";
+import CoFund from "./Fund";
 import {
   CopyButton,
   Link,
@@ -42,6 +45,13 @@ const when = (time) =>
     hour: "2-digit",
     minute: "2-digit",
   });
+const inUnits = (d) => ({
+  ...d,
+  given: Number(d.given) / 1e7,
+  share: Number(d.share) / 1e7,
+  refunded: Number(d.refunded) / 1e7,
+  since: Number(d.since),
+});
 const count = (n) => Number(n).toLocaleString("en-US");
 
 function Details({ agency, onChange }) {
@@ -97,10 +107,12 @@ function Table({ head, rows, label }) {
 }
 
 /** Everything a donor usually asks for, without a household's identity. */
-export default function Report({ id }) {
+/** `invited` visitors scanned the pool's code, so giving comes first. */
+export default function Report({ id, invited }) {
   const [data, setData] = useState(),
     [report, setReport] = useState(),
     [agency, setAgency] = useState(null),
+    [donors, setDonors] = useState(null),
     [error, setError] = useState("");
   const [tick, setTick] = useState(0);
   useEffect(() => {
@@ -119,6 +131,9 @@ export default function Report({ id }) {
         restoreAgency().catch(() => null),
       ]);
       setData(found);
+      readDonors(id)
+        .then((list) => setDonors(list.map(inUnits)))
+        .catch(() => {});
       if (!agency && String(mine?.program) === String(id)) setAgency(mine);
       const { events } = await activity(id, found.created);
       setReport(summarize(found, events));
@@ -144,6 +159,10 @@ export default function Report({ id }) {
   const money = (n) => cash(n, asset);
   const own = agency?.details || {};
   const checks = agency?.checks;
+  const closed = data.expires * 1000 <= Date.now();
+  const cofund = (
+    <CoFund data={data} donors={donors} onDone={() => setTick((n) => n + 1)} />
+  );
   const missing = report.missing.claims + report.missing.payments;
   function download() {
     const csv = toCsv([
@@ -173,6 +192,11 @@ export default function Report({ id }) {
           <button className="outline" onClick={download}>
             <Download size={16} /> CSV
           </button>
+          {!invited && !closed && (
+            <a className="outline tocofund" href="#fund">
+              <HandCoins size={16} /> Co-fund
+            </a>
+          )}
           <CopyButton
             className="outline"
             text={location.origin + "/?report=" + id}
@@ -208,6 +232,7 @@ export default function Report({ id }) {
           }}
         />
       )}
+      {invited && cofund}
       <article className="panel report">
         <header>
           <div>
@@ -276,6 +301,43 @@ export default function Report({ id }) {
             {own.costs && " Administrative costs: " + own.costs + "."}
           </p>
         </section>
+        {!!donors?.length && (
+          <section className="donors">
+            <h3>Who funded this pool</h3>
+            <Table
+              label="Who funded this pool"
+              head={[
+                "Donor account",
+                "Since",
+                "Given",
+                closed ? "Returned" : "Unclaimed share",
+              ]}
+              rows={donors.map((d) => [
+                <a
+                  href={explorer + "/account/" + d.donor}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <code>{short(d.donor)}</code>
+                </a>,
+                when(d.since),
+                money(d.given),
+                closed
+                  ? d.refunded
+                    ? money(d.refunded)
+                    : d.share
+                      ? "Waiting"
+                      : "Nothing left"
+                  : money(d.share),
+              ])}
+            />
+            <p className="note">
+              {closed
+                ? "The vault returns unclaimed money in proportion to each gift, to the last unit."
+                : "The unclaimed share is what would go back to each donor if claims closed now. It shrinks as households claim."}
+            </p>
+          </section>
+        )}
         <section>
           <h3>Paid to each shop</h3>
           {report.shops.length ? (
@@ -467,6 +529,7 @@ export default function Report({ id }) {
           </p>
         </section>
       </article>
+      {!invited && cofund}
     </div>
   );
 }

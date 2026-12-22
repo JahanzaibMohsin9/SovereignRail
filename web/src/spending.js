@@ -11,9 +11,11 @@ import {
   bytes,
   call,
   finish,
+  finishEarlier,
   getProgram,
   getShops,
   i128,
+  purchase,
   read,
   readySponsor,
   save,
@@ -25,23 +27,25 @@ import {
   vault,
 } from "./ledger";
 import { hex, signWith, token } from "./identity";
+import { packGrant, proofOf } from "./offline";
+import { phrase } from "./i18n";
 
 const keyOf = (seed) => Keypair.fromRawEd25519Seed(Buffer.from(seed, "hex"));
 const publicHex = (seed) => hex(keyOf(seed).rawPublicKey());
 // Errors of the household's account contract, not of the vault.
-const meanings = {
-  4: "This pass has expired",
-  5: "This pass has no purchases left",
-  6: "The household cancelled this pass",
-  7: "This pass is for a different shop",
-  8: "That is more than this pass allows",
+export const passMeanings = {
+  4: phrase("This pass has expired"),
+  5: phrase("This pass has no purchases left"),
+  6: phrase("The household cancelled this pass"),
+  7: phrase("This pass is for a different shop"),
+  8: phrase("That is more than this pass allows"),
 };
 
 export async function passPolicy(owner, key) {
   const { result } = await read(
     new Contract(owner).call("get_session", bhex(key)),
   );
-  if (!result) throw Error("This pass was never activated.");
+  if (!result) throw Error(phrase("This pass was never activated."));
   const spent = Number(result.spent) / 1e7,
     limit = Number(result.max_amount) / 1e7,
     expires = Number(result.expires_at),
@@ -68,12 +72,13 @@ export async function sharePass(s, { shop, limit, uses, hours }) {
   const seed = token();
   const expires = Math.floor(Date.now() / 1000) + hours * 3600;
   // Kept before sending, so the pass can still be cancelled after a lost tab.
-  s.passes = [...(s.passes || []), { seed, key: publicHex(seed) }];
+  const pass = { seed, key: publicHex(seed) };
+  s.passes = [...(s.passes || []), pass];
   await save(s);
   try {
     await send(
       s,
-      "Pass shared",
+      phrase("Pass shared"),
       [
         new Contract(s.owner).call(
           "grant_session_key",
@@ -85,7 +90,17 @@ export async function sharePass(s, { shop, limit, uses, hours }) {
           u64(expires),
         ),
       ],
-      { approve: signWith(s.identity, s.owner) },
+      {
+        approve: signWith(s.identity, s.owner),
+        // The same signature later proves the pass to a shop with no connection.
+        onSigned: (entry) =>
+          (pass.grant = packGrant({
+            limit: String(stroops(limit)),
+            uses,
+            expires,
+            ...proofOf(entry),
+          })),
+      },
     );
   } catch (e) {
     // Nothing was sent, so there is no pass to manage.
@@ -102,7 +117,7 @@ export async function cancelPass(s, key) {
   if (s.pending) await finish(s);
   await send(
     s,
-    "Pass cancelled",
+    phrase("Pass cancelled"),
     [new Contract(s.owner).call("revoke_session_key", bhex(key))],
     { approve: signWith(s.identity, s.owner) },
   );
@@ -112,7 +127,7 @@ const passStore = (key) => "pass-" + vault + "-" + key;
 export const restorePass = (key) => get(passStore(key));
 
 /** The helper's side. The pass key pays, and a sponsor of its own covers fees. */
-export async function openPass({ program, owner, seed }) {
+export async function openPass({ program, owner, seed, grant }) {
   const key = publicHex(seed);
   return (
     (await restorePass(key)) ||
@@ -123,6 +138,7 @@ export async function openPass({ program, owner, seed }) {
       owner,
       seed,
       key,
+      grant,
       log: [],
     })
   );
@@ -135,17 +151,29 @@ export async function passState(s) {
     getShops(s.program),
   ]);
   const shopName = shops.find((m) => m.address === policy.shop)?.name;
-  return { name: p.name, asset, left, shopName, ...policy };
+  return { name: p.name, asset, left, shops, shopName, ...policy };
 }
 
-export async function payWithPass(s, shop, amount, update) {
-  if (s.pending) return finish(s);
-  await readySponsor(s, update);
-  update("Paying the shop");
+/** Signs with the pass, in the form the household's account expects. */
+export const passSigner = (s) => async (_, payload) => {
   const pair = keyOf(s.seed);
+  return {
+    address: s.owner,
+    signatureScVal: xdr.ScVal.scvVec([
+      xdr.ScVal.scvSymbol("DelegatedSession"),
+      bytes(pair.rawPublicKey()),
+      bytes(pair.sign(Buffer.from(payload))),
+    ]),
+  };
+};
+export async function payWithPass(s, shop, amount, update, reference = 0) {
+  const what = purchase(shop, amount, reference);
+  if (await finishEarlier(s, what)) return;
+  await readySponsor(s, update);
+  update(phrase("Paying the shop"));
   await send(
     s,
-    "Payment",
+    phrase("Payment"),
     [
       call(
         "redeem_voucher",
@@ -153,19 +181,13 @@ export async function payWithPass(s, shop, amount, update) {
         address(s.owner),
         address(shop),
         i128(stroops(amount)),
-        u64(0),
+        u64(reference),
       ),
     ],
     {
-      meanings,
-      approve: async (_, payload) => ({
-        address: s.owner,
-        signatureScVal: xdr.ScVal.scvVec([
-          xdr.ScVal.scvSymbol("DelegatedSession"),
-          bytes(pair.rawPublicKey()),
-          bytes(pair.sign(Buffer.from(payload))),
-        ]),
-      }),
+      meanings: passMeanings,
+      approve: passSigner(s),
+      what,
     },
   );
 }

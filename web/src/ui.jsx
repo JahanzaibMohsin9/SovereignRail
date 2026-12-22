@@ -24,6 +24,7 @@ import {
   Undo2,
   X,
 } from "lucide-react";
+import { isolate, locale, phrase, say } from "./i18n";
 import xlmRun from "./xlm-run.json";
 import usdcRun from "./usdc-run.json";
 import agencyRun from "./agency-run.json";
@@ -55,27 +56,31 @@ export function figure(n, asset) {
   const [whole, cents = ""] = text.split(".");
   return "$" + whole + "." + cents.padEnd(2, "0");
 }
-export const cash = (n, asset) => figure(n, asset) + " " + asset;
+export const cash = (n, asset, lang) =>
+  isolate(figure(n, asset) + " " + asset, lang);
 export const plural = (n, word) =>
   `${n.toLocaleString("en-US")} ${word}${String(n) === "1" ? "" : "s"}`;
 export const tx = (hash) => explorer + "/tx/" + hash;
 const categories = [
-  "Food",
-  "Medicine",
-  "Shelter",
-  "Education",
-  "Software",
-  "Travel",
-  "Wellness",
-  "General",
+  phrase("Food"),
+  phrase("Medicine"),
+  phrase("Shelter"),
+  phrase("Education"),
+  phrase("Software"),
+  phrase("Travel"),
+  phrase("Wellness"),
+  phrase("General"),
 ];
-export const policy = (allowed) =>
-  categories.filter((_, i) => allowed & (1 << i));
-export function sentence(words) {
-  const text = words
-    .join(", ")
-    .toLowerCase()
-    .replace(/, (?=[^,]*$)/, " & ");
+export const policy = (allowed, lang) =>
+  categories
+    .filter((_, i) => allowed & (1 << i))
+    .map((word) => say(word, {}, lang));
+export function sentence(words, lang) {
+  const list = words.map((w) => w.toLowerCase());
+  const last = list.pop() || "";
+  const text = list.length
+    ? say("{list} & {last}", { list: list.join(", "), last }, lang)
+    : last;
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 /** What the vault records when guardians act. */
@@ -89,7 +94,7 @@ export const guardianActions = {
   STOP_MERCHANT: "Shop stopped",
 };
 export const day = (seconds) =>
-  new Date(seconds * 1000).toLocaleDateString("en-GB", {
+  new Date(seconds * 1000).toLocaleDateString(locale(), {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -102,15 +107,27 @@ export function explain(e) {
   return {
     kind: rejected ? "blocked" : "error",
     text: rejected
-      ? e.message + ". Simulation rejected. No funds moved."
+      ? say("{reason}. Simulation rejected. No funds moved.", {
+          reason: say(e.message),
+        })
       : e.name === "NotAllowedError"
-        ? "Authorization cancelled. Try again or use a browser key in a new session."
-        : e.message,
+        ? say(
+            "Authorization cancelled. Try again or use a browser key in a new session.",
+          )
+        : say(e.message),
   };
+}
+/** The step's name in the language on screen. The log keeps it in English. */
+export function stepName(label) {
+  const round = label.match(/^Round (\d+) claim$/)?.[1];
+  return round ? say("Round {round} claim", { round }) : say(label);
 }
 export const confirmed = (t) => ({
   kind: "success",
-  text: t.label + " confirmed in " + (t.ms / 1000).toFixed(1) + " s",
+  text: say("{step} confirmed in {seconds} s", {
+    step: stepName(t.label),
+    seconds: (t.ms / 1000).toFixed(1),
+  }),
   hash: t.hash,
 });
 
@@ -136,7 +153,7 @@ export function CopyButton({ text, label, done = "Copied", className }) {
           await navigator.clipboard.writeText(text);
           setCopied(true);
         } catch {
-          prompt("Copy this link", text);
+          prompt(say("Copy this link"), text);
         }
       }}
     >
@@ -224,14 +241,14 @@ export function Notice({ busy, msg }) {
     return (
       <div role="status" className="notice">
         <LoaderCircle size={18} className="spin" />
-        {busy}…
+        {say(busy)}…
       </div>
     );
   if (!msg) return null;
   return (
     <div role="status" className={"notice " + msg.kind}>
       {msg.text}
-      {msg.hash && <Link href={tx(msg.hash)}>View</Link>}
+      {msg.hash && <Link href={tx(msg.hash)}>{say("View")}</Link>}
     </div>
   );
 }
@@ -254,11 +271,11 @@ export function Steps({ names, step }) {
 /** What the agency sees while its vouchers are being created. */
 export const createStages = (asset) =>
   [
-    ["Committing", "Create the private verification code"],
-    ["Funding a separate", "Open a test treasury"],
-    ["Exchanging", "Get test USDC"],
-    ["Registering", "Register the spending rules"],
-    ["Funding the dedicated", "Fund every voucher"],
+    ["Committing", phrase("Create the private verification code")],
+    ["Funding a separate", phrase("Open a test treasury")],
+    ["Exchanging", phrase("Get test USDC")],
+    ["Registering", phrase("Register the spending rules")],
+    ["Funding the dedicated", phrase("Fund every voucher")],
   ].filter((_, i) => i !== 2 || asset === "USDC");
 /** Progress through a multi-transaction job. `busy` is the current message. */
 export function Stages({ list, busy }) {
@@ -276,7 +293,7 @@ export function Stages({ list, busy }) {
               i + 1
             )}
           </span>
-          {label}
+          {say(label)}
         </li>
       ))}
     </ol>
@@ -286,10 +303,10 @@ export function Approval({ passkey, onChange }) {
   return (
     <div className="choice">
       <button aria-pressed={!passkey} onClick={() => onChange(false)}>
-        <KeyRound size={16} /> Browser key
+        <KeyRound size={16} /> {say("Browser key")}
       </button>
       <button aria-pressed={passkey} onClick={() => onChange(true)}>
-        <Fingerprint size={17} /> Passkey
+        <Fingerprint size={17} /> {say("Passkey")}
       </button>
     </div>
   );
@@ -339,14 +356,38 @@ export function Ticket({ title, status, amount, asset, caption, purpose }) {
   );
 }
 const kinds = {
-  1: ["Grocer", ShoppingBasket],
-  2: ["Pharmacy", Pill],
-  4: ["Lodging", House],
-  8: ["Learning", GraduationCap],
-  16: ["Software", BriefcaseBusiness],
-  32: ["Airline", Plane],
-  64: ["Wellness", HeartPulse],
+  1: [phrase("Grocer"), ShoppingBasket],
+  2: [phrase("Pharmacy"), Pill],
+  4: [phrase("Lodging"), House],
+  8: [phrase("Learning"), GraduationCap],
+  16: [phrase("Software"), BriefcaseBusiness],
+  32: [phrase("Airline"), Plane],
+  64: [phrase("Wellness"), HeartPulse],
 };
+/** Follows the device's connection, for pages that carry on without one. */
+export function useOnline() {
+  const [online, setOnline] = useState(navigator.onLine);
+  useEffect(() => {
+    const change = () => setOnline(navigator.onLine);
+    window.addEventListener("online", change);
+    window.addEventListener("offline", change);
+    return () => {
+      window.removeEventListener("online", change);
+      window.removeEventListener("offline", change);
+    };
+  }, []);
+  return online;
+}
+/** A time of day, with the date when it was not today. */
+export function clockTime(ms) {
+  const d = new Date(ms),
+    today = d.toDateString() === new Date().toDateString();
+  return d.toLocaleString(locale(), {
+    ...(today ? {} : { day: "numeric", month: "short" }),
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
 /** Time left until claims close, to the second in the last hour. */
 export function useCountdown(expires) {
   const [, tick] = useState(0);
@@ -370,7 +411,7 @@ export function useCountdown(expires) {
 /** The kinds of shop a program covers, to choose from. */
 export const kindChoices = (allowed) =>
   Object.entries(kinds)
-    .map(([bit, [label]]) => [Number(bit), label])
+    .map(([bit, [label]]) => [Number(bit), say(label)])
     .filter(([bit]) => bit & allowed);
 /** Open shops of the kinds a program covers. */
 export const openShops = (allowed, shops = merchants) =>
@@ -378,14 +419,15 @@ export const openShops = (allowed, shops = merchants) =>
 export const firstShop = (allowed, shops) =>
   openShops(allowed, shops)[0]?.address;
 export const shopName = (address, shops = []) =>
-  [...shops, ...merchants].find((m) => m.address === address)?.name || "Shop";
+  [...shops, ...merchants].find((m) => m.address === address)?.name ||
+  say("Shop");
 /** Default shops go by their kind. Shops a program added go by their name. */
 export function ShopLabel({ shop }) {
   const [kind, Icon] = kinds[shop.category] || ["Shop", Store];
   return (
     <>
       <Icon size={17} />
-      {shop.local ? shop.name : kind}
+      {shop.local ? shop.name : say(kind)}
     </>
   );
 }
@@ -415,19 +457,19 @@ export function Checkout({
             onClick={() => onShop(m.address)}
           >
             <ShopLabel shop={m} />
-            {m === refused && !quiet && <small>Not covered</small>}
+            {m === refused && !quiet && <small>{say("Not covered")}</small>}
           </button>
         ))}
       </div>
       {!open.length && (
-        <p role="alert">No shop is open for this program right now.</p>
+        <p role="alert">{say("No shop is open for this program right now.")}</p>
       )}
       <label htmlFor="amount">{shopName(shop, shops)}</label>
       <div className="amount">
         {asset === "USDC" && "$"}
         <input
           id="amount"
-          aria-label="Payment amount"
+          aria-label={say("Payment amount")}
           value={amount}
           onChange={(e) => onAmount(e.target.value)}
           inputMode="decimal"
@@ -446,7 +488,7 @@ export function Bill({ bill, asset }) {
       </span>
       <div>
         <b>{bill.name}</b>
-        <small>Approved for this program</small>
+        <small>{say("Approved for this program")}</small>
       </div>
       <strong>{cash(bill.amount, asset)}</strong>
     </div>
@@ -455,11 +497,13 @@ export function Bill({ bill, asset }) {
 export function History({ log }) {
   return (
     <div className="history">
-      <h3>Confirmed on Testnet</h3>
+      <h3>{say("Confirmed on Testnet")}</h3>
       {log.map((t) => (
         <div className="between" key={t.hash}>
-          <span>{t.label}</span>
-          <Link href={tx(t.hash)}>Ledger {t.ledger}</Link>
+          <span>{stepName(t.label)}</span>
+          <Link href={tx(t.hash)}>
+            {say("Ledger {ledger}", { ledger: t.ledger })}
+          </Link>
         </div>
       ))}
     </div>

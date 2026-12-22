@@ -11,6 +11,7 @@ import {
   RotateCcw,
   ShieldCheck,
   Wallet,
+  WifiOff,
 } from "lucide-react";
 import {
   restore,
@@ -21,6 +22,7 @@ import {
   balance,
   snapshot,
   explorer,
+  poolProgram,
 } from "./ledger";
 import {
   Approval,
@@ -41,7 +43,16 @@ import {
   guardianRun,
   recordedRuns,
   short,
+  useOnline,
 } from "./ui";
+import {
+  direction,
+  languages,
+  preferred,
+  remember,
+  say,
+  setLanguage,
+} from "./i18n";
 import Agency from "./Agency";
 import Cosign from "./Cosign";
 import Enroll from "./Enroll";
@@ -50,6 +61,7 @@ import Merchant from "./Merchant";
 import Assist from "./Assist";
 import Pass from "./Pass";
 import Report from "./Report";
+import Verify from "./Verify";
 
 const repo = "https://github.com/JahanzaibMohsin9/SovereignRail";
 const steps = ["Fund program", "Claim voucher", "Pay merchant", "Check totals"];
@@ -68,6 +80,7 @@ function Replay() {
           works even if Testnet is slow.
         </p>
       </div>
+      <Verify />
       <section className="sheet panel">
         <div className="eyebrow">AGENCY RUN · DEC 22, 2026</div>
         <h2>{agencyRun.households} households, one private list</h2>
@@ -516,17 +529,30 @@ function Walkthrough() {
 export default function App() {
   const q = new URLSearchParams(location.search);
   const pages =
-    "receipt report replay agency claim voucher assist pass pay merchant guardian enroll".split(
+    "receipt report fund replay agency claim voucher assist pass pay merchant guardian enroll".split(
       " ",
     );
   const page = pages.find((k) => q.has(k));
-  const id = q.get("receipt") || q.get("report");
+  const id =
+    q.get("receipt") || q.get("report") || poolProgram(q.get("fund") || "");
   const household = ["claim", "voucher", "pass", "pay"].includes(page);
   // Pages that one person opens for one job.
   const alone =
     household || ["assist", "merchant", "guardian", "enroll"].includes(page);
   // Shown beside the agency console, which already has the menu.
   const embedded = window.self !== window.top;
+  // The pages for households and shops. The rest is for agencies and donors.
+  const translated = alone && page !== "guardian";
+  const [lang, setLang] = useState(() =>
+    translated ? preferred(q.get("lang")) : "en",
+  );
+  setLanguage(lang);
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = direction(lang);
+    if (translated) remember(lang);
+  }, [lang]);
+  const online = useOnline();
   return (
     <>
       <header hidden={embedded}>
@@ -548,7 +574,7 @@ export default function App() {
               </a>
               <a
                 href={"/?report=" + agencyRun.receipt.program}
-                aria-current={page === "receipt" || page === "report"}
+                aria-current={["receipt", "report", "fund"].includes(page)}
               >
                 Donor report
               </a>
@@ -557,20 +583,45 @@ export default function App() {
               </a>
             </div>
           )}
+          {translated && (
+            <label className="language">
+              <Globe2 size={16} aria-hidden />
+              <select
+                aria-label={say("Language")}
+                value={lang}
+                onChange={(e) => setLang(e.target.value)}
+              >
+                {Object.entries(languages).map(([code, name]) => (
+                  <option key={code} value={code}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <span className="network">
             <i />
             Testnet
           </span>
         </nav>
       </header>
+      {!online && (
+        <p className="offlinebar" role="status">
+          <WifiOff size={16} /> {say("Offline mode · working locally")}
+        </p>
+      )}
       <main>
-        {page === "receipt" || page === "report" ? (
+        {["receipt", "report", "fund"].includes(page) ? (
           !/^[0-9]{1,19}$/.test(id) ? (
-            <p>Invalid program number.</p>
-          ) : page === "report" ? (
-            <Report id={id} />
-          ) : (
+            <p>
+              {page === "fund"
+                ? "This address is not a pool of this vault."
+                : "Invalid program number."}
+            </p>
+          ) : page === "receipt" ? (
             <Sheet id={id} />
+          ) : (
+            <Report id={id} invited={page === "fund"} />
           )
         ) : page === "replay" ? (
           <Replay />
@@ -594,9 +645,11 @@ export default function App() {
       </main>
       <footer hidden={embedded}>
         <span>
-          Synthetic eligibility · Addresses, amounts and timing are public.
+          {say(
+            "Synthetic eligibility · Addresses, amounts and timing are public.",
+          )}
         </span>
-        <Link href={repo}>Source code</Link>
+        <Link href={repo}>{say("Source code")}</Link>
       </footer>
     </>
   );

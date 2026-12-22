@@ -4,6 +4,7 @@ import { enrollSelf, enrollments, recover, recoveryCode } from "./enrollment";
 import { enrollCode } from "./packet";
 import { readClaim } from "./roster";
 import { ReadCode } from "./Scanner";
+import { phrase, say } from "./i18n";
 import { CopyButton, Explain, Notice, Qr } from "./ui";
 
 function Start({ onDone }) {
@@ -15,7 +16,7 @@ function Start({ onDone }) {
   async function create(e) {
     e.preventDefault();
     setMsg(null);
-    setBusy("Making a secret on this phone");
+    setBusy(phrase("Making a secret on this phone"));
     try {
       onDone(
         await (restoring
@@ -23,24 +24,25 @@ function Start({ onDone }) {
           : enrollSelf(label.trim())),
       );
     } catch (e) {
-      setMsg({ kind: "error", text: e.message });
+      setMsg({ kind: "error", text: say(e.message) });
       setBusy("");
     }
   }
   return (
     <section className="panel">
       <div className="eyebrow">
-        <Smartphone size={16} /> SELF-ENROLLMENT
+        <Smartphone size={16} /> {say("SELF-ENROLLMENT")}
       </div>
-      <h1>Enroll with your own phone.</h1>
+      <h1>{say("Enroll with your own phone.")}</h1>
       <p>
-        This phone makes a secret that never leaves it. The agency gets a code
-        that lets it add you to the list, but not follow or spend your voucher.
+        {say(
+          "This phone makes a secret that never leaves it. The agency gets a code that lets it add you to the list, but not follow or spend your voucher.",
+        )}
       </p>
       <form onSubmit={create}>
         {restoring && (
           <label className="field">
-            <span>Recovery code</span>
+            <span>{say("Recovery code")}</span>
             <input
               value={code}
               autoComplete="off"
@@ -50,7 +52,7 @@ function Start({ onDone }) {
         )}
         <label className="field">
           <span>
-            Your name or reference <small>Optional</small>
+            {say("Your name or reference")} <small>{say("Optional")}</small>
           </span>
           <input
             value={label}
@@ -62,7 +64,9 @@ function Start({ onDone }) {
           className="primary wide"
           disabled={!!busy || (restoring && !code)}
         >
-          {restoring ? "Restore my secret" : "Create my enrollment code"}
+          {restoring
+            ? say("Restore my secret")
+            : say("Create my enrollment code")}
           <ArrowRight size={18} />
         </button>
       </form>
@@ -71,7 +75,9 @@ function Start({ onDone }) {
         className="plain restart"
         onClick={() => setRestoring(!restoring)}
       >
-        {restoring ? "I have no recovery code" : "I have a recovery code"}
+        {restoring
+          ? say("I have no recovery code")
+          : say("I have a recovery code")}
       </button>
     </section>
   );
@@ -105,70 +111,80 @@ export default function Enroll() {
       location.assign("/?claim" + value.slice(value.indexOf("#")));
       return true;
     } catch {
-      setError("That is not a voucher link. Ask the agency to show it again.");
+      setError(
+        say("That is not a voucher link. Ask the agency to show it again."),
+      );
       return false;
     }
   }
   return (
     <div className="household">
       <section className="panel asking">
-        <h1>Show this to the agency.</h1>
-        <p>{mine.label || "Your enrollment code"}</p>
-        <Qr text={code} label="QR code of your enrollment code" />
+        <h1>{say("Show this to the agency.")}</h1>
+        <p>{mine.label || say("Your enrollment code")}</p>
+        <Qr text={code} label={say("QR code of your enrollment code")} />
         <CopyButton
           className="primary wide"
           text={code}
-          label="Copy enrollment code"
-          done="Code copied"
+          label={say("Copy enrollment code")}
+          done={say("Code copied")}
         />
         <p className="note under">
-          It is safe to share. Nobody can work back from it to your secret.
+          {say(
+            "It is safe to share. Nobody can work back from it to your secret.",
+          )}
         </p>
       </section>
       <section className="panel context">
         <h3>
-          <ArrowRight size={18} /> Then open your voucher
+          <ArrowRight size={18} /> {say("Then open your voucher")}
         </h3>
         <p className="note">
-          Once the program starts, the agency gives you a link or a QR code. It
-          works only on this phone.
+          {say(
+            "Once the program starts, the agency gives you a link or a QR code. It works only on this phone.",
+          )}
         </p>
         <ReadCode
-          button="Scan the agency’s code"
-          label="Or paste the link"
+          button={say("Scan the agency’s code")}
+          label={say("Or paste the link")}
           onRead={open}
         />
         {error && <p role="alert">{error}</p>}
       </section>
       <section className="panel context">
         <h3>
-          <KeyRound size={18} /> If you lose this phone
+          <KeyRound size={18} /> {say("If you lose this phone")}
         </h3>
         <p className="note">
-          Nobody else can bring your voucher back, not even the agency. Write
-          down the recovery code and keep it private.
+          {say(
+            "Nobody else can bring your voucher back, not even the agency. Write down the recovery code and keep it private.",
+          )}
         </p>
-        {shown && <code className="recovery">{recoveryCode(mine)}</code>}
+        {shown && (
+          <code className="recovery" dir="ltr">
+            {recoveryCode(mine)}
+          </code>
+        )}
         <div className="actions">
           <button className="outline" onClick={() => setShown(!shown)}>
-            {shown ? "Hide recovery code" : "Show recovery code"}
+            {shown ? say("Hide recovery code") : say("Show recovery code")}
           </button>
         </div>
-        <Explain title="How does this stay private?">
+        <Explain title={say("How does this stay private?")}>
           <p>
-            <LockKeyhole size={13} /> Your phone sends a one-way commitment. To
-            claim, it proves it knows the secret behind one commitment on the
-            list, without saying which. The code a claim leaves on the ledger
-            comes from that secret, so the agency cannot work it out.
+            <LockKeyhole size={13} />{" "}
+            {say(
+              "Your phone sends a one-way commitment. To claim, it proves it knows the secret behind one commitment on the list, without saying which. The code a claim leaves on the ledger comes from that secret, so the agency cannot work it out.",
+            )}
           </p>
           <p>
-            For developers: the commitment is Poseidon(secret, salt), a leaf of
-            the program’s Merkle tree. The agency returns only the index and
-            sibling hashes.
+            {say(
+              "For developers: the commitment is Poseidon(secret, salt), a leaf of the program’s Merkle tree. The agency returns only the index and sibling hashes.",
+            )}
           </p>
         </Explain>
         <button className="plain restart" onClick={() => setAdding(true)}>
-          Enroll another household on this phone
+          {say("Enroll another household on this phone")}
         </button>
       </section>
     </div>

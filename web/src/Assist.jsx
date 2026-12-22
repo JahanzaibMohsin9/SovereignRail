@@ -18,6 +18,7 @@ import {
 } from "./ledger";
 import { claimLink, readClaim } from "./roster";
 import { ReadCode } from "./Scanner";
+import { phrase, say } from "./i18n";
 import {
   Bill,
   Checkout,
@@ -37,32 +38,38 @@ import {
 
 const problems = {
   cancelled: [
-    "This card was cancelled.",
-    "It was reported lost, so it cannot be used. Do not take payment from it. The household needs their new card.",
+    phrase("This card was cancelled."),
+    phrase(
+      "It was reported lost, so it cannot be used. Do not take payment from it. The household needs their new card.",
+    ),
   ],
   elsewhere: [
-    "This voucher moved to a phone.",
-    "The household claimed it on their own phone, so they need to pay from there.",
+    phrase("This voucher moved to a phone."),
+    phrase(
+      "The household claimed it on their own phone, so they need to pay from there.",
+    ),
   ],
   paused: [
-    "Claims are paused.",
-    "The agency has paused this program. The card still works later.",
+    phrase("Claims are paused."),
+    phrase("The agency has paused this program. The card still works later."),
   ],
   closed: [
-    "Claims have closed.",
-    "This card was never used and its claim period has ended. Contact the agency.",
+    phrase("Claims have closed."),
+    phrase(
+      "This card was never used and its claim period has ended. Contact the agency.",
+    ),
   ],
   empty: [
-    "This pool is empty.",
-    "Every funded voucher has been claimed. Contact the agency.",
+    phrase("This pool is empty."),
+    phrase("Every funded voucher has been claimed. Contact the agency."),
   ],
 };
 const setup = [
-  ["Funding a separate", "Prepare the voucher"],
-  ["Deploying", "Open the card’s account"],
-  ["Proving", "Prove the card is on the list"],
-  ["Verifying", "Claim on Stellar"],
-  ["Paying", "Pay the shop"],
+  ["Funding a separate", phrase("Prepare the voucher")],
+  ["Deploying", phrase("Open the card’s account")],
+  ["Proving", phrase("Prove the card is on the list")],
+  ["Verifying", phrase("Claim on Stellar")],
+  ["Paying", phrase("Pay the shop")],
 ];
 const shopKey = "assist-shop";
 
@@ -73,7 +80,7 @@ function TryIt({ onCard }) {
     [msg, setMsg] = useState(null);
   async function make() {
     setMsg(null);
-    setBusy("Committing");
+    setBusy(phrase("Committing"));
     try {
       setCard(await demoCard(setBusy));
     } catch (e) {
@@ -85,17 +92,18 @@ function TryIt({ onCard }) {
   return (
     <section className="panel context tryit">
       <h3>
-        <QrCode size={18} /> No card? Try a demo card
+        <QrCode size={18} /> {say("No card? Try a demo card")}
       </h3>
       {card ? (
         <>
           <p className="note">
-            Use the card here, or open this page on a phone and scan the code
-            with its camera.
+            {say(
+              "Use the card here, or open this page on a phone and scan the code with its camera.",
+            )}
           </p>
-          <Qr text={claimLink(card)} label="QR code of the demo card" />
+          <Qr text={claimLink(card)} label={say("QR code of the demo card")} />
           <button className="primary wide" onClick={() => onCard(card)}>
-            Use this card here <ArrowRight size={18} />
+            {say("Use this card here")} <ArrowRight size={18} />
           </button>
         </>
       ) : busy ? (
@@ -103,11 +111,12 @@ function TryIt({ onCard }) {
       ) : (
         <>
           <p className="note">
-            This creates a small test program and one card worth 50 test XLM. It
-            takes about half a minute the first time.
+            {say(
+              "This creates a small test program and one card worth 50 test XLM. It takes about half a minute the first time.",
+            )}
           </p>
           <button className="outline" onClick={make}>
-            Make a demo card
+            {say("Make a demo card")}
           </button>
         </>
       )}
@@ -123,17 +132,19 @@ function Scan({ onCard, bill, onCancel }) {
       const card = readClaim(value.slice(value.indexOf("#")));
       if (!card.seed)
         throw Error(
-          "This household holds its own secret, so it pays from its own phone.",
+          say(
+            "This household holds its own secret, so it pays from its own phone.",
+          ),
         );
       if (bill && card.program !== bill.program)
-        throw Error("This card belongs to a different program.");
+        throw Error(say("This card belongs to a different program."));
       onCard(card);
       return true;
     } catch (e) {
       setError(
         value.includes("#")
-          ? e.message
-          : "That is not a claim card. Scan the QR code on the card.",
+          ? say(e.message)
+          : say("That is not a claim card. Scan the QR code on the card."),
       );
       return false;
     }
@@ -142,38 +153,40 @@ function Scan({ onCard, bill, onCancel }) {
     <div className="household">
       <section className="panel">
         <div className="eyebrow">
-          <Store size={16} /> ASSISTED CHECKOUT
+          <Store size={16} /> {say("ASSISTED CHECKOUT")}
         </div>
-        <h1>Scan a claim card.</h1>
+        <h1>{say("Scan a claim card.")}</h1>
         <p>
-          For staff and shops helping someone without a smartphone. The
-          household needs only their printed card.
+          {say(
+            "For staff and shops helping someone without a smartphone. The household needs only their printed card.",
+          )}
         </p>
         {bill && <Bill bill={bill} asset={bill.asset} />}
         <ReadCode
-          button="Scan QR code with camera"
-          label="Or paste the card’s link"
+          button={say("Scan QR code with camera")}
+          label={say("Or paste the card’s link")}
           onRead={read}
         />
         {error && <p role="alert">{error}</p>}
         {bill && (
           <button className="plain restart" onClick={onCancel}>
-            Back to the till
+            {say("Back to the till")}
           </button>
         )}
       </section>
       <section className="panel context">
         <h3>
-          <ShieldCheck size={18} /> Keep it fair
+          <ShieldCheck size={18} /> {say("Keep it fair")}
         </h3>
         <ul className="rules">
-          <li>Serve the household while they are with you.</li>
-          <li>Show them the amount before you pay.</li>
-          <li>Give the card back. It holds any money left on it.</li>
+          <li>{say("Serve the household while they are with you.")}</li>
+          <li>{say("Show them the amount before you pay.")}</li>
+          <li>{say("Give the card back. It holds any money left on it.")}</li>
         </ul>
         <p className="note">
-          A scanned card can be copied, like a gift card. Agencies should only
-          give this page to staff and shops they trust.
+          {say(
+            "A scanned card can be copied, like a gift card. Agencies should only give this page to staff and shops they trust.",
+          )}
         </p>
       </section>
       {!bill && <TryIt onCard={onCard} />}
@@ -215,10 +228,10 @@ function Pay({ card, bill, onPaid, onNext }) {
     return (
       <section className="household panel stop">
         <TicketX size={30} />
-        <h1>We can’t open this card.</h1>
-        <p role="alert">{error}</p>
+        <h1>{say("We can’t open this card.")}</h1>
+        <p role="alert">{say(error)}</p>
         <button className="outline" onClick={onNext}>
-          Scan again
+          {say("Scan again")}
         </button>
       </section>
     );
@@ -226,8 +239,8 @@ function Pay({ card, bill, onPaid, onNext }) {
     return (
       <section className="household panel stop">
         <LoaderCircle size={30} className="spin" />
-        <h2>Checking the card</h2>
-        <p role="status">Reading its balance from Stellar Testnet…</p>
+        <h2>{say("Checking the card")}</h2>
+        <p role="status">{say("Reading its balance from Stellar Testnet…")}</p>
       </section>
     );
   const { s, problem, left } = found;
@@ -237,12 +250,16 @@ function Pay({ card, bill, onPaid, onNext }) {
     if (!s.pending) {
       try {
         if (Number(stroops(amount)) > Math.round(left * 1e7))
-          throw Error(`Only ${cash(left, s.asset)} is left on this card.`);
+          throw Error(
+            say("Only {amount} is left on this card.", {
+              amount: cash(left, s.asset),
+            }),
+          );
       } catch (e) {
         return setMsg({ kind: "blocked", text: e.message });
       }
     }
-    setBusy(s.claimed ? "Paying the shop" : setup[0][0]);
+    setBusy(s.claimed ? phrase("Paying the shop") : setup[0][0]);
     try {
       await spendCard(s, shop, amount, setBusy, bill?.reference);
       localStorage.setItem(shopKey, shop);
@@ -267,21 +284,25 @@ function Pay({ card, bill, onPaid, onNext }) {
           <span>
             <Check size={30} />
           </span>
-          <h1>{cash(paid.amount, s.asset)} paid</h1>
-          <p>to {paid.shop}</p>
+          <h1>
+            {say("{amount} paid", { amount: cash(paid.amount, s.asset) })}
+          </h1>
+          <p>{say("to {shop}", { shop: paid.shop })}</p>
           <div className="row">
-            <span>Left on this card</span>
+            <span>{say("Left on this card")}</span>
             <b>{cash(paid.left, s.asset)}</b>
           </div>
           <Notice msg={msg} />
           <p className="note">
             {paid.left > 0
-              ? "Give the card back. It can be scanned again to spend the rest."
-              : "This card is now empty."}{" "}
-            This phone has forgotten it.
+              ? say(
+                  "Give the card back. It can be scanned again to spend the rest.",
+                )
+              : say("This card is now empty.")}{" "}
+            {say("This phone has forgotten it.")}
           </p>
           <button className="primary wide" onClick={onNext}>
-            <QrCode size={18} /> Next card
+            <QrCode size={18} /> {say("Next card")}
           </button>
         </section>
       </div>
@@ -291,28 +312,32 @@ function Pay({ card, bill, onPaid, onNext }) {
     <div className="household">
       <Ticket
         title={s.name.toUpperCase()}
-        status={problem ? "Unavailable" : empty ? "Used" : "Card valid"}
+        status={
+          problem ? say("Unavailable") : empty ? say("Used") : say("Card valid")
+        }
         amount={left}
         asset={s.asset}
-        caption="Can be spent on"
+        caption={say("Can be spent on")}
         purpose={purpose}
       />
       <section className="panel">
         {problem || empty ? (
           <>
-            <h1>{problem ? problems[problem][0] : "This card is empty."}</h1>
+            <h1>
+              {problem ? say(problems[problem][0]) : say("This card is empty.")}
+            </h1>
             <p>
               {problem
-                ? problems[problem][1]
-                : "The whole voucher has been spent."}
+                ? say(problems[problem][1])
+                : say("The whole voucher has been spent.")}
             </p>
             <button className="primary wide" onClick={onNext}>
-              <QrCode size={18} /> Next card
+              <QrCode size={18} /> {say("Next card")}
             </button>
           </>
         ) : (
           <>
-            <h1>Take payment.</h1>
+            <h1>{say("Take payment.")}</h1>
             {busy && fresh ? (
               <Stages list={setup} busy={busy} />
             ) : (
@@ -345,7 +370,7 @@ function Pay({ card, bill, onPaid, onNext }) {
                       checked={agreed}
                       onChange={(e) => setAgreed(e.target.checked)}
                     />
-                    The household is here and agrees to this amount
+                    {say("The household is here and agrees to this amount")}
                   </label>
                 </fieldset>
                 <button
@@ -354,13 +379,15 @@ function Pay({ card, bill, onPaid, onNext }) {
                   onClick={pay}
                 >
                   {s.pending
-                    ? "Check payment"
-                    : `Pay ${cash(amount || "0", s.asset)}`}
+                    ? say("Check payment")
+                    : say("Pay {amount}", {
+                        amount: cash(amount || "0", s.asset),
+                      })}{" "}
                   <ArrowRight size={18} />
                 </button>
                 {!busy && !s.pending && (
                   <button className="plain restart" onClick={onNext}>
-                    Cancel and scan another
+                    {say("Cancel and scan another")}
                   </button>
                 )}
               </>

@@ -5,6 +5,7 @@ import { getProgram, vault } from "./ledger";
 import { ask } from "./prover";
 import { hex } from "./identity";
 import { credential, newSeed } from "./roster";
+import { phrase } from "./i18n";
 
 const store = "enroll-" + vault;
 export const enrollments = async () => (await get(store)) || [];
@@ -28,7 +29,9 @@ export const recoveryCode = ({ seed }) => seed.match(/.{4}/g).join(" ");
 export function recover(text, label) {
   const seed = text.toLowerCase().replace(/[^0-9a-f]/g, "");
   if (seed.length !== 32)
-    throw Error("A recovery code has 32 letters and digits. Check it again.");
+    throw Error(
+      phrase("A recovery code has 32 letters and digits. Check it again."),
+    );
   return add(seed, label);
 }
 
@@ -51,6 +54,8 @@ export async function ownSeed({ program, index, siblings }) {
     }
   }
   throw Error(
-    "This voucher belongs to the phone that enrolled for it. Open this link there, or enter your recovery code first.",
+    phrase(
+      "This voucher belongs to the phone that enrolled for it. Open this link there, or enter your recovery code first.",
+    ),
   );
 }

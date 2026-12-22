@@ -14,6 +14,8 @@ import {
   beginAgency,
   canSwitchToXlm,
   forgetAgency,
+  keepForLater,
+  prepareCards,
   publish,
   restoreAgency,
   stroops,
@@ -33,11 +35,13 @@ import {
   plural,
   policy,
   sentence,
+  useOnline,
 } from "./ui";
 import { fingerprint, readKey } from "./packet";
 import { RestoreDialog } from "./Backup";
 import Handout from "./Handout";
 import Households from "./Households";
+import Prepared from "./Prepared";
 
 const steps = ["Set rules", "Add households", "Issue cards", "Hand out"];
 // A new Testnet account starts with 10,000 XLM, which also buys the USDC.
@@ -323,8 +327,11 @@ function Review({
   msg,
   onBack,
   onPublish,
+  onPrepare,
   onXlm,
 }) {
+  const online = useOnline();
+  const unsure = !s && form.apart && !invited(form);
   const sum = cash(total(form.amount, count), form.asset);
   return (
     <>
@@ -373,10 +380,11 @@ function Review({
           <div className="info">
             <Info />
             <div>
-              <b>What happens next</b>
+              <b>{online ? "What happens next" : "You are offline"}</b>
               <p>
-                In about a minute you can print or export the cards, save a
-                backup and open the donor report.
+                {online
+                  ? "In about a minute you can print or export the cards, save a backup and open the donor report."
+                  : "You can still make and print the cards. Fund the program once you are online."}
               </p>
             </div>
           </div>
@@ -396,17 +404,24 @@ function Review({
         )}
         <button
           className="primary"
-          disabled={!!busy || (!s && form.apart && !invited(form))}
-          onClick={onPublish}
+          disabled={!!busy || unsure || (!!s && !online)}
+          onClick={online ? onPublish : onPrepare}
         >
           {busy
             ? "Keep this tab open"
             : s
               ? "Continue creating vouchers"
-              : "Fund & create vouchers"}
+              : online
+                ? "Fund & create vouchers"
+                : "Prepare cards offline"}
           {!busy && <ArrowRight size={18} />}
         </button>
       </div>
+      {online && !s && !busy && (
+        <button className="plain restart" disabled={unsure} onClick={onPrepare}>
+          Prepare the cards now and fund later
+        </button>
+      )}
     </>
   );
 }
@@ -456,7 +471,7 @@ export default function Agency() {
   useEffect(() => {
     window.scrollTo({ top: 0 });
   }, [step, live]);
-  async function start(saved) {
+  async function start(saved, later) {
     if (busy) return;
     setMsg(null);
     setBusy("Committing");
@@ -474,8 +489,12 @@ export default function Agency() {
           kept: list.filter((h) => h.reviewed).length,
         },
       });
-      await publish(current, setBusy);
-      setMsg(confirmed(current.log.at(-1)));
+      if (later)
+        current = await keepForLater(await prepareCards(current, setBusy));
+      else {
+        await publish(current, setBusy);
+        setMsg(confirmed(current.log.at(-1)));
+      }
     } catch (e) {
       setMsg(explain(e));
     } finally {
@@ -512,6 +531,8 @@ export default function Agency() {
     );
   const count = list.length;
   const sum = total(form.amount, count);
+  // Switching to XLM would change the amount printed on the cards.
+  const prepared = s?.prepared && s.root;
   return (
     <div className="agency">
       <Steps names={steps} step={step} />
@@ -530,6 +551,15 @@ export default function Agency() {
               onBack={() => setStep(0)}
               onNext={() => setStep(2)}
             />
+          ) : prepared ? (
+            <Prepared
+              s={s}
+              onChange={setS}
+              busy={busy}
+              msg={msg}
+              onPublish={() => start(s)}
+              onReset={reset}
+            />
           ) : (
             <Review
               form={form}
@@ -540,6 +570,7 @@ export default function Agency() {
               msg={msg}
               onBack={() => setStep(1)}
               onPublish={() => start(s)}
+              onPrepare={() => start(s, true)}
               onXlm={useXlm}
             />
           )}

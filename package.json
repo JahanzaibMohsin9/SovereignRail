@@ -1,0 +1,8 @@
+{
+  "name": "sovereignrail",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "judge": "node scripts/judge-verify.mjs"
+  }
+}
