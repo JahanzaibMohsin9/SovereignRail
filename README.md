@@ -1,49 +1,210 @@
-# SovereignRail
+<p align="center">
+  <a href="https://sovereignrail.vercel.app/"><img src="docs/images/hero.webp" alt="SovereignRail: aid that adds up, names that stay private. An agency dashboard beside a household voucher and a shop till." width="100%"></a>
+</p>
 
-**Verifiable aid vouchers on Stellar Testnet** · Stellar Hacks Full Orbit
+<p align="center">
+  <a href="https://sovereignrail.vercel.app/"><img alt="Live demo" src="https://img.shields.io/badge/live_demo-open-075441?style=for-the-badge"></a>
+  <a href="https://github.com/JahanzaibMohsin9/SovereignRail/actions"><img alt="Clean checkout build" src="https://img.shields.io/github/actions/workflow/status/JahanzaibMohsin9/SovereignRail/check.yml?branch=main&style=for-the-badge&label=clean%20checkout"></a>
+  <a href="https://stellar.expert/explorer/testnet/contract/CDC5S5PLRQQPVNCTJEUTQH75WOY6UWUNDLHKRAUGBCID34TNUJ6RYK3M"><img alt="Vault on Stellar Testnet" src="https://img.shields.io/badge/stellar-testnet_vault-075441?style=for-the-badge&logo=stellar"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-566963?style=for-the-badge"></a>
+</p>
 
-[Start the live demo](https://sovereignrail.vercel.app/) · [Run a program as an agency](https://sovereignrail.vercel.app/?agency) · [Watch the 69-second walkthrough](https://sovereignrail.vercel.app/demo.mp4) · [Read a donor report](https://sovereignrail.vercel.app/?report=33355784256790) · [View saved evidence](https://sovereignrail.vercel.app/?replay)
+<p align="center">
+  <b><a href="https://sovereignrail.vercel.app/">Try it</a></b> ·
+  <a href="https://sovereignrail.vercel.app/?agency">Run a program</a> ·
+  <a href="https://sovereignrail.vercel.app/?merchant">Open a shop till</a> ·
+  <a href="https://sovereignrail.vercel.app/?report=207587233720733">Read a donor report</a> ·
+  <a href="https://sovereignrail.vercel.app/?replay">Verify the evidence</a> ·
+  <a href="docs/ARCHITECTURE.md">Architecture</a>
+</p>
 
-A relief agency needs to account for a grocery grant without publishing its household registry. SovereignRail lets a recipient prove eligibility, claim once per credential each round and approve purchases at eligible merchants. A donor can reconcile the whole program independently from the Stellar vault.
+A relief agency has to show donors where a food grant went. Publishing the list of households that received it would put those people at risk.
 
-This is a Testnet prototype with synthetic enrollment. No real funds, household records or wallet extension are needed.
+**SovereignRail does both jobs.** A household proves it is on the agency's list without saying which name is theirs. It gets a voucher that only approved shops can redeem. Donors reconcile every unit from the public ledger, and money nobody claims goes back to each of them in exact proportion.
 
-## Try it in two minutes
+> [!NOTE]
+> This is a Stellar Testnet prototype with synthetic households. It needs no wallet, no signup and no real money.
 
-1. Keep **$5.00 USDC** and **Browser key**, then select **Start live demo**. The browser creates a separate sponsor, a recipient smart account and a fresh program. Allow several ledger closes for setup.
-2. Claim $0.50. The browser proves eligibility locally. Select **Try duplicate claim** to see Stellar reject a second use in simulation.
-3. Choose **Airline** and approve $0.20. The category check rejects it. Select **Grocer** and approve the same amount. The merchant receives $0.20 and the voucher keeps $0.30.
-4. Open **Check live totals**. Check that $4.50 unclaimed + $0.30 outstanding + $0.20 settled = $5.00 USDC. Open the public link in a separate browser or export the aggregate JSON.
-5. For a second run choose **Start another session**, **500 XLM** and **Passkey**. Use a WebAuthn-capable browser and approve the prompt. Each new session replaces local access to the previous voucher. Use XLM too if test USDC is unavailable.
+## See it work
 
-**Program options** also offers an employee benefit for travel and software. Amounts are public. This is a restricted allowance, unsuitable for confidential salaries.
+| | | |
+| --- | --- | --- |
+| **3 minutes** | [Start the live demo](https://sovereignrail.vercel.app/) | Fund a program, claim a voucher, watch a second claim and an airline payment get refused, pay a grocer, then reconcile the total. |
+| **5 minutes** | [Run a program as an agency](https://sovereignrail.vercel.app/?agency) | Import 24 sample households, resolve a repeated ID and issue cards. Open **Live split view** to see the household, shop and donor pages update together. |
+| **4 seconds** | `npm run judge` | Check the live deployment from your own terminal with separate cryptography libraries. |
 
-The sponsor pays all network fees. Friendbot, Testnet liquidity and RPC availability can vary. Resume a pending setup in the same browser. If the network is unavailable, the [recording](web/public/demo.mp4) and saved transaction logs document completed runs. The recording shows an earlier vault, before the nullifier and proof fixes described in the [architecture guide](docs/ARCHITECTURE.md#privacy-and-limitations).
+```sh
+git clone https://github.com/JahanzaibMohsin9/SovereignRail && cd SovereignRail
+npm ci --prefix web
+npm run judge
+```
 
-## Run a program for many households
+The checker needs Node 24 and no keys. It reads Stellar directly and never writes. The same seven checks run in the browser under [Evidence](https://sovereignrail.vercel.app/?replay).
 
-Open **Agency** to play the organization that keeps the list.
+```text
+PASS  Contract code and storage                 PASS  Spending pass limits and cancellation
+PASS  Every balance adds up                     PASS  Many donors, exact shares
+PASS  Zero-knowledge claim                      PASS  No personal data in events
+PASS  Post-quantum guardians                    7 of 7 passed
+```
 
-1. Choose humanitarian relief or an organization stipend, then set the voucher amount, the shops it covers and the claim period. Vouchers default to $25.00 of test USDC. Test XLM is the quicker fallback. Every category has a registered shop.
-2. Import a CSV, paste from a spreadsheet or choose **Use a sample list**. **Download CSV template** gives the expected columns: Household, National ID, Phone, Reference. A program holds up to 4,096 households. The console compares ID numbers, phones and names, then asks a person to decide on each possible repeat. The sample has one repeated ID under a different spelling, and two households sharing a phone. Removing a row can be undone.
-3. Select **Fund & create vouchers**. The browser commits the whole list to one 32-byte root and funds one voucher per household. Names and references are not uploaded. ID and phone numbers are discarded.
-4. Select **Show card**, then **Try it beside this console**. The household's phone, the shop scanner and the donor report open next to the dashboard as real pages. Claim, try the airline, then pay the grocer, and watch the totals change. **Open as household** uses a new tab, and a phone can scan the QR code if the site is on a public address.
-5. Open the same card in another browser profile. It is refused as already used.
-6. For someone without a smartphone, select **Open assisted checkout** and scan their printed card. A shop or staff member takes the payment while the household is there. Any money left stays on the card for another shop. To try [that page](https://sovereignrail.vercel.app/?assist) on its own, select **Make a demo card**.
-7. Select **Save backup** for a password-encrypted `.json` file. **Restore a program from a backup** on the first step opens it in another browser.
-8. Use **Guardian controls** to govern the program. Sign as any two of the three guardians, then send. **Pause program** makes every claim and payment fail until it is resumed. **Start round 2** lets every household claim again with the same card. **Close claims early** lets the money nobody claimed go back. **Return to donors** then pays each donor an exact share and needs no signature, because the vault cannot send that money anywhere else.
-9. Open a card and select **Cancel and replace** if it was lost. The old card is refused, and the household gets a spare that was sealed with the list. **Remove household** and **Add household** work the same way, without changing anyone else's card.
-10. In a claimed voucher, select **Share a spending pass** to let a relative or carer pay one shop up to a limit. Open the link in another profile, pay, then select **Cancel pass**.
-11. Open **Donor report** to print or save a PDF: money received, paid and left, payments per shop, dates and every transaction, with anonymous codes instead of names.
+## How it works
 
-The private voucher code travels after the `#` in the link, which browsers do not send to a server. Anyone holding a card can claim it, so treat cards like cash. The agency creates the codes, so its browser could match claims to names until it selects **Clear private codes from this browser**. Backups and exported or printed copies keep that ability. See [what stays private](docs/ARCHITECTURE.md#privacy-and-limitations).
+```mermaid
+flowchart LR
+  D(["Donors<br/>give USDC or XLM"]):::donor --> V
+  A(["Relief agency<br/>commits its list as one code"]):::agency --> V
+  G(["2 of 3 guardians<br/>pause, cancel cards, add shops"]):::guard --> V
+  V[["Vault contract<br/>on Stellar"]]:::vault
+  V -->|"private proof,<br/>one voucher"| H(["Household"]):::house
+  H -->|"approves<br/>a bill"| S(["Approved shop<br/>is paid"]):::shop
+  V -.->|"unclaimed money"| B(["Back to every donor<br/>in exact shares"]):::donor
+  V ==>|"public totals"| R(["Anyone can<br/>reconcile"]):::open
 
-## Verify the results
+  classDef vault fill:#075441,stroke:#ceff92,stroke-width:2px,color:#ffffff
+  classDef donor fill:#daf4df,stroke:#075441,color:#142e28
+  classDef agency fill:#fdf0cf,stroke:#8a6412,color:#142e28
+  classDef guard fill:#e7e3fa,stroke:#5b4bb0,color:#142e28
+  classDef house fill:#d8ecfb,stroke:#1d628f,color:#142e28
+  classDef shop fill:#fbe0d6,stroke:#a3482a,color:#142e28
+  classDef open fill:#ffffff,stroke:#142e28,color:#142e28
+```
+
+At every moment, each program satisfies one equation that anyone can check:
+
+> **funded = unclaimed + held in vouchers + paid to shops + returned to donors**
+
+<p align="center">
+  <img src="docs/images/screens.webp" alt="Four phone screens: a voucher in Arabic, a signed offline payment as a QR code, a till that verified it offline, and a guardian reviewing a request." width="100%">
+</p>
+
+## What each person gets
+
+| | |
+| --- | --- |
+| **Households** | A voucher on a phone or a printed card. No app, no seed phrase and no network fee. Passkey or browser-key approval, in English, Spanish, French or Arabic. A lost card can be replaced, and a [spending pass](docs/ARCHITECTURE.md#spending-passes) lets a relative shop within set limits. |
+| **Agencies** | A [console](https://sovereignrail.vercel.app/?agency) for up to 4,096 households. It finds repeated IDs, phones and similar names, prints cards and saves encrypted backups. Names stay in the browser. It works offline after the first visit. |
+| **Shops** | A [till](https://sovereignrail.vercel.app/?merchant) in any browser. Charge a bill by QR code, six-digit code or printed card. Take signed payments offline and settle them with one press. |
+| **Donors** | A [report](https://sovereignrail.vercel.app/?report=207587233720733) built from the ledger, with every payment linked to its proof. Donors can add to the same pool and see the share that would come back. |
+| **Guardians** | Separate [signing devices](https://sovereignrail.vercel.app/?guardian) with post-quantum keys. Each device rebuilds the request from the live vault before anyone signs. |
+
+## Private by proof
+
+The agency's list becomes one fingerprint on the ledger. The household's own browser builds the proof, and the vault checks it.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant A as Agency browser
+  participant H as Household browser
+  participant V as Vault on Stellar
+  A->>V: Commit the list as one Merkle root, then fund it
+  A-->>H: Hand over a card, on paper or as a link
+  Note over H: Builds a proof on this device:<br/>I am on the list, and this<br/>is my one-time marker
+  H->>V: Proof, marker and a new account
+  Note over V: Checks the proof, and<br/>that the marker is new
+  V-->>H: Voucher issued, fee paid by a sponsor
+  H->>V: Claim again
+  V--xH: Refused, marker already spent
+```
+
+| Who can see it | Names on the list | Which household claimed | Amounts, shops and times |
+| --- | :---: | :---: | :---: |
+| **Public and donors** | No | No, only an anonymous code | Yes |
+| **Agency, printed cards** | Yes | Yes, until it clears the private codes | Yes |
+| **Agency, [self-enrolled](https://sovereignrail.vercel.app/?enroll) phones** | Yes | No, the secret never leaves the phone | Yes |
+
+Small lists, timing and reused addresses can still give someone away. [What stays private](docs/ARCHITECTURE.md#privacy-and-limitations) explains the limits.
+
+## Works when the network doesn't
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant C as Customer, offline
+  participant T as Shop till, offline
+  participant V as Vault on Stellar
+  T->>V: While online, save voucher keys and balances
+  Note over C,T: The connection drops
+  T-->>C: Bill as a QR code
+  Note over C: Signs this shop,<br/>amount and<br/>bill number
+  C-->>T: Signed payment as a QR code
+  Note over T: Checks the signature,<br/>balance and limits.<br/>Queued for settlement
+  Note over T,V: The connection returns
+  T->>V: Settle everything with one press
+  Note over V: Checks every signature<br/>and balance again
+  V-->>T: Paid, or refused with the reason
+```
+
+A signature cannot prove that the voucher was not spent elsewhere in the meantime. The shop carries that risk until it settles. The till says so, and the loss is capped by the voucher balance or pass limit it last saw. An approval lapses after about a day.
+
+## Built on what is new in Stellar
+
+| Protocol feature | What it does here |
+| --- | --- |
+| **BN254 host functions** · CAP-80 | The [vault](contracts/sovereign-vault/src/lib.rs) verifies each household's Groth16 proof on-chain. |
+| **Muxed contract addresses** · CAP-84 | Every program has its own `W…` address inside one vault, so gifts to different programs never mix. |
+| **ML-DSA-87 verification** · CAP-87 | Two of three guardians sign with FIPS 204 post-quantum keys to pause, cancel cards, open a round or approve a shop. |
+| **Delegated account auth** · CAP-71 | A household's [smart account](contracts/passkey-account/src/lib.rs) limits a helper's key to one shop, an amount, a number of purchases and a deadline. |
+| **Checked 256-bit math** · CAP-82 | Refund shares add up to the exact unclaimed total, with no rounding dust left behind. |
+
+```mermaid
+flowchart TB
+  subgraph B["Browser · names stay here"]
+    UI["React app<br/>agency, household, shop, donor, guardian"]:::app
+    P["Rust prover in WebAssembly<br/>Groth16 proofs, ML-DSA-87 signatures"]:::rust
+    O["Service worker<br/>offline app and prover"]:::app
+    UI <--> P
+    O --- UI
+  end
+  subgraph S["Stellar Testnet"]
+    VC["sovereign-vault<br/>programs, claims, bills, refunds, guardians"]:::vault
+    AC["passkey-account<br/>one per household, P-256 and limited keys"]:::vault
+    T["USDC and XLM"]:::vault
+    AC -->|authorizes a payment| VC
+    VC --> T
+  end
+  J["npm run judge<br/>separate cryptography libraries"]:::judge
+  UI -->|signed transactions| VC
+  J -.->|reads only| VC
+
+  style B fill:none,stroke:#1d628f
+  style S fill:none,stroke:#075441
+  classDef app fill:#d8ecfb,stroke:#1d628f,color:#142e28
+  classDef rust fill:#fbe0d6,stroke:#a3482a,color:#142e28
+  classDef vault fill:#075441,stroke:#ceff92,color:#ffffff
+  classDef judge fill:#fdf0cf,stroke:#8a6412,color:#142e28
+```
+
+There is no application server. The static site talks to Stellar's public Testnet endpoints.
+
+| Folder | Contents |
+| --- | --- |
+| [`contracts/sovereign-vault`](contracts/sovereign-vault) | Programs, proofs, vouchers, shops, bills, donors and guardians |
+| [`contracts/passkey-account`](contracts/passkey-account) | Smart account with passkeys and spending passes |
+| [`zk-prover`](zk-prover) | Eligibility circuit, prover and guardian signer, native and WebAssembly |
+| [`web`](web) | The app, its tests and the offline worker |
+| [`scripts`](scripts) | `npm run judge` |
+| [`relayer`](relayer) | Optional read-only API, deployment and operator tools |
+
+## Evidence on Testnet
+
+Vault: [`CDC5S5PLRQQPVNCTJEUTQH75WOY6UWUNDLHKRAUGBCID34TNUJ6RYK3M`](https://stellar.expert/explorer/testnet/contract/CDC5S5PLRQQPVNCTJEUTQH75WOY6UWUNDLHKRAUGBCID34TNUJ6RYK3M)
+
+Three donors gave 150 XLM ([1](https://stellar.expert/explorer/testnet/tx/12ad14d2395defb74552fa2e2d81a86bcdbf07d137a86a2b05ddd2eb5ae4c079)), 33.3333333 XLM ([2](https://stellar.expert/explorer/testnet/tx/c44a2243caf0f4e41f6f5dd42e89ffddb3a2f548d499c2f017599582e04a869c)) and 50 XLM ([3](https://stellar.expert/explorer/testnet/tx/915d4d57ea0bb5237cad5cdbee1981a0892240bb00dfb24fa47a0db4a9751a02)) to one two-minute program. One household claimed 50 XLM. The other 183.3333333 XLM [went back](https://stellar.expert/explorer/testnet/tx/d6839ebc85793030943cb77e7229e6cf8b76266b3a8c42aa8b9e55499da03fee) as 117.8571428, 26.1904762 and 39.2857143. The [donor report](https://sovereignrail.vercel.app/?report=207587233720733) shows every share.
+
+<details>
+<summary><b>Claims and payments in XLM and USDC</b></summary>
 
 | Testnet evidence from December 22, 2026 | Claim | Settlement | Recipient balance |
 | --- | --- | --- | --- |
 | [XLM · browser signing key](web/src/xlm-run.json) | [50 XLM](https://stellar.expert/explorer/testnet/tx/5cbec66825dca867d2e068c79eb0e46e6c457250c32ebe0c58315a1016e234fe) | [20 XLM](https://stellar.expert/explorer/testnet/tx/aaa1ecfa01ca274f962c007897caca018cd61dc7110be0f286f5a9a156f01531) | [30 XLM](https://sovereignrail.vercel.app/?receipt=46604774140934) |
 | [USDC · WebAuthn virtual authenticator](web/src/usdc-run.json) | [0.50 USDC](https://stellar.expert/explorer/testnet/tx/3628fd2dde82a22a4e017921426c48740a517cd607546e7a72c1d91680c6c522) | [0.20 USDC](https://stellar.expert/explorer/testnet/tx/32162fc02cf0ba1074b6a236df5261b66de1bfadebd5d24b25c3a9567414d1ed) | [0.30 USDC](https://sovereignrail.vercel.app/?receipt=68226059524774) |
+
+</details>
+
+<details>
+<summary><b>Guardians pause, resume, replace a card and open a second round</b></summary>
 
 The [guardian run](web/src/guardian-run.json) used one four-household program. Each action carried two ML-DSA-87 signatures made in the browser:
 
@@ -56,17 +217,29 @@ The [guardian run](web/src/guardian-run.json) used one four-household program. E
 
 In a separate program, a household [shared a spending pass](https://stellar.expert/explorer/testnet/tx/1064b8303304de0f1d63b1bf84ed56a4c827bac1d75abb315983b0ed56a05a66), a helper [paid 10 XLM with it](https://stellar.expert/explorer/testnet/tx/d3a41c761c1be22830c21744c31e9671bc4ccfc47c50936f2a4e445c031b40dc), and the household [cancelled it](https://stellar.expert/explorer/testnet/tx/bb0ae78b746d349ad6a0715deccc891d8cb916305b254584c4acbd6dfd74e076). The [donor report](https://sovereignrail.vercel.app/?report=21916042654122) lists every guardian action.
 
+</details>
+
+<details>
+<summary><b>24 households in one USDC program</b></summary>
+
 The [agency run](web/src/agency-run.json) funded 24 sample households with $25.00 of test USDC each, under [one root](https://stellar.expert/explorer/testnet/tx/287eb38674f338bb7a9faaf5788b3237bedb4540f80e7b1133658f91fe6c7c78). Four households claimed ([first](https://stellar.expert/explorer/testnet/tx/33ff08831d7acae016217b38a82b6d3859c7301494214f5f7345df40d84b15e3), [second](https://stellar.expert/explorer/testnet/tx/5578255115b75b8feefa24313038f5da96d4cbe534d93af02d83896d49118fdf), [third](https://stellar.expert/explorer/testnet/tx/5bcbca3c25b9507bdd0034a5947d36f5528c6ca3a9870d542d2b55977fe6514b), [fourth](https://stellar.expert/explorer/testnet/tx/c9acde9810cce8df7be4f5b8ce4e33947037e8e9bb8325a1bddaa07b16c462e8)). One of them used only a printed card, scanned by one shop and emptied at a second. Its [donor report](https://sovereignrail.vercel.app/?report=33355784256790) reads $500.00 + $55.00 + $45.00 + $0.00 = $600.00 USDC. The camera in this test was simulated.
 
-- [Vault on Stellar Expert](https://stellar.expert/explorer/testnet/contract/CDC5S5PLRQQPVNCTJEUTQH75WOY6UWUNDLHKRAUGBCID34TNUJ6RYK3M) · `CDC5S5PLRQQPVNCTJEUTQH75WOY6UWUNDLHKRAUGBCID34TNUJ6RYK3M`
+</details>
+
+<details>
+<summary><b>Three donors in one ledger, a shop approved by guardians, and the deployment</b></summary>
+
+Shared funding, checked with `npm run check:vault --prefix relayer`: three donors ([first](https://stellar.expert/explorer/testnet/tx/80a941239e255824685403eef3f8e547daf900fd61ae3ec7adc1c83d500f0227), [second](https://stellar.expert/explorer/testnet/tx/adbead0e86cd41c99a9c9982c0e4d3e8af3d8011f99b0489bc4dcd58a1e05644), [third](https://stellar.expert/explorer/testnet/tx/81355f19776ffbd2fc8e78a4d57ed97859aa7cf0b44ccda73f9b930b4dbb187b)) funded one pool in the same ledger. After a household [paid a bill](https://stellar.expert/explorer/testnet/tx/65a109546ec6f49460c1025697c992ecfee80fb4da274202706b1e93a2a8cc9c) at a shop two guardians had [approved](https://stellar.expert/explorer/testnet/tx/e5c441a31bace6ca2a4dde4178bd5fac4b9b1a49d6b6ad59ea15543687dd8399), the unclaimed money [returned to all three](https://stellar.expert/explorer/testnet/tx/afe1870e86e973c104937aaaca9bcccd45000f5be585ae6e15cf1a5bb6d093af) in exact shares.
+
 - [Smart account WASM upload](https://stellar.expert/explorer/testnet/tx/4f514d02c2f598bafe1c7c65056199c75768ce9c30edfa977e5e7d1f80519c85) · Each visitor deploys their own instance from [this configuration](web/src/judge.json).
 - [2-of-3 pause](https://stellar.expert/explorer/testnet/tx/94fd04a3a914d82279333f944adfa6fce6c18a616d9f381ddb9963eee3246a3f) and [resume](https://stellar.expert/explorer/testnet/tx/1bc51eda821968c97b6a0cb40bcead8a1af30b758444724d8973ce662ac3ac6f) on aid program 1001 during deployment. The demo operator holds those test guardians.
-- Shared funding, checked with `npm run check:vault --prefix relayer`: three donors ([first](https://stellar.expert/explorer/testnet/tx/80a941239e255824685403eef3f8e547daf900fd61ae3ec7adc1c83d500f0227), [second](https://stellar.expert/explorer/testnet/tx/adbead0e86cd41c99a9c9982c0e4d3e8af3d8011f99b0489bc4dcd58a1e05644), [third](https://stellar.expert/explorer/testnet/tx/81355f19776ffbd2fc8e78a4d57ed97859aa7cf0b44ccda73f9b930b4dbb187b)) funded one pool in the same ledger. After a household [paid a bill](https://stellar.expert/explorer/testnet/tx/65a109546ec6f49460c1025697c992ecfee80fb4da274202706b1e93a2a8cc9c) at a shop two guardians had [approved](https://stellar.expert/explorer/testnet/tx/e5c441a31bace6ca2a4dde4178bd5fac4b9b1a49d6b6ad59ea15543687dd8399), the unclaimed money [returned to all three](https://stellar.expert/explorer/testnet/tx/afe1870e86e973c104937aaaca9bcccd45000f5be585ae6e15cf1a5bb6d093af) in exact shares.
 - [Deployment manifest](deployment.testnet.json) documents the setup run with native proving and classic checkout. Current browser runs use separate accounts. Ledger history and state can disappear on Testnet reset.
 
-## Run locally
+</details>
 
-Use Node 24, npm, stable Rust and a native compiler toolchain. No API keys, operator secrets, server or fresh deployment are needed for the live browser path.
+## Run it locally
+
+You need Node 24, stable Rust and a native compiler toolchain. No API keys or deployment.
 
 ```sh
 rustup target add wasm32-unknown-unknown
@@ -74,23 +247,46 @@ npm ci --prefix web
 npm run dev --prefix web
 ```
 
-Open http://localhost:5173. The first build compiles the Rust prover to WebAssembly. It then checks that `web/public/parameters.bin` matches the deployed verifying key and the current circuit. Allow several minutes for the initial Rust build.
+Open <http://localhost:5173>. The first build compiles the Rust prover to WebAssembly and can take several minutes. It then checks that the public parameters match the deployed verifying key.
 
 ```sh
-cargo test --locked
-npm ci --prefix relayer
-npm test --prefix relayer
-npm run build --prefix web
-npm run test:unit --prefix web
-npm run test:smoke --prefix web
+cargo test --locked                  # contracts, real Groth16 proofs and ML-DSA-87 signatures
+npm run test:unit --prefix web       # lists, cards, backups, offline payments, languages
+npm run build --prefix web && npm run test:smoke --prefix web
 ```
 
-The smoke test uses installed Google Chrome. With the development app running, `npm run test:live --prefix web` opens two isolated browsers, exercises XLM and USDC, checks refusal paths, reloads the sessions and verifies receipts in new mobile-sized contexts. `npm run test:agency --prefix web` publishes a 24-household list, reloads halfway, claims from three browser profiles, scans a printed card through a simulated camera, spends it at two shops, restores an encrypted backup in another browser, pays with a visitor's demo card, tries a copied and an altered card, checks the donor report, and checks that no request contains a name, reference, ID number, phone number or voucher code. Add `-- USDC` for the USDC version. `npm run test:guardians --prefix web` signs with the guardians in the browser and covers pause, resume, card replacement, a second round, expiry and early closing with refunds, spending passes, the side-by-side view and a 4,096-household program. Add `-- guardians`, `-- expiry`, `-- early`, `-- beside` or `-- scale` to run one part, which suits a computer with little free memory. `npm run test:till`, `npm run test:multi-guardian` and `npm run test:enroll` cover the shop till, guardians in separate browser profiles, and households that keep their own secret. **These tests create new Testnet programs and transactions.** Set `BASE_URL` to test another deployment. Set `CHROME=chromium` to use a Playwright-managed Chromium installation.
+<details>
+<summary><b>End-to-end tests on Testnet</b></summary>
 
-## Why this workflow
+These use installed Google Chrome with separate browser profiles, and **create new Testnet programs**. Keep the development app running, or set `BASE_URL` to another deployment. Set `CHROME=chromium` for a Playwright-managed browser.
 
-[Stellar Aid Assist](https://stellar.org/case-studies/unhcr) demonstrates the value of cash assistance. Our specific use case is a grant with a pre-agreed merchant policy and a reconciliation requirement. Merchant category enforcement cannot establish the contents of a basket or physical delivery. We have not validated adoption with an aid organization.
+| Command, with `--prefix web` | What it covers |
+| --- | --- |
+| `npm run test:live` | The demo in XLM and USDC, refusals, reloads and receipts |
+| `npm run test:agency` | 24 households, printed cards, an encrypted backup and forged cards. It also checks that no request contains a name, ID, phone number or voucher code. Add `-- USDC` for dollars |
+| `npm run test:guardians` | Pause, replacement, a second round, refunds, passes and 4,096 households |
+| `npm run test:multi-guardian` | Guardians in separate browser profiles |
+| `npm run test:till` | Till codes, scanned bills, printed cards, a new shop and an interrupted payment |
+| `npm run test:enroll` | Households that keep their own secret |
+| `npm run test:cofund` | Several donors, one pool and exact refunds |
+| `npm run test:languages` | Four languages at three screen sizes |
+| `npm run test:offline` | Cards made offline, offline payments and a pass cancelled before settlement. Needs `npm run build`, then `npm run preview` with `BASE_URL=http://localhost:4173` |
 
-The [architecture and operator guide](docs/ARCHITECTURE.md) describes the trust model, contract calls, demonstration limits and how to deploy a separate fixture. The single-operator proving setup, local synthetic issuer and single-operator guardian custody are for demonstration only. The code is unaudited. Do not use real funds or personal information.
+Most take `-- part` to run one part. [AGENTS.md](AGENTS.md) lists them.
 
-[MIT license](LICENSE) · AI-assisted implementation and testing with Codex.
+</details>
+
+## Honest limits
+
+- **Not for real money or real people yet.** The code is unaudited. One operator generated the proving parameters, so real use needs a multi-party ceremony first.
+- **No field trial.** No aid organization has adopted this. Cash and voucher assistance on Stellar is [an established need](https://stellar.org/case-studies/unhcr), and this project covers the narrower case of a restricted grant that must be reconciled.
+- **Shops, not baskets.** The vault enforces where money is spent. It cannot see what was bought or handed over.
+- **Printed cards work like cash.** Whoever holds one can claim it, until two guardians cancel it.
+- **Translations need review.** Native speakers have not checked the Spanish, French and Arabic text. The agency console, donor report and evidence page are in English.
+
+The [architecture guide](docs/ARCHITECTURE.md) covers the trust model, storage, contract calls and how to deploy your own copy. A [69-second recording](https://sovereignrail.vercel.app/demo.mp4) shows an earlier version of the demo.
+
+<p align="center">
+  <br>
+  Built for Stellar Hacks: Full Orbit · <a href="LICENSE">MIT license</a> · AI-assisted implementation and testing with Codex and Claude
+</p>

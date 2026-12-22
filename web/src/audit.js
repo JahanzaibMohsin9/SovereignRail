@@ -386,8 +386,17 @@ export const checks = [
       assert(!valid(nonce + 1n), "A signature works for another action");
       const again = await simulate(config.vault, tx.method, tx.scArgs);
       assert(rpc.Api.isSimulationError(again), "The vault accepts a repeat");
+      const event = await governanceEvent(recorded.hash);
+      if (event)
+        assert(
+          event.program === id &&
+            event.action === recorded.action &&
+            event.gov_nonce === nonce + 1n &&
+            event.approvals_verified === approvals.length,
+          "The PqcGovernanceEvent does not match the signatures",
+        );
       return {
-        detail: `${signers} of ${keys.length} ML-DSA-87 signatures (${approvals[0].signature.length.toLocaleString("en-US")} bytes each) verify with an independent library for "${recorded.action}" and for no other action number. The vault refuses them a second time.`,
+        detail: `${signers} of ${keys.length} ML-DSA-87 signatures (${approvals[0].signature.length.toLocaleString("en-US")} bytes each) verify with an independent library for "${recorded.action}" and for no other action number. ${event ? "The PqcGovernanceEvent agrees." : "The public RPC server no longer has its event, which it keeps for seven days."} The vault refuses them a second time.`,
         links: [txLink(recorded.hash)],
       };
     },
@@ -563,6 +572,19 @@ export const checks = [
     },
   },
 ];
+
+/** What the vault announced, or nothing once the RPC server has dropped it. */
+async function governanceEvent(id) {
+  const tx = await retry(() => server.getTransaction(id));
+  if (tx.status !== "SUCCESS") return null;
+  for (const e of tx.events.contractEventsXdr.flat()) {
+    const { topics, data } = e.body.v0;
+    const [kind, program] = topics.map(scValToNative);
+    if (kind === "pqc_governance_event")
+      return { program, ...scValToNative(data) };
+  }
+  throw Error("The vault did not announce this action");
+}
 
 /** Runs every check at once and reports each as it finishes. */
 export function audit(context, report) {

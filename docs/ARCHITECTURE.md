@@ -91,7 +91,7 @@ The claim, voucher, pass, assisted checkout, till and enrollment pages and the p
 
 ### Independent checks
 
-`npm run judge` and the **Verify cryptographically** panel on the evidence page run the same seven checks ([`audit.js`](../web/src/audit.js)). They read recorded transactions from Horizon and current state from the Testnet RPC, verify the Groth16 proof with `@noble/curves` and the ML-DSA-87 signatures with `@noble/post-quantum`, and add up each recorded program from its donors, claims and shops. They simulate a repeat claim and a cancelled pass to see the refusals, and send no transactions. The personal-data check covers the last seven days, which is as far back as the RPC keeps events.
+`npm run judge` and the **Verify cryptographically** panel on the evidence page run the same seven checks ([`audit.js`](../web/src/audit.js)). They read recorded transactions from Horizon and current state from the Testnet RPC, verify the Groth16 proof with `@noble/curves` and the ML-DSA-87 signatures with `@noble/post-quantum`, and add up each recorded program from its donors, claims and shops. They simulate a repeat claim and a cancelled pass to see the refusals, and send no transactions. The personal-data check and the guardian event cover the last seven days, which is as far back as the RPC keeps events.
 
 ### Storage
 
