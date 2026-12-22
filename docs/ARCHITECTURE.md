@@ -30,19 +30,27 @@ This trades security for access. When a household claims on its own phone, a new
 
 Each transaction hash is saved before the transaction is sent, so publishing and claiming both resume after a closed tab.
 
+### Self-enrollment
+
+With a printed card, the agency makes the secret and could follow the claim until it clears the codes. `/?enroll` avoids that. The household's phone makes the seed, keeps it ([`enrollment.js`](../web/src/enrollment.js)), and shows a code holding `Poseidon(secret, salt)` and an optional reference. The agency adds the code to its list, and the prover puts the commitment in the tree as it is. The household gets back a link with only the leaf index and sibling hashes.
+
+The nullifier comes from the secret, so the agency cannot compute it before or after a claim. It also cannot spend, cancel or replace that voucher, and only the household's recovery code can bring a lost one back. In a small program, timing and purchases may still give a household away. Both kinds of household can share one tree.
+
 ### Guardian controls
 
-Publishing a program creates three ML-DSA-87 (FIPS 204) key pairs in the browser. The vault stores the public keys and a threshold of two. For each action, [`governance.js`](../web/src/governance.js) builds the message locally from the vault address, program, action, arguments and governance counter. The [prover](../zk-prover/src/request.rs) signs it in WebAssembly, and the vault rebuilds the message and checks each signature with the CAP-87 host function. The counter rises after every action, so a signature works once.
+A program has three ML-DSA-87 (FIPS 204) guardian keys. The vault stores the public keys and a threshold of two. For each action, [`governance.js`](../web/src/governance.js) builds the message locally from the vault address, program, action, arguments and governance counter. The [prover](../zk-prover/src/request.rs) signs it in WebAssembly, and the vault rebuilds the message and checks each signature with the CAP-87 host function. The counter rises after every action, so a signature works once.
 
 | Action | Vault function | Effect |
 | --- | --- | --- |
 | Pause, resume | `pqc_set_paused` | Stops or allows claims and payments |
 | New round | `pqc_update_root` | Raises the epoch, so each credential has one new nullifier |
 | Cancel cards | `pqc_revoke_nullifiers` | Marks up to 20 nullifiers as cancelled per call |
-| Approve, rename or stop a shop | `pqc_set_merchant` | Changes which shops this program pays. The console does not offer it yet |
+| Approve, rename or stop a shop | `pqc_set_merchant` | Changes which shops this program pays. |
 | Close early | `pqc_close_program` | Ends claims now, so unclaimed money can be returned |
 
-In this demo one browser holds all three keys. That shows the cryptography and the contract rules. It does not show independent custody, which needs three organizations with a key each.
+The agency chooses who holds the keys. In the quick demo one browser makes all three, which shows the cryptography and the contract rules but not independent custody. With separate devices, two other guardians make their keys at `/?guardian` and send only the public halves. A short SHA-256 fingerprint lets both sides compare a key by phone.
+
+Separate guardians pass a signing request as a link, a file or a loop of QR codes. There is no server in between. [`packet.js`](../web/src/packet.js) defines the text, which holds the vault, program, counter, changes, message bytes and signatures so far. The receiving device ([`ceremony.js`](../web/src/ceremony.js)) does not trust it. It rebuilds the message from the changes shown on screen, reads the counter and the guardian keys from the live vault, and refuses a request whose bytes or signatures differ. It then signs, and either sends the change with its own fee account or returns the request. The program on Testnet is a demonstration: nobody has verified that the people behind three devices are independent.
 
 ### Donors and refunds
 
@@ -56,7 +64,11 @@ Entries are keyed by donor and not by position, so several donors can fund one p
 
 Seven default shops cover every category an agency can choose. The operator registers those. Guardians can add a local shop to one program, or stop a default shop there, without affecting other programs. `MerchantRegisteredEvent` records each change.
 
-A payment can carry a bill number, which the vault accepts once a day at most. `open_bill` posts a payment request for ten minutes under a six-digit code. The live check below exercises both. The app does not use them yet.
+A payment can carry a bill number, which the vault accepts once a day at most. `open_bill` posts a payment request for ten minutes under a six-digit code.
+
+`/?merchant` is a shop's till ([`till.js`](../web/src/till.js)). **Charge voucher** shows a QR code at once and posts the six-digit code to the ledger. The customer's voucher reads the bill, takes the shop's name from the vault and not from the code, and pays with the bill number. The till polls `get_bill_payment` about every two seconds, so it turns green whoever sent the payment. A printed card is scanned from the same bill. The day's total comes from public events. Bills, like payments, are public. A till needs a connection.
+
+**Register a local shop** in the agency console collects a name, a kind and an account, and then two guardian signatures. A shop can also make its own test account at `/?merchant` and send the agency its public details.
 
 ### Storage
 

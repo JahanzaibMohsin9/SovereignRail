@@ -1,6 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { openBackup, sealBackup } from "../src/backup-file.js";
+import {
+  openBackup,
+  openGuardian,
+  sealBackup,
+  sealGuardian,
+} from "../src/backup-file.js";
 
 const vault = "CVAULT";
 const session = {
@@ -43,6 +48,28 @@ test("a backup restores the same program", async () => {
   const { store, ...want } = session;
   const file = await sealBackup(session, vault, password);
   assert.deepEqual(await openBackup(file, vault, password), want);
+});
+
+test("a backup keeps what this browser never held out of reach", async () => {
+  const { store, ...want } = structuredClone(session);
+  // This household and these guardians hold their own secrets.
+  delete want.households[0].seed;
+  want.households[0].commitment = "0a".repeat(32);
+  for (const g of want.guardians.slice(1)) delete g.seed;
+  const file = await sealBackup(want, vault, password);
+  assert.deepEqual(await openBackup(file, vault, password), want);
+});
+
+test("a guardian key file is a different kind of file", async () => {
+  const { role: name, seed, key } = session.guardians[1];
+  const file = await sealGuardian({ name, seed, key }, vault, password);
+  assert.deepEqual(await openGuardian(file, vault, password), {
+    name,
+    seed,
+    key,
+  });
+  await assert.rejects(openBackup(file, vault, password), /not an agency/);
+  await assert.rejects(openGuardian(file, "COTHER", password), /different/);
 });
 
 test("the file shows no names, codes or keys", async () => {

@@ -11,7 +11,6 @@ import {
 import {
   activity,
   explorer,
-  merchants,
   onActivity,
   receipt,
   restoreAgency,
@@ -285,7 +284,7 @@ export default function Report({ id }) {
               head={["Shop", "Type", "Payments", "Amount"]}
               rows={report.shops.map((s) => [
                 s.name,
-                merchants.find((m) => m.name === s.name)?.categoryName || "",
+                policy(s.category)[0] || "",
                 s.payments,
                 money(s.paid),
               ])}

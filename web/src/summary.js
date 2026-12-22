@@ -22,26 +22,37 @@ export function summarize(data, events) {
     if (e.kind === "claim") day.claims++;
     else {
       const amount = toUnits(e.amount);
-      const shop = shops.get(e.merchant) || { payments: 0, paid: 0n };
+      // Two shops may share a name, but never an address.
+      const key = e.shop || e.merchant;
+      const shop = shops.get(key) || {
+        name: e.merchant,
+        ...(e.category && { category: e.category }),
+        payments: 0,
+        paid: 0n,
+      };
       shop.payments++;
       shop.paid += amount;
-      shops.set(e.merchant, shop);
+      shops.set(key, shop);
       day.payments++;
       day.paid += amount;
       listed += amount;
     }
     days.set(dayOf(e.time), day);
   }
-  const list = (map, key) =>
-    [...map].map(([k, v]) => ({ [key]: k, ...v, paid: toAmount(v.paid) }));
   const claims = ordered.filter((e) => e.kind === "claim").length;
   const payments = ordered.length - claims;
   return {
     events: ordered,
     guardian: byTime.filter((e) => e.kind === "guardian"),
     refunds: byTime.filter((e) => e.kind === "refund"),
-    shops: list(shops, "name").sort((a, b) => b.paid - a.paid),
-    days: list(days, "date"),
+    shops: [...shops.values()]
+      .map((v) => ({ ...v, paid: toAmount(v.paid) }))
+      .sort((a, b) => b.paid - a.paid),
+    days: [...days].map(([date, v]) => ({
+      date,
+      ...v,
+      paid: toAmount(v.paid),
+    })),
     first: ordered[0]?.time,
     last: ordered.at(-1)?.time,
     // Money given that no household has spent yet, wherever it sits.

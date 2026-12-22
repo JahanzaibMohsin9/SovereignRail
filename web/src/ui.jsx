@@ -20,6 +20,7 @@ import {
   ScanLine,
   ShieldCheck,
   ShoppingBasket,
+  Store,
   Undo2,
   X,
 } from "lucide-react";
@@ -97,7 +98,7 @@ export const day = (seconds) =>
 /** Turn an error into a message for the notice line. */
 export function explain(e) {
   const rejected =
-    e instanceof Refusal && [9, 10, 13, 16, 17, 25, 28].includes(e.code);
+    e instanceof Refusal && [9, 10, 13, 15, 16, 17, 25, 28].includes(e.code);
   return {
     kind: rejected ? "blocked" : "error",
     text: rejected
@@ -346,15 +347,52 @@ const kinds = {
   32: ["Airline", Plane],
   64: ["Wellness", HeartPulse],
 };
-/** The first shop a program covers, as a position in the list of shops. */
-export const firstShop = (allowed) =>
-  Math.max(
-    0,
-    merchants.findIndex((m) => m.category & allowed),
+/** Time left until claims close, to the second in the last hour. */
+export function useCountdown(expires) {
+  const [, tick] = useState(0);
+  const left = Math.max(0, Math.round(expires - Date.now() / 1000));
+  useEffect(() => {
+    if (!left) return;
+    const timer = setTimeout(
+      () => tick((n) => n + 1),
+      left < 3700 ? 1000 : 60000,
+    );
+    return () => clearTimeout(timer);
+  });
+  if (!left) return "";
+  if (left < 3600)
+    return Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
+  return left < 129600
+    ? plural(Math.round(left / 3600), "hour")
+    : plural(Math.round(left / 86400), "day");
+}
+
+/** The kinds of shop a program covers, to choose from. */
+export const kindChoices = (allowed) =>
+  Object.entries(kinds)
+    .map(([bit, [label]]) => [Number(bit), label])
+    .filter(([bit]) => bit & allowed);
+/** Open shops of the kinds a program covers. */
+export const openShops = (allowed, shops = merchants) =>
+  shops.filter((m) => m.category & allowed && m.active !== false);
+export const firstShop = (allowed, shops) =>
+  openShops(allowed, shops)[0]?.address;
+export const shopName = (address, shops = []) =>
+  [...shops, ...merchants].find((m) => m.address === address)?.name || "Shop";
+/** Default shops go by their kind. Shops a program added go by their name. */
+export function ShopLabel({ shop }) {
+  const [kind, Icon] = kinds[shop.category] || ["Shop", Store];
+  return (
+    <>
+      <Icon size={17} />
+      {shop.local ? shop.name : kind}
+    </>
   );
+}
 /** Covered shops, and one that is not, to try the restriction. */
 export function Checkout({
   allowed,
+  shops,
   coveredOnly,
   quiet,
   shop,
@@ -363,28 +401,28 @@ export function Checkout({
   onAmount,
   asset,
 }) {
-  const refused = allowed & 32 ? 1 : 32;
+  const refused =
+    !coveredOnly &&
+    merchants.find((m) => m.category === (allowed & 32 ? 1 : 32));
+  const open = openShops(allowed, shops);
   return (
     <>
       <div className="shops">
-        {merchants.map((m, i) => {
-          const covered = !!(allowed & m.category);
-          if (!covered && (coveredOnly || m.category !== refused)) return null;
-          const [label, Icon] = kinds[m.category];
-          return (
-            <button
-              key={m.address}
-              aria-pressed={shop === i}
-              onClick={() => onShop(i)}
-            >
-              <Icon size={17} />
-              {label}
-              {!covered && !quiet && <small>Not covered</small>}
-            </button>
-          );
-        })}
+        {[...open, refused].filter(Boolean).map((m) => (
+          <button
+            key={m.address}
+            aria-pressed={shop === m.address}
+            onClick={() => onShop(m.address)}
+          >
+            <ShopLabel shop={m} />
+            {m === refused && !quiet && <small>Not covered</small>}
+          </button>
+        ))}
       </div>
-      <label htmlFor="amount">{merchants[shop].name}</label>
+      {!open.length && (
+        <p role="alert">No shop is open for this program right now.</p>
+      )}
+      <label htmlFor="amount">{shopName(shop, shops)}</label>
       <div className="amount">
         {asset === "USDC" && "$"}
         <input
@@ -397,6 +435,21 @@ export function Checkout({
         {asset}
       </div>
     </>
+  );
+}
+/** A shop's bill, with the shop's name as the vault knows it. */
+export function Bill({ bill, asset }) {
+  return (
+    <div className="bill">
+      <span>
+        <Store size={20} />
+      </span>
+      <div>
+        <b>{bill.name}</b>
+        <small>Approved for this program</small>
+      </div>
+      <strong>{cash(bill.amount, asset)}</strong>
+    </div>
   );
 }
 export function History({ log }) {
@@ -487,7 +540,8 @@ export function Activity({ id, created, asset, refresh }) {
                   {e.kind === "claim"
                     ? "A household claimed"
                     : e.kind === "guardian"
-                      ? guardianActions[e.action] || e.action
+                      ? (guardianActions[e.action] || e.action) +
+                        (e.detail ? " · " + e.detail : "")
                       : e.kind === "refund"
                         ? "Returned to a donor"
                         : e.merchant}

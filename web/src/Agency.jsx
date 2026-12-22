@@ -7,6 +7,7 @@ import {
   Check,
   Globe2,
   Info,
+  KeyRound,
   LockKeyhole,
 } from "lucide-react";
 import {
@@ -19,6 +20,7 @@ import {
   switchToXlm,
 } from "./ledger";
 import {
+  CopyButton,
   Explain,
   Notice,
   Stages,
@@ -32,6 +34,7 @@ import {
   policy,
   sentence,
 } from "./ui";
+import { fingerprint, readKey } from "./packet";
 import { RestoreDialog } from "./Backup";
 import Handout from "./Handout";
 import Households from "./Households";
@@ -207,7 +210,121 @@ function Rules({ form, setForm, onNext }) {
   );
 }
 
-function Review({ form, count, s, busy, msg, onBack, onPublish, onXlm }) {
+/** The guardian keys typed in so far, or null while one is missing. */
+function invited({ keys }) {
+  try {
+    const list = keys.map(readKey);
+    return list[0].key === list[1].key ? null : list;
+  } catch {
+    return null;
+  }
+}
+function GuardianKey({ number, value, onChange }) {
+  const [found, setFound] = useState(null);
+  useEffect(() => {
+    let active = true;
+    setFound(null);
+    if (value)
+      (async () => {
+        const { name, key } = readKey(value);
+        return { name, mark: await fingerprint(key) };
+      })()
+        .catch((e) => ({ error: e.message }))
+        .then((next) => active && setFound(next));
+    return () => {
+      active = false;
+    };
+  }, [value]);
+  return (
+    <label className="field guardiankey">
+      <span>Guardian {number}’s public key</span>
+      <input
+        value={value}
+        autoComplete="off"
+        placeholder="srk1.…"
+        aria-invalid={!!found?.error}
+        onChange={(e) => onChange(e.target.value.trim())}
+      />
+      {found && (
+        <small role="status">
+          {found.error || (
+            <>
+              <Check size={14} /> {found.name} · <code>{found.mark}</code>
+            </>
+          )}
+        </small>
+      )}
+    </label>
+  );
+}
+/** One browser can hold all three keys for a demo, or each device its own. */
+function Keys({ form, setForm }) {
+  const { apart, keys } = form;
+  const same = apart && keys[0] && keys[0] === keys[1];
+  return (
+    <section className="keys">
+      <h3 id="who-signs">
+        <KeyRound size={17} /> Who holds the guardian keys?
+      </h3>
+      <div className="choice" role="group" aria-labelledby="who-signs">
+        <button
+          aria-pressed={!apart}
+          onClick={() => setForm({ ...form, apart: false })}
+        >
+          Demo: 3 keys here
+        </button>
+        <button
+          aria-pressed={apart}
+          onClick={() => setForm({ ...form, apart: true })}
+        >
+          Separate devices
+        </button>
+      </div>
+      {apart ? (
+        <>
+          <p className="note">
+            Two other organizations open the guardian page on their own device
+            and send you a public key. Compare the fingerprint with them by
+            phone. Your own key is made here.
+          </p>
+          {keys.map((value, i) => (
+            <GuardianKey
+              key={i}
+              number={i + 2}
+              value={value}
+              onChange={(next) =>
+                setForm({ ...form, keys: keys.with(i, next) })
+              }
+            />
+          ))}
+          {same && <p role="alert">Those are the same key.</p>}
+          <CopyButton
+            className="plain"
+            text={location.origin + "/?guardian"}
+            label="Copy guardian page link"
+            done="Link copied"
+          />
+        </>
+      ) : (
+        <p className="note">
+          Quickest to try. This browser plays all three organizations.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function Review({
+  form,
+  setForm,
+  count,
+  s,
+  busy,
+  msg,
+  onBack,
+  onPublish,
+  onXlm,
+}) {
   const sum = cash(total(form.amount, count), form.asset);
   return (
     <>
@@ -252,6 +369,7 @@ function Review({ form, count, s, busy, msg, onBack, onPublish, onXlm }) {
               Soroban vault.
             </p>
           </Explain>
+          {!s && <Keys form={form} setForm={setForm} />}
           <div className="info">
             <Info />
             <div>
@@ -276,7 +394,11 @@ function Review({ form, count, s, busy, msg, onBack, onPublish, onXlm }) {
             <ArrowLeft size={17} /> Back
           </button>
         )}
-        <button className="primary" disabled={!!busy} onClick={onPublish}>
+        <button
+          className="primary"
+          disabled={!!busy || (!s && form.apart && !invited(form))}
+          onClick={onPublish}
+        >
           {busy
             ? "Keep this tab open"
             : s
@@ -296,8 +418,11 @@ const blank = {
   asset: "USDC",
   amount: usual.USDC,
   days: 30,
+  apart: false,
+  keys: ["", ""],
 };
 const formOf = (s) => ({
+  ...blank,
   template: s.mode ? "stipend" : "relief",
   name: s.name,
   asset: s.asset,
@@ -342,6 +467,7 @@ export default function Agency() {
         mode: templates[form.template].mode,
         name: form.name.trim(),
         households: list,
+        guardians: form.apart ? invited(form) : null,
         checks: {
           imported,
           removed: imported - list.length,
@@ -407,6 +533,7 @@ export default function Agency() {
           ) : (
             <Review
               form={form}
+              setForm={setForm}
               count={count}
               s={s}
               busy={busy}
@@ -450,10 +577,10 @@ export default function Agency() {
               </p>
               <p>
                 Pausing, cancelling a card, opening a new round and closing
-                early each need two of three ML-DSA-87 guardian signatures. In
-                this demo your browser holds all three keys. In real use,
-                separate organizations would. Unclaimed money can only go back
-                to the donors who gave it.
+                early each need two of three ML-DSA-87 guardian signatures. For
+                a quick demo your browser can hold all three keys, or two other
+                organizations can keep theirs on their own devices. Unclaimed
+                money can only go back to the donors who gave it.
               </p>
             </Explain>
             {step === 0 && (

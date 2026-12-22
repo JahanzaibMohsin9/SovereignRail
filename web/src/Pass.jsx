@@ -7,7 +7,7 @@ import {
   ShieldCheck,
   TicketX,
 } from "lucide-react";
-import { merchants, onActivity, stroops } from "./ledger";
+import { onActivity, stroops } from "./ledger";
 import {
   cancelPass,
   openPass,
@@ -28,7 +28,9 @@ import {
   confirmed,
   explain,
   figure,
+  openShops,
   plural,
+  shopName,
 } from "./ui";
 
 const until = (seconds) =>
@@ -39,7 +41,7 @@ const until = (seconds) =>
     minute: "2-digit",
   });
 
-function SharedPass({ s, pass, busy, onCancel }) {
+function SharedPass({ s, shops, pass, busy, onCancel }) {
   const [policy, setPolicy] = useState(),
     [open, setOpen] = useState(false);
   useEffect(() => {
@@ -63,7 +65,7 @@ function SharedPass({ s, pass, busy, onCancel }) {
     <div className="shared">
       <div className="between">
         <div>
-          <b>{policy ? merchants[policy.shop]?.name : "Spending pass"}</b>
+          <b>{policy ? shopName(policy.shop, shops) : "Spending pass"}</b>
           <small>
             {policy
               ? `${figure(policy.spent, s.asset)} of ${cash(policy.limit, s.asset)} spent · ${policy.total - policy.uses} of ${plural(policy.total, "purchase")}`
@@ -104,12 +106,10 @@ function SharedPass({ s, pass, busy, onCancel }) {
 }
 
 /** Household side: share, watch and cancel passes. */
-export function Passes({ s, left, allowed, onDone }) {
-  const covered = merchants
-    .map((m, i) => [m, i])
-    .filter(([m]) => m.category & allowed);
+export function Passes({ s, left, allowed, shops, onDone }) {
+  const covered = openShops(allowed, shops);
   const [adding, setAdding] = useState(false),
-    [shop, setShop] = useState(covered[0]?.[1]),
+    [shop, setShop] = useState(covered[0]?.address),
     [limit, setLimit] = useState(String(Math.round(left * 40) / 100)),
     [uses, setUses] = useState(2),
     [hours, setHours] = useState(24),
@@ -154,6 +154,7 @@ export function Passes({ s, left, allowed, onDone }) {
         <SharedPass
           key={pass.key}
           s={s}
+          shops={shops}
           pass={pass}
           busy={!!busy}
           onCancel={(key) =>
@@ -175,7 +176,7 @@ export function Passes({ s, left, allowed, onDone }) {
             "Which shop",
             shop,
             setShop,
-            covered.map(([m, i]) => [i, m.name]),
+            covered.map((m) => [m.address, m.name]),
           )}
           <div className="field">
             <label htmlFor="limit">Up to, in total ({s.asset})</label>
@@ -290,7 +291,7 @@ export default function Pass({ saved }) {
         amount={live ? usable : 0}
         asset={asset}
         caption="You can pay"
-        purpose={merchants[state.shop]?.name || "One shop"}
+        purpose={state.shopName || "One shop"}
       />
       <section className="panel">
         <h1>{live ? "Shop for someone." : "This pass has ended."}</h1>
@@ -303,7 +304,7 @@ export default function Pass({ saved }) {
         </p>
         {live && (
           <>
-            <label htmlFor="amount">{merchants[state.shop]?.name}</label>
+            <label htmlFor="amount">{state.shopName}</label>
             <div className="amount">
               {asset === "USDC" && "$"}
               <input

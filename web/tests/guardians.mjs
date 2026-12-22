@@ -1,72 +1,21 @@
 // Guardians, lost cards, a second round, spending passes and returned money, all
 // against Stellar Testnet. Parts share nothing, so they run side by side.
-import { chromium, expect } from "@playwright/test";
-import fs from "node:fs";
+import { expect } from "@playwright/test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { readClaim } from "../src/roster.js";
+import {
+  base,
+  button,
+  claimed,
+  desktop,
+  heading,
+  kit,
+  notice,
+  phone,
+} from "./kit.mjs";
 
-const base = process.env.BASE_URL || "http://localhost:5173";
-const out = "../target/guardians";
-fs.mkdirSync(out, { recursive: true });
-const browser = await chromium.launch({
-  channel: process.env.CHROME || "chrome",
-});
-const phone = { width: 390, height: 844 };
-const desktop = { width: 1280, height: 800 };
-const errors = [];
-const pages = [];
-const button = (p, name) => p.getByRole("button", { name, exact: true });
-const notice = (p, text) =>
-  expect(p.locator(".notice")).toContainText(text, { timeout: 90000 });
-
-async function open(who, viewport, url) {
-  const context = await browser.newContext({ viewport, acceptDownloads: true });
-  const p = await context.newPage();
-  p.on("pageerror", (e) => errors.push(who + ": " + e.message));
-  p.on("crash", () => errors.push(who + " crashed"));
-  p.on("request", (r) => {
-    // Guardian seeds, card codes and pass keys never leave the page.
-    if (/"(seed|secret|salt|entropy)"\s*:/.test(r.postData() || ""))
-      errors.push(who + " sent a private field");
-  });
-  pages.push([who, p]);
-  await p.goto(url);
-  return p;
-}
-/** Check and capture a screen at the sizes the design is made for. */
-async function sizes(p, name) {
-  for (const viewport of [{ width: 945, height: 818 }, phone, desktop]) {
-    await p.setViewportSize(viewport);
-    await p.waitForTimeout(250);
-    await shot(p, `${name}-${viewport.width}`);
-  }
-}
-const shot = async (p, name) => {
-  assert(
-    await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
-    name + " overflows",
-  );
-  await p.screenshot({ path: `${out}/${name}.png` });
-};
-async function agency(who, list, { days } = {}) {
-  const p = await open(who, desktop, base + "/?agency");
-  await button(p, "XLM").click();
-  if (days) await button(p, days).click();
-  await button(p, "Add households").click();
-  await button(p, "Paste from a spreadsheet").click();
-  await p.getByLabel("Household list", { exact: true }).fill(list);
-  await button(p, "Import pasted list").click();
-  await button(p, "Review").click();
-  await button(p, "Fund & create vouchers").click();
-  await expect(p.locator(".controls")).toBeVisible({ timeout: 110000 });
-  return p;
-}
-async function links(p) {
-  const saving = p.waitForEvent("download");
-  await button(p, "Links as CSV").click();
-  const csv = fs.readFileSync(await (await saving).path(), "utf8");
-  return [...csv.matchAll(/"(http[^"]+)"/g)].map((m) => m[1]);
-}
+const { open, shot, sizes, agency, links, run, out } = await kit("guardians");
 async function approve(p, name) {
   const box = p.locator("dialog");
   await expect(box.locator(".wide")).toHaveText("2 more signatures needed", {
@@ -84,13 +33,10 @@ async function approve(p, name) {
   await expect(box.locator(".notice")).toContainText("checked 2 ML-DSA-87");
 }
 const done = (p) => button(p.locator("dialog"), "Done").click();
-const claimed = (p) => notice(p, "laim confirmed");
-const heading = (p, text) =>
-  expect(p.locator("h1")).toHaveText(text, { timeout: 45000 });
 
 /** Pause, resume, replace, add, remove and a second round. */
 async function guardians() {
-  const p = await agency("agency", "Name\nAda\nBen\nCleo\nDrew");
+  const p = await agency("agency", { list: "Name\nAda\nBen\nCleo\nDrew" });
   const cards = await links(p);
   assert.equal(cards.length, 4);
   const [ada, thief] = await Promise.all([
@@ -214,7 +160,8 @@ async function giveBack(p, total) {
 }
 /** Two minutes to claim, then the rest goes back. */
 async function expiry() {
-  const p = await agency("quick agency", "Name\nFay\nGus", {
+  const p = await agency("quick agency", {
+    list: "Name\nFay\nGus",
     days: "2 min test",
   });
   const cards = await links(p);
@@ -235,7 +182,7 @@ async function expiry() {
 
 /** Guardians close a 30-day program early. */
 async function early() {
-  const p = await agency("early agency", "Name\nKim\nLou");
+  const p = await agency("early agency", { list: "Name\nKim\nLou" });
   const cards = await links(p);
   const kim = await open("kim", phone, cards[0]);
   await button(kim, "Claim privately").click({ timeout: 45000 });
@@ -262,7 +209,7 @@ async function early() {
 
 /** One screen for a judge, then a spending pass. */
 async function beside() {
-  const p = await agency("console", "Name\nHana\nIvo\nJun");
+  const p = await agency("console", { list: "Name\nHana\nIvo\nJun" });
   const cards = await links(p);
   const started = Date.now();
   await button(p, "Show card for Hana").click();
@@ -387,24 +334,4 @@ async function scale() {
   console.log(`4,096 cards issued in ${seconds} s, and the last one claimed`);
 }
 
-const parts = { guardians, expiry, early, beside, scale };
-try {
-  const chosen = process.argv[2] ? [process.argv[2]] : Object.keys(parts);
-  const results = await Promise.allSettled(chosen.map((name) => parts[name]()));
-  const failed = results.filter((r) => r.status === "rejected");
-  for (const { reason } of failed) console.log(reason.message.slice(0, 700));
-  if (failed.length || errors.length) {
-    console.log(errors);
-    for (const [who, p] of pages) {
-      if (p.isClosed()) continue;
-      const text = await p
-        .evaluate(() => document.body.innerText)
-        .catch((e) => e.message);
-      console.log(`--- ${who}:`, text.slice(0, 260).replace(/\n+/g, " | "));
-      await p.screenshot({ path: `${out}/error-${who}.png` }).catch(() => {});
-    }
-    process.exitCode = 1;
-  }
-} finally {
-  await browser.close();
-}
+await run({ guardians, expiry, early, beside, scale });

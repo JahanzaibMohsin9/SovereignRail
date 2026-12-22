@@ -19,7 +19,6 @@ import {
   claim,
   pay,
   balance,
-  merchants,
   snapshot,
   explorer,
 } from "./ledger";
@@ -44,7 +43,10 @@ import {
   short,
 } from "./ui";
 import Agency from "./Agency";
+import Cosign from "./Cosign";
+import Enroll from "./Enroll";
 import Household from "./Household";
+import Merchant from "./Merchant";
 import Assist from "./Assist";
 import Pass from "./Pass";
 import Report from "./Report";
@@ -218,7 +220,7 @@ function Walkthrough() {
         await prepare(current, setBusy);
       } else {
         setBusy("Checking policy and authorizing payment");
-        await pay(current, merchants[shop].address, amount);
+        await pay(current, shop, amount);
       }
       await sync(current);
       setMsg(confirmed(current.log.at(-1)));
@@ -376,8 +378,8 @@ function Walkthrough() {
                   allowed={allowed}
                   quiet
                   shop={shop}
-                  onShop={(i) => {
-                    setShop(i);
+                  onShop={(next) => {
+                    setShop(next);
                     setMsg(null);
                   }}
                   amount={amount}
@@ -513,12 +515,16 @@ function Walkthrough() {
 }
 export default function App() {
   const q = new URLSearchParams(location.search);
-  const pages = "receipt report replay agency claim voucher assist pass".split(
-    " ",
-  );
+  const pages =
+    "receipt report replay agency claim voucher assist pass pay merchant guardian enroll".split(
+      " ",
+    );
   const page = pages.find((k) => q.has(k));
   const id = q.get("receipt") || q.get("report");
-  const household = ["claim", "voucher", "pass"].includes(page);
+  const household = ["claim", "voucher", "pass", "pay"].includes(page);
+  // Pages that one person opens for one job.
+  const alone =
+    household || ["assist", "merchant", "guardian", "enroll"].includes(page);
   // Shown beside the agency console, which already has the menu.
   const embedded = window.self !== window.top;
   return (
@@ -532,7 +538,7 @@ export default function App() {
             </span>
             SovereignRail
           </a>
-          {!household && page !== "assist" && (
+          {!alone && (
             <div className="tabs">
               <a href="/" aria-current={!page}>
                 Live demo
@@ -572,10 +578,16 @@ export default function App() {
           <Agency />
         ) : page === "assist" ? (
           <Assist />
+        ) : page === "merchant" ? (
+          <Merchant at={q.get("merchant")} />
+        ) : page === "guardian" ? (
+          <Cosign />
+        ) : page === "enroll" ? (
+          <Enroll />
         ) : page === "pass" ? (
           <Pass saved={q.get("pass")} />
         ) : household ? (
-          <Household saved={q.get("voucher")} />
+          <Household saved={q.get("voucher")} paying={page === "pay"} />
         ) : (
           <Walkthrough />
         )}

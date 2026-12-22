@@ -26,6 +26,12 @@ pub enum Request {
         message: String,
         entropy: [u8; 32],
     },
+    /// Guardian: did the holder of this public key approve this message?
+    Verify {
+        key: String,
+        message: String,
+        signature: String,
+    },
     /// Household: which root and claim marker does this credential belong to?
     Inspect(Claim),
     /// Household: prove eligibility for one recipient address.
@@ -204,6 +210,19 @@ pub fn handle(req: Request, params: &[u8]) -> Vec<u8> {
                 .expect("ML-DSA-87 signature");
             serde_json::to_vec(&hex::encode(signature))
         }
+        Request::Verify {
+            key,
+            message,
+            signature,
+        } => {
+            let message = hex::decode(message).expect("message hex");
+            serde_json::to_vec(&ml_dsa_87_verify_local(
+                &key,
+                &message,
+                &signature,
+                PQC_CONTEXT,
+            ))
+        }
         Request::Inspect(claim) => {
             let c = claim.circuit("");
             serde_json::to_vec(&Inspection {
@@ -335,9 +354,13 @@ mod test {
         };
         let signature = sign(1);
         assert_ne!(signature, sign(2));
-        let check = |m: &[u8]| ml_dsa_87_verify_local(&public, m, &signature, PQC_CONTEXT);
-        assert!(check(&[0xc0, 0xff, 0xee]));
-        assert!(!check(&[0xc0, 0xff, 0xef]));
+        let check = |message: &str| -> bool {
+            ask(serde_json::json!({
+                "op": "verify", "key": public, "message": message, "signature": signature,
+            }))
+        };
+        assert!(check("c0ffee"));
+        assert!(!check("c0ffef"));
     }
 
     #[test]

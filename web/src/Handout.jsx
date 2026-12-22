@@ -22,7 +22,7 @@ import {
 import {
   enrollHousehold,
   explorer,
-  merchants,
+  getShops,
   onActivity,
   receipt,
   seal,
@@ -30,7 +30,14 @@ import {
 import { claimLink, toCsv } from "./roster";
 import { BackupDialog } from "./Backup";
 import Beside from "./Beside";
-import { Controls, GuardianDialog } from "./Guardians";
+import {
+  Controls,
+  GuardianDialog,
+  RequestBar,
+  RequestDialog,
+  useRequest,
+} from "./Guardians";
+import { RegisterShop, Shops } from "./Shops";
 import {
   Activity,
   CopyButton,
@@ -45,6 +52,7 @@ import {
   cash,
   explain,
   figure,
+  openShops,
   policy,
   saveFile,
   sentence,
@@ -52,7 +60,10 @@ import {
 } from "./ui";
 
 function CardDialog({ s, household, closed, onClose, onBeside, onAction }) {
+  const waiting = !!s.request;
   const link = claimLink({ ...s, ...household });
+  // This household made its own secret, so the link is only a public path.
+  const own = !household.seed;
   return (
     <Dialog
       label={"Claim card for " + household.name}
@@ -60,7 +71,7 @@ function CardDialog({ s, household, closed, onClose, onBeside, onAction }) {
       className="claimcard"
     >
       <div>
-        <span className="eyebrow">CLAIM CARD</span>
+        <span className="eyebrow">{own ? "VOUCHER LINK" : "CLAIM CARD"}</span>
         <h2>{household.name}</h2>
         <p>
           {household.ref && household.ref + " · "}
@@ -70,24 +81,27 @@ function CardDialog({ s, household, closed, onClose, onBeside, onAction }) {
       <Qr text={link} label={"QR code for " + household.name} />
       <div>
         <p className="note">
-          Scan with a phone camera. Whoever holds this card can claim, so hand
-          it over in person.
+          {own
+            ? "It opens only on the phone that enrolled. This household keeps its own secret, so nobody here can claim, follow or cancel its voucher."
+            : "Scan with a phone camera. Whoever holds this card can claim, so hand it over in person."}
         </p>
-        <button className="primary wide" onClick={() => onBeside(household)}>
-          <Columns2 size={16} /> Try it beside this console
-        </button>
+        {!own && (
+          <button className="primary wide" onClick={() => onBeside(household)}>
+            <Columns2 size={16} /> Try it beside this console
+          </button>
+        )}
         <div className="actions">
           <CopyButton
             className="outline"
             text={link}
-            label="Copy claim link"
+            label={own ? "Copy voucher link" : "Copy claim link"}
             done="Link copied"
           />
           <a className="outline" href={link} target="_blank" rel="noreferrer">
             <Smartphone size={16} /> Open as household
           </a>
         </div>
-        {!closed && (
+        {!closed && !own && (
           <div className="lost">
             <span>
               <b>Lost or stolen?</b> Two guardians can cancel this card until it
@@ -96,13 +110,14 @@ function CardDialog({ s, household, closed, onClose, onBeside, onAction }) {
             <div className="actions">
               <button
                 className="outline"
-                disabled={!s.spares.length}
+                disabled={waiting || !s.spares.length}
                 onClick={() => onAction("replace", household)}
               >
                 Cancel and replace
               </button>
               <button
                 className="outline"
+                disabled={waiting}
                 onClick={() => onAction("remove", household)}
               >
                 Remove household
@@ -125,8 +140,16 @@ function Visibility({ sealed }) {
   const rows = [
     ["Household names", onlyYou([true, "Your list"])],
     [
-      "Which household claimed",
+      "Which printed card claimed",
       onlyYou(sealed ? [false, "Codes cleared"] : [true, "Until cleared"]),
+    ],
+    [
+      "Which self-enrolled household claimed",
+      [
+        [false, "Impossible (household-owned secret)"],
+        [false, "Hidden"],
+        [false, "Hidden"],
+      ],
     ],
     ["That a claim happened", all("As a code")],
     ["Merchant and amount", all("Live")],
@@ -295,9 +318,9 @@ function Dashboard({ s, data, stale, onBeside }) {
 }
 
 const SHEET = 200;
-function PrintCards({ s, from }) {
-  const shops = merchants
-    .filter((m) => m.category & s.allowed)
+function PrintCards({ s, from, list }) {
+  const shops = openShops(s.allowed, list)
+    .slice(0, 3)
     .map((m) => m.name);
   return (
     <div className="printout">
@@ -313,13 +336,24 @@ function PrintCards({ s, from }) {
               {sentence(policy(s.allowed))}
             </p>
             <small>
-              Scan with your phone camera to claim. It works once.
-              <br />
-              No smartphone? Take this card to{" "}
-              {shops.join(" or ") || "an approved shop"}. Staff can scan it for
-              you.
-              <br />
-              Keep this card safe, like cash.
+              {h.seed ? (
+                <>
+                  Scan with your phone camera to claim. It works once.
+                  <br />
+                  No smartphone? Take this card to{" "}
+                  {shops.join(" or ") || "an approved shop"}. Staff can scan it
+                  for you.
+                  <br />
+                  Keep this card safe, like cash.
+                </>
+              ) : (
+                <>
+                  Scan with the phone you enrolled with. It opens on no other
+                  phone.
+                  <br />
+                  New phone? Enter your recovery code there first.
+                </>
+              )}
             </small>
           </div>
           <Qr
@@ -497,14 +531,14 @@ function Cards({
           <div key={h.index}>
             <small>{h.row}</small>
             <b>{h.name}</b>
-            <span>{h.ref}</span>
+            <span>{h.commitment ? "Own secret" : h.ref}</span>
             {!s.sealed && (
               <button
                 className="plain"
                 onClick={() => setOpen(h.index)}
                 aria-label={"Show card for " + h.name}
               >
-                <QrCode size={16} /> Show card
+                <QrCode size={16} /> {h.seed ? "Show card" : "Show link"}
               </button>
             )}
           </div>
@@ -592,26 +626,39 @@ export default function Handout({ s, setS, onReset }) {
   const [printing, setPrinting] = useState(null),
     [open, setOpen] = useState(null),
     [action, setAction] = useState(null),
+    [adding, setAdding] = useState(false),
+    [asking, setAsking] = useState(false),
     [beside, setBeside] = useState(null);
   const closed = !!data && data.expires * 1000 <= Date.now();
   const change = (next) => setS({ ...next });
+  const request = useRequest(s, change);
   // The first card nobody has opened beside the console yet.
   const [tried, setTried] = useState([]);
-  function show(card, view = "household") {
+  function show(card, view = "household", shop) {
     card ||=
       !s.sealed &&
-      (s.households.find((h) => !tried.includes(h.index)) || s.households[0]);
+      (s.households.find((h) => h.seed && !tried.includes(h.index)) ||
+        s.households.find((h) => h.seed));
     if (card) setTried((now) => [...now, card.index]);
     setOpen(null);
-    setBeside({ card: card || null, view: card ? view : "report" });
+    setBeside({
+      card: card || null,
+      shop,
+      view: card || shop ? view : "report",
+    });
   }
   useEffect(() => {
-    if (printing === null) return;
+    if (!printing) return;
     const after = () => setPrinting(null);
     window.addEventListener("afterprint", after);
     window.print();
     return () => window.removeEventListener("afterprint", after);
   }, [printing]);
+  // The cards name the shops that are approved on the day they are printed.
+  const print = (from) =>
+    getShops(s.program)
+      .catch(() => undefined)
+      .then((list) => setPrinting({ from, list }));
   async function finish() {
     if (
       confirm(
@@ -628,14 +675,24 @@ export default function Handout({ s, setS, onReset }) {
         stale={stale}
         onBeside={() => (beside ? setBeside(null) : show())}
       />
+      <RequestBar s={s} request={request} onOpen={() => setAsking(true)} />
       <Controls s={s} data={data} onAction={setAction} />
+      <Shops
+        s={s}
+        version={data?.ledger}
+        closed={closed}
+        waiting={!!s.request}
+        onAdd={() => setAdding(true)}
+        onAction={(shop) => setAction({ kind: "shop", shop })}
+        onTill={(shop) => show(beside?.card, "till", shop)}
+      />
       <Cards
         s={s}
         closed={closed}
         open={open}
         setOpen={setOpen}
         onSeal={finish}
-        onPrint={setPrinting}
+        onPrint={print}
         onChange={change}
         onBeside={show}
         onAction={(kind, { index }) => {
@@ -671,7 +728,7 @@ export default function Handout({ s, setS, onReset }) {
           </button>
         </section>
       </div>
-      {printing !== null && <PrintCards s={s} from={printing} />}
+      {printing && <PrintCards s={s} {...printing} />}
       {action && data && (
         <GuardianDialog
           s={s}
@@ -679,6 +736,10 @@ export default function Handout({ s, setS, onReset }) {
           action={action}
           onChange={change}
           onClose={() => setAction(null)}
+          onWaiting={() => {
+            setAction(null);
+            setAsking(true);
+          }}
           onShow={
             s.sealed
               ? null
@@ -689,6 +750,25 @@ export default function Handout({ s, setS, onReset }) {
                   else show();
                 }
           }
+        />
+      )}
+      {adding && (
+        <RegisterShop
+          s={s}
+          onClose={() => setAdding(false)}
+          onReady={(shop) => {
+            setAdding(false);
+            setAction({ kind: "shop", shop });
+          }}
+        />
+      )}
+      {asking && s.request && (
+        <RequestDialog
+          s={s}
+          state={request.state}
+          onDone={request.setDone}
+          onChange={change}
+          onClose={() => setAsking(false)}
         />
       )}
       {beside && (

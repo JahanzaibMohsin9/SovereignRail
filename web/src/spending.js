@@ -12,8 +12,8 @@ import {
   call,
   finish,
   getProgram,
+  getShops,
   i128,
-  merchants,
   read,
   readySponsor,
   save,
@@ -42,13 +42,12 @@ export async function passPolicy(owner, key) {
     new Contract(owner).call("get_session", bhex(key)),
   );
   if (!result) throw Error("This pass was never activated.");
-  const shop = merchants.findIndex((m) => m.address === result.merchant);
   const spent = Number(result.spent) / 1e7,
     limit = Number(result.max_amount) / 1e7,
     expires = Number(result.expires_at),
     uses = result.max_uses - result.used_count;
   return {
-    shop,
+    shop: result.merchant,
     spent,
     limit,
     expires,
@@ -80,7 +79,7 @@ export async function sharePass(s, { shop, limit, uses, hours }) {
           "grant_session_key",
           bhex(publicHex(seed)),
           u64(s.program),
-          address(merchants[shop].address),
+          address(shop),
           i128(stroops(limit)),
           u32(uses),
           u64(expires),
@@ -129,12 +128,14 @@ export async function openPass({ program, owner, seed }) {
   );
 }
 export async function passState(s) {
-  const [{ p, asset }, policy, left] = await Promise.all([
+  const [{ p, asset }, policy, left, shops] = await Promise.all([
     getProgram(s.program),
     passPolicy(s.owner, s.key),
     balance(s),
+    getShops(s.program),
   ]);
-  return { name: p.name, asset, left, ...policy };
+  const shopName = shops.find((m) => m.address === policy.shop)?.name;
+  return { name: p.name, asset, left, shopName, ...policy };
 }
 
 export async function payWithPass(s, shop, amount, update) {
@@ -150,7 +151,7 @@ export async function payWithPass(s, shop, amount, update) {
         "redeem_voucher",
         u64(s.program),
         address(s.owner),
-        address(merchants[shop].address),
+        address(shop),
         i128(stroops(amount)),
         u64(0),
       ),

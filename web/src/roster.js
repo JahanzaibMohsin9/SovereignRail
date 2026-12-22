@@ -1,10 +1,13 @@
 // Household lists and claim links. Everything here runs in the agency's or the
 // household's browser. Nothing in this file touches the network.
 import { Buffer } from "buffer";
+import { fromUrl64, hasEnrollCode, readEnrollCode, url64 } from "./packet.js";
 
 export const MAX_LEVELS = 12;
 export const MAX_HOUSEHOLDS = 2 ** MAX_LEVELS;
 const VERSION = 2;
+// A path without a secret, for a household that made its own.
+const PATH = 3;
 const HEAD = 9;
 
 function splitRows(text) {
@@ -91,12 +94,18 @@ export function parseRoster(text) {
     .slice(hasHeader ? 1 : 0)
     .map((r) => {
       const cell = (field, length) => (r[column[field]] || "").slice(0, length);
-      return {
+      const row = {
         name: cell("name", 80) || cell("ref", 40) || cell("id", 40),
         ref: cell("ref", 40),
         id: cell("id", 40),
         phone: cell("phone", 40),
       };
+      const code = r.find(hasEnrollCode);
+      if (!code) return row;
+      // A code may sit in any column, so it must not pass for a name or an ID.
+      const { commitment, label } = readEnrollCode(code);
+      for (const key in row) if (hasEnrollCode(row[key])) row[key] = "";
+      return { ...row, name: row.name || label || "Self-enrolled", commitment };
     })
     .filter((r) => r.name);
 }
@@ -144,7 +153,12 @@ function nameKey(name) {
  * Shared phones and similar names are only hints, so a person decides.
  */
 export function findRepeats(households) {
-  const seen = { id: new Map(), ref: new Map(), phone: new Map() };
+  const seen = {
+    code: new Map(),
+    id: new Map(),
+    ref: new Map(),
+    phone: new Map(),
+  };
   const names = new Map(),
     namesWithoutId = new Map();
   const found = [];
@@ -157,15 +171,17 @@ export function findRepeats(households) {
   households.forEach((h, i) => {
     const id = idKey(h.id || ""),
       name = nameKey(h.name);
-    const byId = first(seen.id, id, i),
+    const byCode = first(seen.code, h.commitment, i),
+      byId = first(seen.id, id, i),
       byRef = first(seen.ref, (h.ref || "").toLowerCase(), i),
       byPhone = first(seen.phone, phoneKey(h.phone || ""), i);
     // Two different ID numbers already prove that a shared name is a chance.
     const anyName = first(names, name, i);
     const nameNoId = id ? namesWithoutId.get(name) : anyName;
     if (!id) first(namesWithoutId, name, i);
-    if (h.reviewed) return;
+    if (h.reviewed && byCode === undefined) return;
     const matches = [
+      [byCode, "Same enrollment code"],
       [byId, "Same ID number"],
       [byRef, "Same reference"],
       [byPhone, "Same phone"],
@@ -176,7 +192,9 @@ export function findRepeats(households) {
     found.push({
       index: i,
       other,
-      certain: byId !== undefined,
+      certain: byCode !== undefined || byId !== undefined,
+      // One code can only ever hold one voucher.
+      same: byCode !== undefined,
       reasons: matches.filter(([o]) => o === other).map(([, reason]) => reason),
     });
   });
@@ -192,38 +210,29 @@ export const credential = (seed) => ({
   salt: "sovereignrail:v1:salt:" + seed,
 });
 
-// The part after # is never sent to a server.
+// The part after # is never sent to a server. A household that made its own
+// secret gets a link without one, which is useless to anybody else.
 export function claimLink({ program, index, seed, siblings }) {
   const head = Buffer.alloc(HEAD);
-  head[0] = VERSION;
+  head[0] = seed ? VERSION : PATH;
   head.writeUIntBE(program, 1, 6);
   head.writeUInt16BE(index, 7);
   const data = Buffer.concat([
     head,
-    Buffer.from(seed, "hex"),
+    Buffer.from(seed || "", "hex"),
     ...siblings.map((s) => Buffer.from(s, "hex")),
   ]);
   return location.origin + "/?claim#" + url64(data);
 }
-const url64 = (data) =>
-  data
-    .toString("base64")
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
-const fromUrl64 = (text) =>
-  /^[\w-]+$/.test(text)
-    ? Buffer.from(text.replace(/-/g, "+").replace(/_/g, "/"), "base64")
-    : Buffer.alloc(0);
-
 export function readClaim(fragment) {
   const data = fromUrl64(fragment.replace(/^#/, ""));
-  const start = HEAD + 16;
+  const own = data[0] === PATH;
+  const start = own ? HEAD : HEAD + 16;
   const levels = (data.length - start) / 32;
   if (data[0] === 1 && data.length >= 24)
     throw Error("This card belongs to an earlier version of the demo.");
   if (
-    data[0] !== VERSION ||
+    (data[0] !== VERSION && !own) ||
     !Number.isInteger(levels) ||
     levels < 0 ||
     levels > MAX_LEVELS
@@ -232,7 +241,7 @@ export function readClaim(fragment) {
   return {
     program: data.readUIntBE(1, 6),
     index: data.readUInt16BE(7),
-    seed: data.subarray(HEAD, start).toString("hex"),
+    seed: own ? null : data.subarray(HEAD, start).toString("hex"),
     siblings: Array.from({ length: levels }, (_, i) =>
       data.subarray(start + i * 32, start + 32 + i * 32).toString("hex"),
     ),

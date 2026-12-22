@@ -70,6 +70,7 @@ const messages = {
   25: "This card was cancelled",
   27: "This shop cannot be added",
   28: "This bill was already paid",
+  29: "That till code is in use",
 };
 export class Refusal extends Error {
   constructor(reason, meanings = messages) {
@@ -161,6 +162,27 @@ export async function getProgram(id) {
   if (!asset) throw Error("Unknown program asset");
   return { p: result, ledger, asset };
 }
+/** Every shop a program can pay, as the vault lists them right now. */
+export async function getShops(program) {
+  const { result } = await read(call("get_shops", u64(program)));
+  return result.map((s) => ({
+    ...s,
+    settled: Number(s.settled) / 1e7,
+    payments: Number(s.payments),
+  }));
+}
+/** Can this account be paid in the program's asset? */
+export async function canReceive(id, asset) {
+  try {
+    await read(
+      new Contract(asset === "USDC" ? sac : xlm).call("balance", address(id)),
+    );
+    return true;
+  } catch (e) {
+    if (e instanceof Refusal) return false;
+    throw e;
+  }
+}
 export async function receipt(id) {
   const { p, ledger, asset } = await getProgram(id);
   const funded = p.total_funded,
@@ -205,7 +227,10 @@ export async function receipt(id) {
  * it has read. The recorded agency run ships with a saved copy.
  */
 export async function activity(id, created) {
-  const h = await retryTransport(() => server.getHealth());
+  const [h, shops] = await Promise.all([
+    retryTransport(() => server.getHealth()),
+    getShops(id).catch(() => []),
+  ]);
   const latestTime = Number(h.latestLedgerCloseTime),
     oldestTime = Number(h.oldestLedgerCloseTime);
   const pace =
@@ -218,7 +243,8 @@ export async function activity(id, created) {
       topics: [["*", u64(id).toXDR("base64"), "**"]],
     },
   ];
-  const events = [];
+  const events = [],
+    approved = new Map();
   let page = { startLedger: Math.max(h.oldestLedger + 5, guess) };
   for (let i = 0; i < 16; i++) {
     const res = await retryTransport(() =>
@@ -238,14 +264,20 @@ export async function activity(id, created) {
         });
       if (kind === "voucher_redeemed_event") {
         const shop = scValToNative(e.topic[2]);
+        const paid = [...shops, ...merchants].find((m) => m.address === shop);
         events.push({
           ...base,
           kind: "payment",
-          merchant: merchants.find((m) => m.address === shop)?.name || shop,
+          shop,
+          merchant: paid?.name || shop,
+          category: paid?.category,
+          reference: Number(value.reference),
           amount: units(value.amount),
           time: Number(value.timestamp),
         });
       }
+      if (kind === "merchant_registered_event")
+        approved.set(e.txHash, value.name);
       if (kind === "donor_refunded_event")
         events.push({
           ...base,
@@ -268,6 +300,8 @@ export async function activity(id, created) {
       break;
     page = { cursor: res.cursor };
   }
+  for (const e of events)
+    if (approved.has(e.hash)) e.detail = approved.get(e.hash);
   const memory = "events-" + vault + "-" + id;
   const known = new Map();
   const saved =
@@ -467,6 +501,20 @@ async function proveEligibility(s, update) {
   delete s.salt;
   await save(s);
 }
+/** A new account for a shop. Only this browser holds its key. */
+export async function newShopAccount(asset, update) {
+  const s = sponsorAccount();
+  s.store = "shop-" + vault + "-" + s.source;
+  s.log = [];
+  await readySponsor(s, update);
+  if (asset === "USDC") {
+    update("Letting the shop receive test USDC");
+    await send(s, "Trust", [Operation.changeTrust({ asset: usdc })], {
+      classic: true,
+    });
+  }
+  return s;
+}
 export async function buyUsdc(s, amount, update) {
   if (s.asset !== "USDC") return;
   update("Exchanging test XLM for test USDC");
@@ -574,6 +622,7 @@ export function beginAgency({
   days,
   households,
   checks,
+  guardians,
 }) {
   return save({
     ...sponsorAccount(),
@@ -587,12 +636,15 @@ export function beginAgency({
     days,
     checks,
     // ID and phone numbers were only needed to find repeats. They stop here.
-    households: households.map(({ name, ref }, index) => ({
+    // A household that enrolled itself sent a commitment, never its secret.
+    households: households.map(({ name, ref, commitment }, index) => ({
       name,
       ref,
       index,
-      seed: newSeed(),
+      ...(commitment ? { commitment } : { seed: newSeed() }),
     })),
+    // Public keys of guardians who sign on their own devices.
+    ...(guardians && { invited: guardians }),
     // Sealed cards, committed with the list, that can replace a lost one later
     // without changing the root that every other card depends on.
     spares: Array.from({ length: spareCount(households.length) }, (_, i) => ({
@@ -613,11 +665,17 @@ export async function publish(s, update) {
     update("Committing households to one root");
     const cards = [...s.households, ...s.spares];
     const [{ result }, guardians] = await Promise.all([
-      ask({ op: "tree", credentials: cards.map((c) => credential(c.seed)) }),
-      newGuardians(),
+      ask({
+        op: "tree",
+        credentials: cards.map(({ seed, commitment }) =>
+          commitment ? { commitment } : credential(seed),
+        ),
+      }),
+      newGuardians(s.invited),
     ]);
     cards.forEach((c) => (c.siblings = result.paths[c.index]));
     s.guardians = guardians;
+    delete s.invited;
     s.root = result.root;
     await save(s);
   }
@@ -633,10 +691,17 @@ export async function publish(s, update) {
   return s;
 }
 const roles = ["Relief agency", "Independent auditor", "Donor representative"];
-/** Three ML-DSA-87 keys. In real use each belongs to a different organization. */
-const newGuardians = () =>
+/**
+ * Three ML-DSA-87 keys. For a demo this browser makes them all. Otherwise it
+ * makes the agency's own and takes the public keys the others sent.
+ */
+const newGuardians = (invited) =>
   Promise.all(
-    roles.map(async (role) => {
+    roles.map(async (role, i) => {
+      if (invited && i) {
+        const { name, key } = invited[i - 1];
+        return { role: name, key };
+      }
       const seed = token();
       const { result: key } = await ask({ op: "guardian", seed });
       return { role, seed, key };
@@ -675,6 +740,7 @@ export async function seal(s) {
   for (const h of s.households) {
     delete h.seed;
     delete h.siblings;
+    delete h.commitment;
   }
   s.spares = [];
   // A new round must cancel these cards again, so their codes stay. The names go.
@@ -799,14 +865,14 @@ async function accountExists(id) {
     throw e;
   }
 }
-export async function spendCard(s, merchant, amount, update) {
+export async function spendCard(s, merchant, amount, update, reference) {
   if (s.pending?.label === "Payment") return finish(s);
   if (!s.claimed) {
     await redeemClaim(s, update);
     s.claimed = true;
   }
   update("Paying the shop");
-  await pay(s, merchant, amount);
+  await pay(s, merchant, amount, reference);
 }
 /** A small funded program of its own, so visitors can try a real card. */
 const demoStorage = "assist-demo-" + vault;
@@ -851,7 +917,8 @@ export async function claim(s) {
     ),
   ]);
 }
-export async function pay(s, merchant, amount) {
+/** `reference` is a shop's bill number. The vault takes each one only once. */
+export async function pay(s, merchant, amount, reference = 0) {
   await send(
     s,
     "Payment",
@@ -861,8 +928,8 @@ export async function pay(s, merchant, amount) {
         u64(s.program),
         address(s.owner),
         address(merchant),
-        i128(stroops(amount)),
-        u64(0),
+        i128(stroops(String(amount))),
+        u64(reference),
       ),
     ],
     { approve: signWith(s.identity, s.owner) },

@@ -1,7 +1,6 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ArrowRight,
-  Camera,
   Check,
   LoaderCircle,
   QrCode,
@@ -12,13 +11,15 @@ import {
 import {
   demoCard,
   forgetCard,
-  merchants,
+  getShops,
   openCard,
   spendCard,
   stroops,
 } from "./ledger";
 import { claimLink, readClaim } from "./roster";
+import { ReadCode } from "./Scanner";
 import {
+  Bill,
   Checkout,
   Notice,
   Qr,
@@ -28,8 +29,10 @@ import {
   confirmed,
   createStages,
   explain,
+  openShops,
   policy,
   sentence,
+  shopName,
 } from "./ui";
 
 const problems = {
@@ -62,85 +65,6 @@ const setup = [
   ["Paying", "Pay the shop"],
 ];
 const shopKey = "assist-shop";
-
-/** Reads QR codes from the camera. Frames are never stored or sent. */
-function Scanner({ onRead }) {
-  const video = useRef(),
-    [state, setState] = useState("starting");
-  useEffect(() => {
-    let stream,
-      timer,
-      active = true;
-    (async () => {
-      const [{ default: jsQR }, media] = await Promise.all([
-        import("jsqr"),
-        navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: "environment",
-            width: { ideal: 1280 },
-            height: { ideal: 960 },
-          },
-        }),
-      ]);
-      stream = media;
-      if (!active) return stream.getTracks().forEach((t) => t.stop());
-      const el = video.current;
-      el.srcObject = stream;
-      await el.play();
-      setState("ready");
-      const canvas = document.createElement("canvas");
-      const context = canvas.getContext("2d", { willReadFrequently: true });
-      const look = () => {
-        if (!active) return;
-        const side = Math.min(el.videoWidth, el.videoHeight);
-        if (side) {
-          canvas.width = canvas.height = side;
-          context.drawImage(
-            el,
-            (el.videoWidth - side) / 2,
-            (el.videoHeight - side) / 2,
-            side,
-            side,
-            0,
-            0,
-            side,
-            side,
-          );
-          const image = context.getImageData(0, 0, side, side);
-          const code = jsQR(image.data, side, side, {
-            inversionAttempts: "dontInvert",
-          });
-          if (code?.data && onRead(code.data)) return;
-        }
-        timer = setTimeout(look, 180);
-      };
-      look();
-    })().catch((e) => {
-      if (active) setState(e.name === "NotAllowedError" ? "denied" : "missing");
-    });
-    return () => {
-      active = false;
-      clearTimeout(timer);
-      stream?.getTracks().forEach((t) => t.stop());
-    };
-  }, []);
-  return (
-    <div className="scanner">
-      <video ref={video} muted playsInline aria-label="Camera view" />
-      {state === "ready" ? (
-        <i aria-hidden="true" />
-      ) : (
-        <p role="status">
-          {state === "starting"
-            ? "Starting the camera…"
-            : state === "denied"
-              ? "Camera access is off. Allow it in your browser settings, or paste the card’s link below."
-              : "No camera found. Paste the card’s link below."}
-        </p>
-      )}
-    </div>
-  );
-}
 
 /** Visitors have no printed card, so this makes a real one on Testnet. */
 function TryIt({ onCard }) {
@@ -192,13 +116,18 @@ function TryIt({ onCard }) {
   );
 }
 
-function Scan({ onCard }) {
-  const [scanning, setScanning] = useState(false),
-    [text, setText] = useState(""),
-    [error, setError] = useState("");
+function Scan({ onCard, bill, onCancel }) {
+  const [error, setError] = useState("");
   function read(value) {
     try {
-      onCard(readClaim(value.slice(value.indexOf("#"))));
+      const card = readClaim(value.slice(value.indexOf("#")));
+      if (!card.seed)
+        throw Error(
+          "This household holds its own secret, so it pays from its own phone.",
+        );
+      if (bill && card.program !== bill.program)
+        throw Error("This card belongs to a different program.");
+      onCard(card);
       return true;
     } catch (e) {
       setError(
@@ -220,34 +149,18 @@ function Scan({ onCard }) {
           For staff and shops helping someone without a smartphone. The
           household needs only their printed card.
         </p>
-        {scanning ? (
-          <Scanner onRead={read} />
-        ) : (
-          <button className="primary wide" onClick={() => setScanning(true)}>
-            <Camera size={18} /> Scan QR code with camera
+        {bill && <Bill bill={bill} asset={bill.asset} />}
+        <ReadCode
+          button="Scan QR code with camera"
+          label="Or paste the card’s link"
+          onRead={read}
+        />
+        {error && <p role="alert">{error}</p>}
+        {bill && (
+          <button className="plain restart" onClick={onCancel}>
+            Back to the till
           </button>
         )}
-        {error && <p role="alert">{error}</p>}
-        <form
-          className="field paste"
-          onSubmit={(e) => {
-            e.preventDefault();
-            read(text.trim());
-          }}
-        >
-          <label htmlFor="link">Or paste the card’s link</label>
-          <div>
-            <input
-              id="link"
-              value={text}
-              autoComplete="off"
-              onChange={(e) => setText(e.target.value)}
-            />
-            <button className="outline" disabled={!text.trim()}>
-              Open
-            </button>
-          </div>
-        </form>
       </section>
       <section className="panel context">
         <h3>
@@ -263,16 +176,17 @@ function Scan({ onCard }) {
           give this page to staff and shops they trust.
         </p>
       </section>
-      <TryIt onCard={onCard} />
+      {!bill && <TryIt onCard={onCard} />}
     </div>
   );
 }
 
-function Pay({ card, onNext }) {
+function Pay({ card, bill, onPaid, onNext }) {
   const [found, setFound] = useState(),
     [error, setError] = useState(""),
-    [shop, setShop] = useState(0),
-    [amount, setAmount] = useState(""),
+    [shops, setShops] = useState([]),
+    [shop, setShop] = useState(bill?.shop),
+    [amount, setAmount] = useState(bill ? String(bill.amount) : ""),
     [agreed, setAgreed] = useState(false),
     [busy, setBusy] = useState(""),
     [msg, setMsg] = useState(null),
@@ -284,19 +198,16 @@ function Pay({ card, onNext }) {
     return card_;
   }
   useEffect(() => {
-    open()
-      .then(({ s }) => {
-        const usual = Number(localStorage.getItem(shopKey));
-        const covered = (i) => merchants[i]?.category & s.allowed;
+    Promise.all([getShops(card.program), open()])
+      .then(([list, { s }]) => {
+        const usual = localStorage.getItem(shopKey);
+        const covered = openShops(s.allowed, list);
+        setShops(list);
         setFresh(!s.claimed);
-        setShop(
-          covered(usual)
-            ? usual
-            : Math.max(
-                0,
-                merchants.findIndex((_, i) => covered(i)),
-              ),
-        );
+        if (!bill)
+          setShop(
+            (covered.find((m) => m.address === usual) || covered[0])?.address,
+          );
       })
       .catch((e) => setError(e.message));
   }, []);
@@ -327,15 +238,13 @@ function Pay({ card, onNext }) {
       try {
         if (Number(stroops(amount)) > Math.round(left * 1e7))
           throw Error(`Only ${cash(left, s.asset)} is left on this card.`);
-        if (!(merchants[shop].category & s.allowed))
-          throw Error(`This card covers ${purpose.toLowerCase()} only.`);
       } catch (e) {
         return setMsg({ kind: "blocked", text: e.message });
       }
     }
     setBusy(s.claimed ? "Paying the shop" : setup[0][0]);
     try {
-      await spendCard(s, merchants[shop].address, amount, setBusy);
+      await spendCard(s, shop, amount, setBusy, bill?.reference);
       localStorage.setItem(shopKey, shop);
       setMsg(confirmed(s.log.at(-1)));
       await forgetCard(s);
@@ -343,7 +252,8 @@ function Pay({ card, onNext }) {
         ...found,
         left: left - Number(amount),
       }));
-      setPaid({ amount, shop: merchants[shop].name, left: next.left });
+      if (bill) onPaid(next.left);
+      else setPaid({ amount, shop: shopName(shop, shops), left: next.left });
     } catch (e) {
       setMsg(explain(e));
     } finally {
@@ -408,22 +318,27 @@ function Pay({ card, onNext }) {
             ) : (
               <>
                 <fieldset disabled={!!busy || !!s.pending}>
-                  <Checkout
-                    allowed={s.allowed}
-                    coveredOnly
-                    shop={shop}
-                    onShop={(i) => {
-                      setShop(i);
-                      setMsg(null);
-                    }}
-                    amount={amount}
-                    onAmount={(v) => {
-                      setAmount(v);
-                      setAgreed(false);
-                      setMsg(null);
-                    }}
-                    asset={s.asset}
-                  />
+                  {bill ? (
+                    <Bill bill={bill} asset={s.asset} />
+                  ) : (
+                    <Checkout
+                      allowed={s.allowed}
+                      shops={shops}
+                      coveredOnly
+                      shop={shop}
+                      onShop={(next) => {
+                        setShop(next);
+                        setMsg(null);
+                      }}
+                      amount={amount}
+                      onAmount={(v) => {
+                        setAmount(v);
+                        setAgreed(false);
+                        setMsg(null);
+                      }}
+                      asset={s.asset}
+                    />
+                  )}
                   <label className="agree">
                     <input
                       type="checkbox"
@@ -458,21 +373,23 @@ function Pay({ card, onNext }) {
   );
 }
 
-export default function Assist() {
+/** With a bill, this is the till's second half: the shop and amount are set. */
+export default function Assist({ bill, onPaid, onCancel }) {
   const [card, setCard] = useState(() => {
     try {
-      return location.hash ? readClaim(location.hash) : null;
+      const found = !bill && location.hash ? readClaim(location.hash) : null;
+      return found?.seed ? found : null;
     } catch {
       return null;
     }
   });
   // The card's key should not stay in this phone's address bar or history.
   useEffect(() => {
-    window.history.replaceState(null, "", "/?assist");
+    if (!bill) window.history.replaceState(null, "", "/?assist");
   }, []);
   return card ? (
-    <Pay card={card} onNext={() => setCard(null)} />
+    <Pay card={card} bill={bill} onPaid={onPaid} onNext={() => setCard(null)} />
   ) : (
-    <Scan onCard={setCard} />
+    <Scan onCard={setCard} bill={bill} onCancel={onCancel} />
   );
 }

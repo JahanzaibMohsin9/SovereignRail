@@ -4,6 +4,7 @@ import { Buffer } from "buffer";
 import { MAX_HOUSEHOLDS, MAX_LEVELS } from "./roster.js";
 
 const FORMAT = "sovereignrail-agency-backup";
+const GUARDIAN = "sovereignrail-guardian-key";
 const ROUNDS = 600000;
 export const MIN_PASSWORD = 8;
 
@@ -26,10 +27,10 @@ async function passwordKey(password, salt, rounds) {
 const text64 = (b) => Buffer.from(b).toString("base64");
 const from64 = (t) => new Uint8Array(Buffer.from(String(t), "base64"));
 
-export async function sealBackup(session, vault, password) {
+/** Encrypt some data into a small text file. */
+async function sealFile(format, vault, data, password) {
   if (password.length < MIN_PASSWORD)
     throw Error(`Use a password with at least ${MIN_PASSWORD} characters.`);
-  const { store, ...data } = session;
   const salt = crypto.getRandomValues(new Uint8Array(16)),
     iv = crypto.getRandomValues(new Uint8Array(12));
   const encrypted = await crypto.subtle.encrypt(
@@ -39,7 +40,7 @@ export async function sealBackup(session, vault, password) {
   );
   return JSON.stringify(
     {
-      format: FORMAT,
+      format,
       version: 2,
       vault,
       created: new Date().toISOString(),
@@ -54,6 +55,13 @@ export async function sealBackup(session, vault, password) {
   );
 }
 
+export function sealBackup(session, vault, password) {
+  const { store, ...data } = session;
+  return sealFile(FORMAT, vault, data, password);
+}
+export const sealGuardian = ({ name, seed, key }, vault, password) =>
+  sealFile(GUARDIAN, vault, { name, seed, key }, password);
+
 const isHex = (v, length) =>
   typeof v === "string" && v.length === length && /^[0-9a-f]+$/.test(v);
 const isCard = (h) =>
@@ -61,6 +69,7 @@ const isCard = (h) =>
   h.index >= 0 &&
   h.index < MAX_HOUSEHOLDS &&
   (h.seed === undefined || isHex(h.seed, 32)) &&
+  (h.commitment === undefined || isHex(h.commitment, 64)) &&
   (h.siblings === undefined ||
     (Array.isArray(h.siblings) &&
       h.siblings.length <= MAX_LEVELS &&
@@ -94,22 +103,26 @@ const isSession = (s) =>
       s.guardians.every(
         (g) =>
           typeof g?.role === "string" &&
-          isHex(g.seed, 64) &&
+          // Another organization's guardian keeps its own seed.
+          (g.seed === undefined || isHex(g.seed, 64)) &&
           isHex(g.key, 5184),
       )));
 
-export async function openBackup(text, vault, password) {
+async function openFile(format, vault, text, password) {
   let file;
   try {
     file = JSON.parse(text);
   } catch {
     /* Reported below with every other unknown file. */
   }
-  if (file?.format !== FORMAT || file.version !== 2)
-    throw Error("That is not an agency backup file.");
+  if (file?.format !== format || file.version !== 2)
+    throw Error(
+      format === FORMAT
+        ? "That is not an agency backup file."
+        : "That is not a guardian key file.",
+    );
   if (file.vault !== vault)
-    throw Error("This backup belongs to a different vault.");
-  let session;
+    throw Error("This file belongs to a different vault.");
   try {
     if (!(file.rounds >= 100000 && file.rounds <= 5000000)) throw Error();
     const key = await passwordKey(password, from64(file.salt), file.rounds);
@@ -118,10 +131,20 @@ export async function openBackup(text, vault, password) {
       key,
       from64(file.data),
     );
-    session = JSON.parse(new TextDecoder().decode(plain));
+    return JSON.parse(new TextDecoder().decode(plain));
   } catch {
     throw Error("Wrong password, or the file is damaged.");
   }
+}
+
+export async function openGuardian(text, vault, password) {
+  const g = await openFile(GUARDIAN, vault, text, password);
+  if (typeof g?.name !== "string" || !isHex(g.seed, 64) || !isHex(g.key, 5184))
+    throw Error("This key file is incomplete.");
+  return g;
+}
+export async function openBackup(text, vault, password) {
+  const session = await openFile(FORMAT, vault, text, password);
   if (!isSession(session)) throw Error("This backup is incomplete.");
   delete session.store;
   return session;

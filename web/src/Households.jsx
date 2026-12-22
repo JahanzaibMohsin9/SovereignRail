@@ -7,7 +7,9 @@ import {
   FileUp,
   Info,
   LockKeyhole,
+  Printer,
   ShieldCheck,
+  Smartphone,
   TriangleAlert,
   Undo2,
   UsersRound,
@@ -22,7 +24,9 @@ import {
   parseRoster,
   toCsv,
 } from "./roster";
-import { cash, plural, saveFile } from "./ui";
+import { enrollCodes, readEnrollCode } from "./packet";
+import { ReadCode } from "./Scanner";
+import { CopyButton, cash, plural, saveFile } from "./ui";
 
 // How large a group a claim hides in. Below ten, guessing gets easy.
 const crowds = [
@@ -55,6 +59,78 @@ function Crowd({ count }) {
         </span>
         {crowds[at][1]} privacy
       </span>
+    </div>
+  );
+}
+
+/** Add codes to a list. A code goes to the row it names, or to a new one. */
+export function addCodes(list, text) {
+  const next = [...list];
+  let added = 0;
+  for (const code of enrollCodes(text)) {
+    const { commitment, label } = readEnrollCode(code);
+    if (next.some((h) => h.commitment === commitment)) continue;
+    const wanted = label.trim().toLowerCase();
+    const at = next.findIndex(
+      (h) =>
+        wanted &&
+        !h.commitment &&
+        [h.ref, h.name].some((v) => v.toLowerCase() === wanted),
+    );
+    if (at >= 0) next[at] = { ...next[at], commitment };
+    else {
+      const name = label || "Self-enrolled " + (next.length + 1);
+      next.push({ name, ref: "", id: "", phone: "", commitment });
+      added++;
+    }
+  }
+  return { next, added };
+}
+/** Households that made their own secret hand over a code, by QR or as text. */
+function Codes({ list, onCodes }) {
+  const [msg, setMsg] = useState("");
+  function read(text) {
+    try {
+      if (!enrollCodes(text).length)
+        throw Error("That is not an enrollment code.");
+      const { next, added } = addCodes(list, text);
+      const known = next.filter((h) => h.commitment).length;
+      const before = list.filter((h) => h.commitment).length;
+      setMsg(
+        known === before
+          ? "That code is already on the list."
+          : `Added ${plural(known - before, "enrollment code")}.`,
+      );
+      onCodes(next, added);
+      return true;
+    } catch (e) {
+      setMsg(e.message);
+      return false;
+    }
+  }
+  return (
+    <div className="codes">
+      <p className="note">
+        Each household opens the enrollment page and shows you a code. Its
+        secret never leaves its phone, so nobody here can follow or spend its
+        voucher, or replace it if the phone is lost.
+      </p>
+      <CopyButton
+        className="outline"
+        text={location.origin + "/?enroll"}
+        label="Copy enrollment page link"
+        done="Link copied"
+      />
+      <ReadCode
+        button="Scan an enrollment code"
+        label="Or paste enrollment codes"
+        onRead={read}
+      />
+      {msg && (
+        <p className="note" role="status">
+          {msg}
+        </p>
+      )}
     </div>
   );
 }
@@ -188,7 +264,7 @@ function Repeats({ list, repeats, onRemove, onKeep }) {
             className="plain"
             onClick={() => onRemove(certain.map((r) => r.index))}
           >
-            Remove all {certain.length} with the same ID
+            Remove all {certain.length} exact repeats
           </button>
         )}
         {hints.length > 1 && (
@@ -225,9 +301,11 @@ function Repeats({ list, repeats, onRemove, onKeep }) {
             <button className="outline" onClick={() => onRemove([r.index])}>
               Remove row {r.index + 1}
             </button>
-            <button className="outline" onClick={() => onKeep([r.index])}>
-              Keep both
-            </button>
+            {!r.same && (
+              <button className="outline" onClick={() => onKeep([r.index])}>
+                Keep both
+              </button>
+            )}
           </div>
         </article>
       ))}
@@ -254,7 +332,18 @@ export default function Households({
   const kept = list.filter((h) => h.reviewed).length;
   const tooMany = list.length > MAX_HOUSEHOLDS;
   const tooMuch = sum > limit;
-  const [removed, setRemoved] = useState(null);
+  const [removed, setRemoved] = useState(null),
+    [selfMade, setSelfMade] = useState(false);
+  const own = list.filter((h) => h.commitment).length;
+  const codes = (
+    <Codes
+      list={list}
+      onCodes={(next, added) => {
+        setImported((n) => n + added);
+        setList(next);
+      }}
+    />
+  );
   function remove(rows) {
     setRemoved(rows.toSorted((a, b) => a - b).map((i) => [i, list[i]]));
     setList(list.filter((_, i) => !rows.includes(i)));
@@ -294,17 +383,41 @@ export default function Households({
           </p>
         </div>
       </div>
+      <div className="modes" role="group" aria-label="Who makes the secret">
+        <button aria-pressed={!selfMade} onClick={() => setSelfMade(false)}>
+          <Printer size={18} />
+          <span>
+            <b>Printed cards</b>
+            <small>
+              You make a card for each household to hold, like cash.
+            </small>
+          </span>
+        </button>
+        <button aria-pressed={selfMade} onClick={() => setSelfMade(true)}>
+          <Smartphone size={18} />
+          <span>
+            <b>Self-enrollment</b>
+            <small>Their phone makes a secret that even you never see.</small>
+          </span>
+        </button>
+      </div>
+      {selfMade && codes}
       {!list.length ? (
-        <ImportList
-          onLoad={(found) => {
-            setImported(found.length);
-            setList(found);
-          }}
-        />
+        !selfMade && (
+          <ImportList
+            onLoad={(found) => {
+              setImported(found.length);
+              setList(found);
+            }}
+          />
+        )
       ) : (
         <>
           <div className="between rosterhead">
-            <b>{plural(list.length, "household")}</b>
+            <b>
+              {plural(list.length, "household")}
+              {own > 0 && <small> · {own} self-enrolled</small>}
+            </b>
             <button
               className="plain"
               onClick={() => {
@@ -348,7 +461,9 @@ export default function Households({
               <div key={i} className={flagged.has(i) ? "repeat" : ""}>
                 <small>{i + 1}</small>
                 <b>{h.name}</b>
-                <span>{h.id || h.ref || h.phone}</span>
+                <span>
+                  {h.commitment ? "Own secret" : h.id || h.ref || h.phone}
+                </span>
                 <button
                   aria-label={"Remove " + h.name}
                   onClick={() => remove([i])}
