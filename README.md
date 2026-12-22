@@ -27,7 +27,7 @@ A relief agency has to show donors where a food grant went. Publishing the list 
 
 ## See it work
 
-| | | |
+| Time | Start here | What you will see |
 | --- | --- | --- |
 | **3 minutes** | [Start the live demo](https://sovereignrail.vercel.app/) | Fund a program, claim a voucher, watch a second claim and an airline payment get refused, pay a grocer, then reconcile the total. |
 | **5 minutes** | [Run a program as an agency](https://sovereignrail.vercel.app/?agency) | Import 24 sample households, resolve a repeated ID and issue cards. Open **Live split view** to see the household, shop and donor pages update together. |
@@ -42,10 +42,15 @@ npm run judge
 The checker needs Node 24 and no keys. It reads Stellar directly and never writes. The same seven checks run in the browser under [Evidence](https://sovereignrail.vercel.app/?replay).
 
 ```text
-PASS  Contract code and storage                 PASS  Spending pass limits and cancellation
-PASS  Every balance adds up                     PASS  Many donors, exact shares
-PASS  Zero-knowledge claim                      PASS  No personal data in events
-PASS  Post-quantum guardians                    7 of 7 passed
+PASS  Contract code and storage
+PASS  Every balance adds up
+PASS  Zero-knowledge claim
+PASS  Post-quantum guardians
+PASS  Spending pass limits and cancellation
+PASS  Many donors, exact shares
+PASS  No personal data in events
+
+7 of 7 passed, 0 failed, 0 skipped
 ```
 
 ## How it works
@@ -80,7 +85,7 @@ At every moment, each program satisfies one equation that anyone can check:
 
 ## What each person gets
 
-| | |
+| For | What they get |
 | --- | --- |
 | **Households** | A voucher on a phone or a printed card. No app, no seed phrase and no network fee. Passkey or browser-key approval, in English, Spanish, French or Arabic. A lost card can be replaced, and a [spending pass](docs/ARCHITECTURE.md#spending-passes) lets a relative shop within set limits. |
 | **Agencies** | A [console](https://sovereignrail.vercel.app/?agency) for up to 4,096 households. It finds repeated IDs, phones and similar names, prints cards and saves encrypted backups. Names stay in the browser. It works offline after the first visit. |
@@ -149,24 +154,21 @@ A signature cannot prove that the voucher was not spent elsewhere in the meantim
 | **Checked 256-bit math** · CAP-82 | Refund shares add up to the exact unclaimed total, with no rounding dust left behind. |
 
 ```mermaid
-flowchart TB
+flowchart LR
   subgraph B["Browser · names stay here"]
-    UI["React app<br/>agency, household, shop, donor, guardian"]:::app
-    P["Rust prover in WebAssembly<br/>Groth16 proofs, ML-DSA-87 signatures"]:::rust
-    O["Service worker<br/>offline app and prover"]:::app
+    direction TB
+    UI["React app<br/>works offline"]:::app
+    P["Rust prover<br/>in WebAssembly"]:::rust
     UI <--> P
-    O --- UI
   end
   subgraph S["Stellar Testnet"]
-    VC["sovereign-vault<br/>programs, claims, bills, refunds, guardians"]:::vault
-    AC["passkey-account<br/>one per household, P-256 and limited keys"]:::vault
-    T["USDC and XLM"]:::vault
-    AC -->|authorizes a payment| VC
-    VC --> T
+    direction TB
+    AC["passkey-account<br/>one per household"]:::vault
+    VC["sovereign-vault<br/>all programs"]:::vault
+    AC -->|authorizes| VC
   end
-  J["npm run judge<br/>separate cryptography libraries"]:::judge
-  UI -->|signed transactions| VC
-  J -.->|reads only| VC
+  B -->|"signed<br/>transactions"| S
+  S -.->|"reads only"| J["npm run judge<br/>separate libraries"]:::judge
 
   style B fill:none,stroke:#1d628f
   style S fill:none,stroke:#075441
