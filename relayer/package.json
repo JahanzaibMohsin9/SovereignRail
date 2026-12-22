@@ -8,6 +8,7 @@
     "deploy:testnet": "node src/deploy-testnet.mjs",
     "operator": "node src/operator.mjs",
     "check:vault": "node src/check-vault.mjs",
+    "keep:alive": "node src/keep-alive.mjs",
     "test": "node --test"
   },
   "dependencies": {

@@ -74,10 +74,7 @@ const config = {
   guardians,
 };
 // The setup cannot be repeated, so the browser build needs these exact parameters.
-fs.copyFileSync(
-  file("relayer/data/pk.bin"),
-  file("web/public/parameters.bin"),
-);
+fs.copyFileSync(file("relayer/data/pk.bin"), file("web/public/parameters.bin"));
 fs.writeFileSync(
   file("web/src/judge.json"),
   JSON.stringify(config, null, 2) + "\n",

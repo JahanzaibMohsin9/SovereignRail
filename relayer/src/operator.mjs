@@ -45,15 +45,12 @@ if (action === "fund") {
   const guardians = Object.hasOwn(manifest.programs, id)
     ? local.guardians
     : load(".env.judge-guardians.json");
-  const approvals = guardians
-    .slice(0, 2)
-    .map((g, i) => ({
-      signerIndex: i,
-      signatureHex: runPqcSign(
-        g.secret_key_hex,
-        Buffer.from(msg).toString("hex"),
-      ).signature_hex,
-    }));
+  const approvals = guardians.slice(0, 2).map((g, i) => ({
+    signerIndex: i,
+    publicKeyHex: g.public_key_hex,
+    signatureHex: runPqcSign(g.secret_key_hex, Buffer.from(msg).toString("hex"))
+      .signature_hex,
+  }));
   result = await invokeContract({
     contractId,
     method: "pqc_set_paused",

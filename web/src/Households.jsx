@@ -135,7 +135,15 @@ function Codes({ list, onCodes }) {
   );
 }
 
-function ImportList({ onLoad }) {
+/** Whether the agency prints this household's card or its phone holds the secret. */
+export const SecretBadge = ({ own }) => (
+  <em className={"secretbadge" + (own ? " own" : "")}>
+    {own ? <Smartphone size={13} /> : <Printer size={13} />}
+    {own ? "Own secret" : "Printed card"}
+  </em>
+);
+
+function ImportList({ more, onLoad }) {
   const [over, setOver] = useState(false),
     [pasting, setPasting] = useState(false),
     [text, setText] = useState(""),
@@ -171,7 +179,11 @@ function ImportList({ onLoad }) {
         }}
       >
         <FileUp size={26} />
-        <b>Drop a CSV or choose a file</b>
+        <b>
+          {more
+            ? "Drop another CSV to add to this list"
+            : "Drop a CSV or choose a file"}
+        </b>
         <small>One household per row. Only the name is required.</small>
       </button>
       <input
@@ -245,12 +257,9 @@ function Repeats({ list, repeats, onRemove, onKeep }) {
   const certain = repeats.filter((r) => r.certain);
   const hints = repeats.filter((r) => !r.certain);
   const first = useRef();
-  // Its buttons would otherwise open behind the bar at the bottom.
+  // Loading a list can push the first question below the screen.
   useEffect(() => {
-    const box = first.current.getBoundingClientRect();
-    const bar = document.querySelector(".task > .pager").offsetHeight;
-    const hidden = box.bottom + bar + 12 - window.innerHeight;
-    if (hidden > 0) window.scrollBy({ top: hidden });
+    first.current.scrollIntoView({ block: "nearest" });
   }, []);
   return (
     <section className="repeats" role="alert">
@@ -332,18 +341,12 @@ export default function Households({
   const kept = list.filter((h) => h.reviewed).length;
   const tooMany = list.length > MAX_HOUSEHOLDS;
   const tooMuch = sum > limit;
-  const [removed, setRemoved] = useState(null),
-    [selfMade, setSelfMade] = useState(false);
   const own = list.filter((h) => h.commitment).length;
-  const codes = (
-    <Codes
-      list={list}
-      onCodes={(next, added) => {
-        setImported((n) => n + added);
-        setList(next);
-      }}
-    />
-  );
+  const printed = list.length - own;
+  const [removed, setRemoved] = useState(null),
+    // Which way of adding is open. A loaded list closes the import box.
+    [adding, setAdding] = useState(list.length ? null : "cards");
+  const open = list.length ? adding : adding || "cards";
   function remove(rows) {
     setRemoved(rows.toSorted((a, b) => a - b).map((i) => [i, list[i]]));
     setList(list.filter((_, i) => !rows.includes(i)));
@@ -355,7 +358,7 @@ export default function Households({
     setRemoved(null);
   }
   const why = !list.length
-    ? "Add a list to continue."
+    ? "Add households or scan an enrollment code to continue."
     : repeats.length
       ? `Resolve ${plural(repeats.length, "possible repeat")} above to continue.`
       : tooMany
@@ -383,49 +386,83 @@ export default function Households({
           </p>
         </div>
       </div>
-      <div className="modes" role="group" aria-label="Who makes the secret">
-        <button aria-pressed={!selfMade} onClick={() => setSelfMade(false)}>
-          <Printer size={18} />
-          <span>
-            <b>Printed cards</b>
-            <small>
-              You make a card for each household to hold, like cash.
-            </small>
-          </span>
-        </button>
-        <button aria-pressed={selfMade} onClick={() => setSelfMade(true)}>
-          <Smartphone size={18} />
-          <span>
-            <b>Self-enrollment</b>
-            <small>Their phone makes a secret that even you never see.</small>
-          </span>
-        </button>
+      <p className="note under" id="ways">
+        Add households either way, or mix both in one list.
+      </p>
+      <div className="modes" role="group" aria-labelledby="ways">
+        {[
+          [
+            "cards",
+            Printer,
+            "Printed cards",
+            "Import a list. You make a card for each household to hold, like cash.",
+            printed,
+          ],
+          [
+            "codes",
+            Smartphone,
+            "Self-enrollment",
+            "Scan a code from their phone. It makes a secret that even you never see.",
+            own,
+          ],
+        ].map(([way, Icon, title, text, count]) => (
+          <button
+            key={way}
+            aria-pressed={open === way}
+            onClick={() => setAdding(open === way && list.length ? null : way)}
+          >
+            <Icon size={18} />
+            <span>
+              <b>
+                {title}
+                {count > 0 && <i>{count.toLocaleString("en-US")} added</i>}
+              </b>
+              <small>{text}</small>
+            </span>
+          </button>
+        ))}
       </div>
-      {selfMade && codes}
-      {!list.length ? (
-        !selfMade && (
-          <ImportList
-            onLoad={(found) => {
-              setImported(found.length);
-              setList(found);
-            }}
-          />
-        )
-      ) : (
+      {open === "cards" && (
+        <ImportList
+          more={list.length > 0}
+          onLoad={(found) => {
+            setImported((n) => (list.length ? n : 0) + found.length);
+            setList([...list, ...found]);
+            setAdding(null);
+          }}
+        />
+      )}
+      {open === "codes" && (
+        <Codes
+          list={list}
+          onCodes={(next, added) => {
+            setImported((n) => (list.length ? n : 0) + added);
+            setList(next);
+          }}
+        />
+      )}
+      {list.length > 0 && (
         <>
           <div className="between rosterhead">
             <b>
               {plural(list.length, "household")}
-              {own > 0 && <small> · {own} self-enrolled</small>}
+              {own > 0 && (
+                <small>
+                  {" "}
+                  · {printed ? plural(printed, "printed card") + ", " : ""}
+                  {own} with their own secret
+                </small>
+              )}
             </b>
             <button
               className="plain"
               onClick={() => {
                 setList([]);
                 setRemoved(null);
+                setAdding("cards");
               }}
             >
-              Replace list
+              Clear list
             </button>
           </div>
           <Crowd count={list.length} />
@@ -461,9 +498,8 @@ export default function Households({
               <div key={i} className={flagged.has(i) ? "repeat" : ""}>
                 <small>{i + 1}</small>
                 <b>{h.name}</b>
-                <span>
-                  {h.commitment ? "Own secret" : h.id || h.ref || h.phone}
-                </span>
+                <span>{h.id || h.ref || h.phone}</span>
+                <SecretBadge own={!!h.commitment} />
                 <button
                   aria-label={"Remove " + h.name}
                   onClick={() => remove([i])}

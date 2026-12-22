@@ -93,8 +93,8 @@ export const guardianActions = {
   SET_MERCHANT: "Shop approved",
   STOP_MERCHANT: "Shop stopped",
 };
-export const day = (seconds) =>
-  new Date(seconds * 1000).toLocaleDateString(locale(), {
+export const day = (seconds, lang) =>
+  new Date(seconds * 1000).toLocaleDateString(locale(lang), {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -431,6 +431,26 @@ export function ShopLabel({ shop }) {
     </>
   );
 }
+/** An amount to type. It reads left to right in every language: $ 12.50 USDC. */
+export function AmountField({
+  asset,
+  onChange,
+  className = "amount",
+  ...input
+}) {
+  return (
+    <div className={className} dir="ltr">
+      {asset === "USDC" && <b>$</b>}
+      <input
+        inputMode="decimal"
+        autoComplete="off"
+        onChange={(e) => onChange(e.target.value.trim())}
+        {...input}
+      />
+      {asset}
+    </div>
+  );
+}
 /** Covered shops, and one that is not, to try the restriction. */
 export function Checkout({
   allowed,
@@ -465,17 +485,13 @@ export function Checkout({
         <p role="alert">{say("No shop is open for this program right now.")}</p>
       )}
       <label htmlFor="amount">{shopName(shop, shops)}</label>
-      <div className="amount">
-        {asset === "USDC" && "$"}
-        <input
-          id="amount"
-          aria-label={say("Payment amount")}
-          value={amount}
-          onChange={(e) => onAmount(e.target.value)}
-          inputMode="decimal"
-        />
-        {asset}
-      </div>
+      <AmountField
+        id="amount"
+        asset={asset}
+        aria-label={say("Payment amount")}
+        value={amount}
+        onChange={onAmount}
+      />
     </>
   );
 }

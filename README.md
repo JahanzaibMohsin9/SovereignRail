@@ -5,7 +5,7 @@
 <p align="center">
   <a href="https://sovereignrail.vercel.app/"><img alt="Live demo" src="https://img.shields.io/badge/live_demo-open-075441?style=for-the-badge"></a>
   <a href="https://github.com/JahanzaibMohsin9/SovereignRail/actions"><img alt="Clean checkout build" src="https://img.shields.io/github/actions/workflow/status/JahanzaibMohsin9/SovereignRail/check.yml?branch=main&style=for-the-badge&label=clean%20checkout"></a>
-  <a href="https://stellar.expert/explorer/testnet/contract/CDC5S5PLRQQPVNCTJEUTQH75WOY6UWUNDLHKRAUGBCID34TNUJ6RYK3M"><img alt="Vault on Stellar Testnet" src="https://img.shields.io/badge/stellar-testnet_vault-075441?style=for-the-badge&logo=stellar"></a>
+  <a href="https://stellar.expert/explorer/testnet/contract/CCB6KCBQSPKHVKVOZSMDORHWTHI5F2RUNSCPFZLFIL4U63LBSWQTG3NN"><img alt="Vault on Stellar Testnet" src="https://img.shields.io/badge/stellar-testnet_vault-075441?style=for-the-badge&logo=stellar"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-566963?style=for-the-badge"></a>
 </p>
 
@@ -13,7 +13,7 @@
   <b><a href="https://sovereignrail.vercel.app/">Try it</a></b> ·
   <a href="https://sovereignrail.vercel.app/?agency">Run a program</a> ·
   <a href="https://sovereignrail.vercel.app/?merchant">Open a shop till</a> ·
-  <a href="https://sovereignrail.vercel.app/?report=207587233720733">Read a donor report</a> ·
+  <a href="https://sovereignrail.vercel.app/?report=144514400250586">Read a donor report</a> ·
   <a href="https://sovereignrail.vercel.app/?replay">Verify the evidence</a> ·
   <a href="docs/ARCHITECTURE.md">Architecture</a>
 </p>
@@ -23,7 +23,7 @@ A relief agency has to show donors where a food grant went. Publishing the list 
 **SovereignRail does both jobs.** A household proves it is on the agency's list without saying which name is theirs. It gets a voucher that only approved shops can redeem. Donors reconcile every unit from the public ledger, and money nobody claims goes back to each of them in exact proportion.
 
 > [!NOTE]
-> This is a Stellar Testnet prototype with synthetic households. It needs no wallet, no signup and no real money.
+> This is a Stellar Testnet prototype with synthetic households. It needs no wallet, no signup and no real money. If you have Freighter, you can use it to give or to be paid.
 
 ## See it work
 
@@ -88,9 +88,9 @@ At every moment, each program satisfies one equation that anyone can check:
 | For | What they get |
 | --- | --- |
 | **Households** | A voucher on a phone or a printed card. No app, no seed phrase and no network fee. Passkey or browser-key approval, in English, Spanish, French or Arabic. A lost card can be replaced, and a [spending pass](docs/ARCHITECTURE.md#spending-passes) lets a relative shop within set limits. |
-| **Agencies** | A [console](https://sovereignrail.vercel.app/?agency) for up to 4,096 households. It finds repeated IDs, phones and similar names, prints cards and saves encrypted backups. Names stay in the browser. It works offline after the first visit. |
+| **Agencies** | A [console](https://sovereignrail.vercel.app/?agency) for up to 4,096 households. It finds repeated IDs, phones and similar names, prints cut-out cards in one or two languages and saves encrypted backups. Names stay in the browser. It works offline after the first visit. |
 | **Shops** | A [till](https://sovereignrail.vercel.app/?merchant) in any browser. Charge a bill by QR code, six-digit code or printed card. Take signed payments offline and settle them with one press. |
-| **Donors** | A [report](https://sovereignrail.vercel.app/?report=207587233720733) built from the ledger, with every payment linked to its proof. Donors can add to the same pool and see the share that would come back. |
+| **Donors** | A [report](https://sovereignrail.vercel.app/?report=144514400250586) built from the ledger, with every payment linked to its proof. It draws where the money is, lists the approved shops and every guardian action, and downloads as one audit file. Donors can add to the same pool, from a test account or their own Freighter wallet, and see the share that would come back. |
 | **Guardians** | Separate [signing devices](https://sovereignrail.vercel.app/?guardian) with post-quantum keys. Each device rebuilds the request from the live vault before anyone signs. |
 
 ## Private by proof
@@ -191,17 +191,17 @@ There is no application server. The static site talks to Stellar's public Testne
 
 ## Evidence on Testnet
 
-Vault: [`CDC5S5PLRQQPVNCTJEUTQH75WOY6UWUNDLHKRAUGBCID34TNUJ6RYK3M`](https://stellar.expert/explorer/testnet/contract/CDC5S5PLRQQPVNCTJEUTQH75WOY6UWUNDLHKRAUGBCID34TNUJ6RYK3M)
+Vault: [`CCB6KCBQSPKHVKVOZSMDORHWTHI5F2RUNSCPFZLFIL4U63LBSWQTG3NN`](https://stellar.expert/explorer/testnet/contract/CCB6KCBQSPKHVKVOZSMDORHWTHI5F2RUNSCPFZLFIL4U63LBSWQTG3NN)
 
-Three donors gave 150 XLM ([1](https://stellar.expert/explorer/testnet/tx/12ad14d2395defb74552fa2e2d81a86bcdbf07d137a86a2b05ddd2eb5ae4c079)), 33.3333333 XLM ([2](https://stellar.expert/explorer/testnet/tx/c44a2243caf0f4e41f6f5dd42e89ffddb3a2f548d499c2f017599582e04a869c)) and 50 XLM ([3](https://stellar.expert/explorer/testnet/tx/915d4d57ea0bb5237cad5cdbee1981a0892240bb00dfb24fa47a0db4a9751a02)) to one two-minute program. One household claimed 50 XLM. The other 183.3333333 XLM [went back](https://stellar.expert/explorer/testnet/tx/d6839ebc85793030943cb77e7229e6cf8b76266b3a8c42aa8b9e55499da03fee) as 117.8571428, 26.1904762 and 39.2857143. The [donor report](https://sovereignrail.vercel.app/?report=207587233720733) shows every share.
+Three donors gave 150 XLM ([1](https://stellar.expert/explorer/testnet/tx/86d9014207f81aa0dfb88110839d94812177e1c552c57b7577db872c3347dd0c)), 33.3333333 XLM ([2](https://stellar.expert/explorer/testnet/tx/3a533e2892b3d00e7a461befb9058481c05d42b59968196c04ae5be9ed1048b2)) and 50 XLM ([3](https://stellar.expert/explorer/testnet/tx/6b05c05738eaca0a69973051eb0bd4da5f17da10a22edb237d6274231995c862)) to one two-minute program. One household claimed 50 XLM. The other 183.3333333 XLM [went back](https://stellar.expert/explorer/testnet/tx/93792b1a39e3b6669799141dfa287caaeaf44d84e1b9a406f55a62bd06326af8) as 117.8571428, 26.1904762 and 39.2857143. The [donor report](https://sovereignrail.vercel.app/?report=144514400250586) shows every share.
 
 <details>
 <summary><b>Claims and payments in XLM and USDC</b></summary>
 
 | Testnet evidence from December 22, 2026 | Claim | Settlement | Recipient balance |
 | --- | --- | --- | --- |
-| [XLM · browser signing key](web/src/xlm-run.json) | [50 XLM](https://stellar.expert/explorer/testnet/tx/5cbec66825dca867d2e068c79eb0e46e6c457250c32ebe0c58315a1016e234fe) | [20 XLM](https://stellar.expert/explorer/testnet/tx/aaa1ecfa01ca274f962c007897caca018cd61dc7110be0f286f5a9a156f01531) | [30 XLM](https://sovereignrail.vercel.app/?receipt=46604774140934) |
-| [USDC · WebAuthn virtual authenticator](web/src/usdc-run.json) | [0.50 USDC](https://stellar.expert/explorer/testnet/tx/3628fd2dde82a22a4e017921426c48740a517cd607546e7a72c1d91680c6c522) | [0.20 USDC](https://stellar.expert/explorer/testnet/tx/32162fc02cf0ba1074b6a236df5261b66de1bfadebd5d24b25c3a9567414d1ed) | [0.30 USDC](https://sovereignrail.vercel.app/?receipt=68226059524774) |
+| [XLM · browser signing key](web/src/xlm-run.json) | [50 XLM](https://stellar.expert/explorer/testnet/tx/f804772dd8915f95d39fca76650b54596bdb2fcd14608696236aaca5d4284469) | [20 XLM](https://stellar.expert/explorer/testnet/tx/72b3ad5303e3ba45f8db4e08723b57b12e24b070401512cfb659d10b60625187) | [30 XLM](https://sovereignrail.vercel.app/?receipt=107558339145894) |
+| [USDC · WebAuthn virtual authenticator](web/src/usdc-run.json) | [0.50 USDC](https://stellar.expert/explorer/testnet/tx/7b6265ff1a6a2a5d354ae78feb736b402f710d6117bd4c2c1beee98a162aaf0f) | [0.20 USDC](https://stellar.expert/explorer/testnet/tx/522a5a7e09e86998aae70314e69b2a86ccf46cd618f5288726e9e375a05cc974) | [0.30 USDC](https://sovereignrail.vercel.app/?receipt=208014252974192) |
 
 </details>
 
@@ -212,29 +212,29 @@ The [guardian run](web/src/guardian-run.json) used one four-household program. E
 
 | Action | Result |
 | --- | --- |
-| [Pause](https://stellar.expert/explorer/testnet/tx/e71c43988b0b32b5c4de56bfb3a983ffcf100f5d152a03c622f9d6a47c0ea633) | A claim was refused in simulation |
-| [Resume](https://stellar.expert/explorer/testnet/tx/228f939896d1cf7e4fcd60c29aeb4ef40ec7ec1d1345ffc78e68d89d48329f7e) | [The same claim succeeded](https://stellar.expert/explorer/testnet/tx/1684f93e4f80449577e94d30584c4902694e06d5ac5520711e80ce3774a2d0c9) |
-| [Cancel a lost card](https://stellar.expert/explorer/testnet/tx/e3fd2e6b8f031186f5bdc14692b95cc10a5a41aab8d3af95038c636a37f9009f) | The old card was refused and [its replacement claimed](https://stellar.expert/explorer/testnet/tx/d85e14acf83fb6fca55e077ab981e338034866f3472dc0f56cde21a5702881df) |
-| [Open round 2](https://stellar.expert/explorer/testnet/tx/fdbd3a3533ac4ba5f6498434689c37caab1461611549c0b6b13101f6a5fa580f) | Two households claimed again under the new round ([first](https://stellar.expert/explorer/testnet/tx/b0b6c65a2823a7bf3d8d7f343beb015d929a650699c0193eb143ccfa2f1494d8), [second](https://stellar.expert/explorer/testnet/tx/985b6f69b9cf9ec2d3f4a4e1756a8139eade7d22da2d2ef12d08e551e0e416ed)). One reused its round 1 card |
+| [Pause](https://stellar.expert/explorer/testnet/tx/97543ccbc40b62ccd6409d62838708113c867bf7d091f230ed72b50f91df0065) | A claim was refused in simulation |
+| [Resume](https://stellar.expert/explorer/testnet/tx/7afbbf40b13737ff4b537680d890b83b23cc1c0842b704ff588b052a2740c0d6) | [The same claim succeeded](https://stellar.expert/explorer/testnet/tx/2ce68f8bcc740a673b0f054630123a0148770e95fb47f2b43576f658e3407ba1) |
+| [Cancel a lost card](https://stellar.expert/explorer/testnet/tx/a15c91c1116f83fb92b1436ac207c4cc25cae0bd5c6fe67f0bfd7412735a805d) | The old card was refused and [its replacement claimed](https://stellar.expert/explorer/testnet/tx/f4e4bf63344c5c17ac90d1dfafb658f9b550d70beed9d4020bad2c198d401705) |
+| [Open round 2](https://stellar.expert/explorer/testnet/tx/198d904d6f5ae5ea31337b14d49cc91e45705b2f3f8dd8f7909465bc333299ea) | Two households claimed again under the new round ([first](https://stellar.expert/explorer/testnet/tx/bf00c2f4d9b0ba8e46c0dff3f175b804a1297f16dc6c5a0fdb35fea861b99896), [second](https://stellar.expert/explorer/testnet/tx/5a4ae3975d97c8fd9472d65825181f5054ec77639af327eb1a3463f0cf635559)). One reused its round 1 card |
 
-In a separate program, a household [shared a spending pass](https://stellar.expert/explorer/testnet/tx/1064b8303304de0f1d63b1bf84ed56a4c827bac1d75abb315983b0ed56a05a66), a helper [paid 10 XLM with it](https://stellar.expert/explorer/testnet/tx/d3a41c761c1be22830c21744c31e9671bc4ccfc47c50936f2a4e445c031b40dc), and the household [cancelled it](https://stellar.expert/explorer/testnet/tx/bb0ae78b746d349ad6a0715deccc891d8cb916305b254584c4acbd6dfd74e076). The [donor report](https://sovereignrail.vercel.app/?report=21916042654122) lists every guardian action.
+In a separate program, a household [shared a spending pass](https://stellar.expert/explorer/testnet/tx/b6277f494478dcef109fc2cb0f75d25961068764a1fbe4704898a99b0385b770), a helper [paid 10 XLM with it](https://stellar.expert/explorer/testnet/tx/9c3d644cc1d7be6882004627fba8f3afe48e1a30b8d433223687dc4638c41c78), and the household [cancelled it](https://stellar.expert/explorer/testnet/tx/39539f3a2a8e5acccb26c95de1b85bf9e7935c468ce04d434bd1abd0cb3712aa). The [donor report](https://sovereignrail.vercel.app/?report=262739800572833) lists every guardian action.
 
 </details>
 
 <details>
 <summary><b>24 households in one USDC program</b></summary>
 
-The [agency run](web/src/agency-run.json) funded 24 sample households with $25.00 of test USDC each, under [one root](https://stellar.expert/explorer/testnet/tx/287eb38674f338bb7a9faaf5788b3237bedb4540f80e7b1133658f91fe6c7c78). Four households claimed ([first](https://stellar.expert/explorer/testnet/tx/33ff08831d7acae016217b38a82b6d3859c7301494214f5f7345df40d84b15e3), [second](https://stellar.expert/explorer/testnet/tx/5578255115b75b8feefa24313038f5da96d4cbe534d93af02d83896d49118fdf), [third](https://stellar.expert/explorer/testnet/tx/5bcbca3c25b9507bdd0034a5947d36f5528c6ca3a9870d542d2b55977fe6514b), [fourth](https://stellar.expert/explorer/testnet/tx/c9acde9810cce8df7be4f5b8ce4e33947037e8e9bb8325a1bddaa07b16c462e8)). One of them used only a printed card, scanned by one shop and emptied at a second. Its [donor report](https://sovereignrail.vercel.app/?report=33355784256790) reads $500.00 + $55.00 + $45.00 + $0.00 = $600.00 USDC. The camera in this test was simulated.
+The [agency run](web/src/agency-run.json) funded 24 sample households with $25.00 of test USDC each, under [one root](https://stellar.expert/explorer/testnet/tx/2b2d0c2867751b6cd4ab97af13d4d601f8f17cfa8d2cf62857f0a7f2d4350d4d). Four households claimed ([first](https://stellar.expert/explorer/testnet/tx/3cc649a1dc132cf1383ba585b79596ddffd6837f5dfa60d80fd2ff16e3a5606d), [second](https://stellar.expert/explorer/testnet/tx/6b246ef55f8635788e79127f211d5992057d4e8f90e240c1157913d32e0fb770), [third](https://stellar.expert/explorer/testnet/tx/71a1d74c8ceb04aefd7c6a2ea9f9727b4a36a7a837611e2747532f7735f0fbd7), [fourth](https://stellar.expert/explorer/testnet/tx/1b92e0095811294468adb9a78d4cbf2719b1e2bd13d256074b0eabb287573a47)). One of them used only a printed card, scanned by one shop and emptied at a second. Its [donor report](https://sovereignrail.vercel.app/?report=241967994184337) reads $500.00 + $55.00 + $45.00 + $0.00 = $600.00 USDC. The camera in this test was simulated.
 
 </details>
 
 <details>
-<summary><b>Three donors in one ledger, a shop approved by guardians, and the deployment</b></summary>
+<summary><b>Three donors, a shop approved by guardians, and the deployment</b></summary>
 
-Shared funding, checked with `npm run check:vault --prefix relayer`: three donors ([first](https://stellar.expert/explorer/testnet/tx/80a941239e255824685403eef3f8e547daf900fd61ae3ec7adc1c83d500f0227), [second](https://stellar.expert/explorer/testnet/tx/adbead0e86cd41c99a9c9982c0e4d3e8af3d8011f99b0489bc4dcd58a1e05644), [third](https://stellar.expert/explorer/testnet/tx/81355f19776ffbd2fc8e78a4d57ed97859aa7cf0b44ccda73f9b930b4dbb187b)) funded one pool in the same ledger. After a household [paid a bill](https://stellar.expert/explorer/testnet/tx/65a109546ec6f49460c1025697c992ecfee80fb4da274202706b1e93a2a8cc9c) at a shop two guardians had [approved](https://stellar.expert/explorer/testnet/tx/e5c441a31bace6ca2a4dde4178bd5fac4b9b1a49d6b6ad59ea15543687dd8399), the unclaimed money [returned to all three](https://stellar.expert/explorer/testnet/tx/afe1870e86e973c104937aaaca9bcccd45000f5be585ae6e15cf1a5bb6d093af) in exact shares.
+Shared funding, checked with `npm run check:vault --prefix relayer`: three donors ([first](https://stellar.expert/explorer/testnet/tx/290e486283dca116cd9911b18fc358ce0845f20f830c464c8e29963e0b4fc4a3), [second](https://stellar.expert/explorer/testnet/tx/08583d1b56ac05d2af214fabd54fc425e88dd6e5cd2d13756dcd06a362254bf4), [third](https://stellar.expert/explorer/testnet/tx/fb30c499786a43abecc888b038dda4b5dd10b9eb4e67085b0dd514544f60352e)) funded one pool in the same ledger. After a household [paid a bill](https://stellar.expert/explorer/testnet/tx/5eeb806783beb9687a4145dc5a81ab2e508b07939840df03e3925006607d3887) at a shop two guardians had [approved](https://stellar.expert/explorer/testnet/tx/50dd2aa67766e0297c74db1d0cdad3b6eaeb9b4ed27dc5e5e7f6378625051495), the unclaimed money [returned to all three](https://stellar.expert/explorer/testnet/tx/d386cf8a19980280247975b7cffab582741d0184d9f61b2c8977754c6496540b) in exact shares.
 
-- [Smart account WASM upload](https://stellar.expert/explorer/testnet/tx/4f514d02c2f598bafe1c7c65056199c75768ce9c30edfa977e5e7d1f80519c85) · Each visitor deploys their own instance from [this configuration](web/src/judge.json).
-- [2-of-3 pause](https://stellar.expert/explorer/testnet/tx/94fd04a3a914d82279333f944adfa6fce6c18a616d9f381ddb9963eee3246a3f) and [resume](https://stellar.expert/explorer/testnet/tx/1bc51eda821968c97b6a0cb40bcead8a1af30b758444724d8973ce662ac3ac6f) on aid program 1001 during deployment. The demo operator holds those test guardians.
+- [Smart account WASM upload](https://stellar.expert/explorer/testnet/tx/57053c777cf4d489bacf04bb8013329a25a0e419daf3ccdda6f088925b96681c) · Each visitor deploys their own instance from [this configuration](web/src/judge.json).
+- [2-of-3 pause](https://stellar.expert/explorer/testnet/tx/8d0343f375970ffe2a9c4c429f62c582968af41cf33c996d99de041b8605b34e) and [resume](https://stellar.expert/explorer/testnet/tx/dd9e372b66e872d0ef843860ffee7f07d9464a34238223afa2672561e1b013e1) on aid program 1001 during deployment. The demo operator holds those test guardians.
 - [Deployment manifest](deployment.testnet.json) documents the setup run with native proving and classic checkout. Current browser runs use separate accounts. Ledger history and state can disappear on Testnet reset.
 
 </details>
@@ -271,7 +271,8 @@ These use installed Google Chrome with separate browser profiles, and **create n
 | `npm run test:till` | Till codes, scanned bills, printed cards, a new shop and an interrupted payment |
 | `npm run test:enroll` | Households that keep their own secret |
 | `npm run test:cofund` | Several donors, one pool and exact refunds |
-| `npm run test:languages` | Four languages at three screen sizes |
+| `npm run test:wallet` | Giving and joining as a shop with a wallet. A stand-in signs with a real key, because Freighter cannot be installed in a test |
+| `npm run test:languages` | Four languages at four widths, with no word cut off |
 | `npm run test:offline` | Cards made offline, offline payments and a pass cancelled before settlement. Needs `npm run build`, then `npm run preview` with `BASE_URL=http://localhost:4173` |
 
 Most take `-- part` to run one part. [AGENTS.md](AGENTS.md) lists them.
@@ -286,7 +287,7 @@ Most take `-- part` to run one part. [AGENTS.md](AGENTS.md) lists them.
 - **Printed cards work like cash.** Whoever holds one can claim it, until two guardians cancel it.
 - **Translations need review.** Native speakers have not checked the Spanish, French and Arabic text. The agency console, donor report and evidence page are in English.
 
-The [architecture guide](docs/ARCHITECTURE.md) covers the trust model, storage, contract calls and how to deploy your own copy. A [69-second recording](https://sovereignrail.vercel.app/demo.mp4) shows an earlier version of the demo.
+The [security page](docs/SECURITY.md) lists each threat, the test that covers it and what is not protected. The [architecture guide](docs/ARCHITECTURE.md) covers the trust model, storage, contract calls and how to deploy your own copy. A [69-second recording](https://sovereignrail.vercel.app/demo.mp4) shows an earlier version of the demo.
 
 <p align="center">
   <br>

@@ -437,8 +437,16 @@ async function main() {
       nativeToScVal(1001n, { type: "u64" }),
       nativeToScVal(true, { type: "bool" }),
       buildMlDsaApprovalsScVal([
-        { signerIndex: 0, signatureHex: sig0.signature_hex },
-        { signerIndex: 2, signatureHex: sig2.signature_hex },
+        {
+          signerIndex: 0,
+          publicKeyHex: guardians[0].public_key_hex,
+          signatureHex: sig0.signature_hex,
+        },
+        {
+          signerIndex: 2,
+          publicKeyHex: guardians[2].public_key_hex,
+          signatureHex: sig2.signature_hex,
+        },
       ]),
     ],
     signerKeypair: adminKp,
@@ -467,8 +475,16 @@ async function main() {
       nativeToScVal(1001n, { type: "u64" }),
       nativeToScVal(false, { type: "bool" }),
       buildMlDsaApprovalsScVal([
-        { signerIndex: 0, signatureHex: uSig0.signature_hex },
-        { signerIndex: 1, signatureHex: uSig1.signature_hex },
+        {
+          signerIndex: 0,
+          publicKeyHex: guardians[0].public_key_hex,
+          signatureHex: uSig0.signature_hex,
+        },
+        {
+          signerIndex: 1,
+          publicKeyHex: guardians[1].public_key_hex,
+          signatureHex: uSig1.signature_hex,
+        },
       ]),
     ],
     signerKeypair: adminKp,

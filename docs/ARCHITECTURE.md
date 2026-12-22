@@ -17,10 +17,10 @@ The static app talks directly to Stellar Testnet. It implements fee sponsorship 
 
 1. **Import.** [`roster.js`](../web/src/roster.js) parses the list in the browser and looks for repeats. An equal ID number counts as a repeat however it is punctuated, in Latin, Arabic-Indic or Persian digits. National, refugee, passport and similar ID columns are recognized by heading. Without headings, values with six or more digits are treated as IDs unless they look like a phone number or a date. Shared phones, equal references and similar spellings are hints. Two rows with different ID numbers are never matched on name alone. A person resolves every match, so nobody is dropped automatically. Numbers that Excel has shortened to `1.04E+11` are reported and not compared. ID and phone numbers are not stored.
 2. **Commit.** Each household gets a random 128-bit seed. The [prover](../zk-prover/src/request.rs) derives a secret and salt from it, builds the Poseidon tree and returns one path per household. Only the root is sent to Stellar.
-3. **Hand out.** A claim link holds the program number, leaf index, seed and path, all after the `#`. Empty levels of the tree are left out to keep the QR code small. Cards can be shown, printed or exported as CSV.
+3. **Hand out.** A claim link holds the program number, leaf index, seed and path, all after the `#`. Empty levels of the tree are left out to keep the QR code small. Cards can be shown, printed or exported as CSV. Four cards fill an A4 or Letter sheet and share their cut lines. They can carry two languages, the kinds of shop, and the last day to claim once the program is published.
 4. **Claim.** `/?claim#…` recomputes the root and compares it with the vault, then checks whether the marker is spent, before creating anything. The household's browser makes its own sponsor and smart account, so claims from one list do not share a fee payer. The address then drops the voucher code.
 5. **Follow.** The console, the live totals page and the donor report read totals from program state and activity from contract events. Stellar RPC keeps events for about a week. The recorded run has a saved copy.
-6. **Report.** `/?report=PROGRAM_ID` builds a printable donor report from the same public data. [`summary.js`](../web/src/summary.js) compares the listed payments with the vault total and says so when older entries are missing. The browser remembers events it has read, because RPC drops them after about a week. Details typed by the agency stay in its browser and are shown only there and in its printed copy.
+6. **Report.** `/?report=PROGRAM_ID` builds a printable donor report from the same public data. [`summary.js`](../web/src/summary.js) compares the listed payments with the vault total and says so when older entries are missing. It does the same for guardian actions, which the vault numbers. **Download full audit JSON** holds every total, donor, shop, payment and guardian action with its transaction. The browser remembers events it has read, because RPC drops them after about a week. Details typed by the agency stay in its browser and are shown only there and in its printed copy.
 
 ### Assisted checkout
 
@@ -38,7 +38,7 @@ The nullifier comes from the secret, so the agency cannot compute it before or a
 
 ### Guardian controls
 
-A program has three ML-DSA-87 (FIPS 204) guardian keys. The vault stores the public keys and a threshold of two. For each action, [`governance.js`](../web/src/governance.js) builds the message locally from the vault address, program, action, arguments and governance counter. The [prover](../zk-prover/src/request.rs) signs it in WebAssembly, and the vault rebuilds the message and checks each signature with the CAP-87 host function. The counter rises after every action, so a signature works once.
+A program has three ML-DSA-87 (FIPS 204) guardian keys. The vault stores a SHA-256 fingerprint of each public key and a threshold of two. An approval carries the full key, and the vault compares it with the fingerprint first. For each action, [`governance.js`](../web/src/governance.js) builds the message locally from the vault address, program, action, arguments and governance counter. The [prover](../zk-prover/src/request.rs) signs it in WebAssembly, and the vault rebuilds the message and checks the signature with the CAP-87 host function. The counter rises after every action, so a signature works once.
 
 | Action | Vault function | Effect |
 | --- | --- | --- |
@@ -60,7 +60,7 @@ A donor's share is unclaimed × given ÷ funded. Rounding every share down would
 
 Entries are keyed by donor and not by position, so several donors can fund one program in the same ledger. Each entry names the donor before it, which lets `get_donors` list them all without relying on events.
 
-The donor report shows the program's CAP-84 `W…` address, a QR code that opens `/?fund`, and a **Co-fund this relief pool** panel ([`cofunding.js`](../web/src/cofunding.js)). The browser makes a Testnet account for the visitor and gives XLM or USDC through `fund_program_muxed`. The donor table shows each gift with the share that would return if claims closed now. Sending tokens straight to the `W…` address does not fund the program, and the panel says so.
+The donor report shows the program's CAP-84 `W…` address, a QR code that opens `/?fund`, and a **Co-fund this relief pool** panel ([`cofunding.js`](../web/src/cofunding.js)). The browser makes a Testnet account for the visitor and gives XLM or USDC through `fund_program_muxed`. A visitor with Freighter can use their own Testnet account instead ([`freighter.js`](../web/src/freighter.js)). The library loads only when asked for, the wallet must return the exact transaction it was shown, and the app never holds its key. A shop can also register a wallet address to be paid at. The donor table shows each gift with the share that would return if claims closed now. Sending tokens straight to the `W…` address does not fund the program, and the panel says so.
 
 ### Shops and bills
 
@@ -100,11 +100,15 @@ Measured on Testnet with a three-guardian program. An entry may hold 64 KB, a co
 | Item | Size |
 | --- | --- |
 | Vault contract | 43 KB |
-| Guardian public keys, three | 7.9 KB |
+| Guardian key fingerprints, three | 0.2 KB |
 | Program totals | 1.0 KB |
 | One donor with one gift | 0.4 KB |
 
-The guardian keys have their own entry, so claims and payments do not rewrite them. Testnet archives an unused entry after a week by default. The vault extends each entry to 90 days whenever it writes one, and Stellar restores an archived entry when a transaction needs it.
+Three full guardian keys would take 7.9 KB, which was most of what a program paid to store. The fingerprints have their own entry, so claims and payments do not rewrite them.
+
+Testnet archives an unused entry after a week by default. The vault keeps an entry for 45 days when it writes one, which covers a month of claims and two weeks of refunds. Stellar restores an archived entry when a transaction needs it. Nobody who claims or pays is charged for the contract's own code. `npm run keep:alive --prefix relayer` extends the code and every entry that the recorded evidence used, and anyone can run it.
+
+Storage prices rise steeply when the whole network stores more than its target, as Testnet did on 22 December 2026. A normal transaction can pay about 429 XLM. Above that, the app wraps it in a fee-bump transaction ([`fees.js`](../web/src/fees.js)), which has room for a larger fee.
 
 ### Cancelled cards and spares
 
@@ -136,6 +140,8 @@ A deeper tree makes proving slower and the public parameters larger. On-chain ve
 Depth 12 was chosen because each phone downloads the parameters before its first claim, and 65,536 names would strain one browser tab. A larger program can be split. With the processor slowed four times, depth 12 took 4.7 s. The previous 256-leaf circuit took 2.3 s. The faster time comes from a speed-optimized `prover` build profile and from skipping point checks on a parameter file whose SHA-256 is verified first.
 
 ## Privacy and limitations
+
+[SECURITY.md](SECURITY.md) maps each threat to the test that covers it.
 
 - In the agency console, donors and the public see that some enrolled household claimed. They do not see which one. The agency is different: it creates the private voucher codes, so it can compute each household's marker until it clears them, and so can anyone holding a copy of a card, the CSV or an opened backup. A design where households create their own secrets at enrollment would remove this.
 - Small lists, claim timing and a known wallet address can still identify a household. The console's privacy meter only reflects the size of the list: weak below ten households, good from ten, strong from fifty. It is a prompt to think and not a guarantee.

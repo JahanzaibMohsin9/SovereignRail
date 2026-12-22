@@ -18,6 +18,7 @@ import {
 
 const vault = "C" + "A".repeat(55);
 const shop = "G" + "B".repeat(55);
+const key = "0c".repeat(2592);
 const signature = "ab".repeat(4627);
 const request = {
   vault,
@@ -35,7 +36,7 @@ const request = {
       message: "00ff",
     },
   ],
-  approvals: { 0: { signatures: [signature] } },
+  approvals: { 0: { key, signatures: [signature] } },
   names: ["Relief agency", "Auditor", "Donor"],
 };
 
@@ -89,7 +90,6 @@ test("a loop of QR codes can be read from any point", () => {
 });
 
 test("guardian keys keep their name and have a short fingerprint", async () => {
-  const key = "0c".repeat(2592);
   assert.deepEqual(readKey("  " + packKey({ name: "Auditor", key }) + "\n"), {
     name: "Auditor",
     key,

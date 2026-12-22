@@ -10,12 +10,14 @@ import {
   Keypair,
   Networks,
   StrKey,
+  Transaction,
   TransactionBuilder,
   nativeToScVal,
   rpc,
   scValToNative,
   xdr,
 } from "@stellar/stellar-sdk";
+import { feeBump, needsFeeBump } from "../../web/src/fees.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT_DIR = path.resolve(__dirname, "..", "..");
@@ -31,6 +33,27 @@ export const NETWORK_PASSPHRASE = Networks.TESTNET;
 export const EXPLORER_BASE = "https://stellar.expert/explorer/testnet";
 
 export const server = new rpc.Server(RPC_URL);
+/** Public servers drop a request now and then, so ask up to four times. */
+async function retry(operation) {
+  for (let n = 1; ; n++) {
+    try {
+      return await operation();
+    } catch (e) {
+      if (n === 4) throw e;
+      await new Promise((resolve) => setTimeout(resolve, 1500 * n));
+    }
+  }
+}
+// Sending the same signed transaction again cannot make it happen twice.
+for (const name of [
+  "getAccount",
+  "simulateTransaction",
+  "sendTransaction",
+  "getTransaction",
+]) {
+  const ask = server[name].bind(server);
+  server[name] = (...args) => retry(() => ask(...args));
+}
 
 export const CATEGORIES = {
   FOOD: 1 << 0,
@@ -123,10 +146,14 @@ export function buildProofScVal(proofJson) {
 }
 
 export function buildMlDsaApprovalsScVal(approvals) {
-  // MlDsaApproval fields sorted alphabetically: signature, signer_index
+  // MlDsaApproval fields sorted alphabetically: public_key, signature, signer_index
   return xdr.ScVal.scvVec(
     approvals.map((a) =>
       xdr.ScVal.scvMap([
+        new xdr.ScMapEntry({
+          key: xdr.ScVal.scvSymbol("public_key"),
+          val: hexToBytesScVal(a.publicKeyHex),
+        }),
         new xdr.ScMapEntry({
           key: xdr.ScVal.scvSymbol("signature"),
           val: hexToBytesScVal(a.signatureHex),
@@ -151,8 +178,10 @@ export function getNativeXlmSacId() {
 }
 
 export async function fundWithFriendbot(publicKey) {
-  const resp = await fetch(
-    `https://friendbot.stellar.org?addr=${encodeURIComponent(publicKey)}`,
+  const resp = await retry(() =>
+    fetch(
+      `https://friendbot.stellar.org?addr=${encodeURIComponent(publicKey)}`,
+    ),
   );
   if (!resp.ok) {
     const txt = await resp.text();
@@ -162,36 +191,29 @@ export async function fundWithFriendbot(publicKey) {
   }
 }
 
-export async function invokeContract({
-  contractId,
-  method,
-  args = [],
-  signerKeypair,
-  extraSigners = [],
-}) {
-  const account = await server.getAccount(signerKeypair.publicKey());
-  const contract = new Contract(contractId);
-
-  const tx = new TransactionBuilder(account, {
-    fee: "1000000",
-    networkPassphrase: NETWORK_PASSPHRASE,
-  })
-    .addOperation(contract.call(method, ...args))
-    .setTimeout(60)
-    .build();
-
+/** Simulate, sign and send a contract transaction, then wait for its result. */
+export async function submit(tx, signers, label) {
   const sim = await server.simulateTransaction(tx);
   if (rpc.Api.isSimulationError(sim)) {
-    throw new Error(`Simulation failed (${method}): ${sim.error}`);
+    throw new Error(`Simulation failed (${label}): ${sim.error}`);
   }
-
-  let prepared = rpc.assembleTransaction(tx, sim).build();
-  prepared.sign(signerKeypair, ...extraSigners);
+  let prepared;
+  if (needsFeeBump(tx, sim))
+    prepared = feeBump(
+      { Transaction, TransactionBuilder, rpc },
+      tx,
+      sim,
+      signers,
+    );
+  else {
+    prepared = rpc.assembleTransaction(tx, sim).build();
+    prepared.sign(...signers);
+  }
 
   const sendResp = await server.sendTransaction(prepared);
   if (sendResp.status === "ERROR") {
     throw new Error(
-      `sendTransaction failed (${method}): ${JSON.stringify(sendResp.errorResult)}`,
+      `sendTransaction failed (${label}): ${JSON.stringify(sendResp.errorResult)}`,
     );
   }
 
@@ -216,11 +238,32 @@ export async function invokeContract({
       };
     }
     if (res.status === "FAILED") {
-      throw new Error(`Transaction FAILED (${method}): ${txHash}`);
+      throw new Error(`Transaction FAILED (${label}): ${txHash}`);
     }
     await new Promise((r) => setTimeout(r, 1500));
   }
-  throw new Error(`Transaction timeout (${method}): ${txHash}`);
+  throw new Error(`Transaction timeout (${label}): ${txHash}`);
+}
+
+export async function invokeContract({
+  contractId,
+  method,
+  args = [],
+  signerKeypair,
+  extraSigners = [],
+}) {
+  const account = await server.getAccount(signerKeypair.publicKey());
+  const contract = new Contract(contractId);
+
+  const tx = new TransactionBuilder(account, {
+    fee: "1000000",
+    networkPassphrase: NETWORK_PASSPHRASE,
+  })
+    .addOperation(contract.call(method, ...args))
+    .setTimeout(60)
+    .build();
+
+  return submit(tx, [signerKeypair, ...extraSigners], method);
 }
 
 export async function readContract({

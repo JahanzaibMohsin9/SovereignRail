@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import {
   ArrowRight,
   Building2,
+  ChevronDown,
   FileCheck2,
   Fingerprint,
   Globe2,
@@ -9,7 +10,10 @@ import {
   LockKeyhole,
   Play,
   RotateCcw,
+  ScanLine,
   ShieldCheck,
+  Smartphone,
+  Store,
   Wallet,
   WifiOff,
 } from "lucide-react";
@@ -153,6 +157,63 @@ function Replay() {
     </>
   );
 }
+const tools = [
+  [
+    "agency",
+    Building2,
+    "Agency console",
+    "Turn a household list into private claim cards.",
+  ],
+  [
+    "merchant",
+    Store,
+    "Shop till",
+    "Charge a voucher with a QR code or six digits.",
+  ],
+  [
+    "guardian",
+    ShieldCheck,
+    "Guardian signer",
+    "Review and co-sign a pause, a new shop or a refund.",
+  ],
+  [
+    "enroll",
+    Smartphone,
+    "Self-enrollment",
+    "Join a list with a secret only your phone knows.",
+  ],
+  [
+    "assist",
+    ScanLine,
+    "Assisted checkout",
+    "Help someone without a smartphone pay by card.",
+  ],
+  [
+    "replay",
+    FileCheck2,
+    "Independent verifier",
+    "Check the live vault yourself in a few seconds.",
+  ],
+];
+/** The pages that one person opens for one job, so nobody has to know the links. */
+const Tools = () => (
+  <section className="tools-grid" aria-labelledby="tools-title">
+    <h2 id="tools-title">Field tools &amp; roles</h2>
+    <p>Each person opens one page, on any phone or computer.</p>
+    <div>
+      {tools.map(([page, Icon, title, text]) => (
+        <a key={page} href={"/?" + page}>
+          <Icon size={20} />
+          <span>
+            <b>{title}</b>
+            <small>{text}</small>
+          </span>
+          <ArrowRight size={16} />
+        </a>
+      ))}
+    </div>
+  </section>
+);
 function Walkthrough() {
   const [s, setS] = useState(),
     [ready, setReady] = useState(false),
@@ -523,6 +584,7 @@ function Walkthrough() {
           </aside>
         )}
       </div>
+      <Tools />
     </>
   );
 }
@@ -586,6 +648,7 @@ export default function App() {
           {translated && (
             <label className="language">
               <Globe2 size={16} aria-hidden />
+              <ChevronDown size={14} aria-hidden />
               <select
                 aria-label={say("Language")}
                 value={lang}

@@ -127,6 +127,7 @@ const message = Buffer.from(
 const approvals = buildMlDsaApprovalsScVal(
   [0, 2].map((signerIndex) => ({
     signerIndex,
+    publicKeyHex: guardians[signerIndex].public_key_hex,
     signatureHex: runPqcSign(guardians[signerIndex].secret_key_hex, message)
       .signature_hex,
   })),

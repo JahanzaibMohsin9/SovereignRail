@@ -45,6 +45,7 @@ function Start({ onDone }) {
             <span>{say("Recovery code")}</span>
             <input
               value={code}
+              dir="ltr"
               autoComplete="off"
               onChange={(e) => setCode(e.target.value)}
             />
@@ -60,6 +61,19 @@ function Start({ onDone }) {
             onChange={(e) => setLabel(e.target.value)}
           />
         </label>
+        {!restoring && (
+          <div className="info">
+            <KeyRound />
+            <div>
+              <b>{say("Save the recovery code on the next screen")}</b>
+              <p>
+                {say(
+                  "If you lose this phone, that code is the only way back to your voucher.",
+                )}
+              </p>
+            </div>
+          </div>
+        )}
         <button
           className="primary wide"
           disabled={!!busy || (restoring && !code)}
@@ -135,6 +149,27 @@ export default function Enroll() {
           )}
         </p>
       </section>
+      <section className="panel context keepcode">
+        <h3>
+          <KeyRound size={18} />{" "}
+          {say("Before you leave: save your recovery code")}
+        </h3>
+        <p className="note">
+          {say(
+            "If you lose this phone, nobody else can bring your voucher back, not even the agency. Write the code down and keep it private.",
+          )}
+        </p>
+        {shown && (
+          <code className="recovery" dir="ltr">
+            {recoveryCode(mine)}
+          </code>
+        )}
+        <div className="actions">
+          <button className="outline" onClick={() => setShown(!shown)}>
+            {shown ? say("Hide recovery code") : say("Show recovery code")}
+          </button>
+        </div>
+      </section>
       <section className="panel context">
         <h3>
           <ArrowRight size={18} /> {say("Then open your voucher")}
@@ -150,26 +185,6 @@ export default function Enroll() {
           onRead={open}
         />
         {error && <p role="alert">{error}</p>}
-      </section>
-      <section className="panel context">
-        <h3>
-          <KeyRound size={18} /> {say("If you lose this phone")}
-        </h3>
-        <p className="note">
-          {say(
-            "Nobody else can bring your voucher back, not even the agency. Write down the recovery code and keep it private.",
-          )}
-        </p>
-        {shown && (
-          <code className="recovery" dir="ltr">
-            {recoveryCode(mine)}
-          </code>
-        )}
-        <div className="actions">
-          <button className="outline" onClick={() => setShown(!shown)}>
-            {shown ? say("Hide recovery code") : say("Show recovery code")}
-          </button>
-        </div>
         <Explain title={say("How does this stay private?")}>
           <p>
             <LockKeyhole size={13} />{" "}

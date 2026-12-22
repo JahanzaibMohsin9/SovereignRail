@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   Store,
   TicketX,
+  WifiOff,
 } from "lucide-react";
 import {
   demoCard,
@@ -32,7 +33,9 @@ import Assist from "./Assist";
 import { Collect, Queue } from "./Queue";
 import { syncBook } from "./settle";
 import { locale, phrase, say } from "./i18n";
+import { AccountChoice } from "./Wallet";
 import {
+  AmountField,
   CopyButton,
   Link,
   Notice,
@@ -56,14 +59,19 @@ function Join({ program, found, onBack }) {
   const [name, setName] = useState(""),
     [category, setCategory] = useState(choices[0][0]),
     [details, setDetails] = useState(null),
+    [wallet, setWallet] = useState(null),
     [busy, setBusy] = useState(""),
     [msg, setMsg] = useState(null);
   async function create(e) {
     e.preventDefault();
     setMsg(null);
-    setBusy(phrase("Opening an account for the shop"));
+    setBusy(
+      wallet
+        ? phrase("Checking the shop’s account")
+        : phrase("Opening an account for the shop"),
+    );
     try {
-      const { source } = await newShopAccount(found.asset, setBusy);
+      const { source } = await newShopAccount(found.asset, setBusy, wallet);
       setDetails({ name: name.trim(), category, address: source });
     } catch (e) {
       setMsg(explain(e));
@@ -98,9 +106,13 @@ function Join({ program, found, onBack }) {
           {say("Open my till once approved")}
         </a>
         <p className="note under">
-          {say(
-            "This browser holds the key to the shop’s test account. The agency never sees it.",
-          )}
+          {wallet
+            ? say(
+                "Payments go straight to your Freighter wallet. The agency never sees its key.",
+              )
+            : say(
+                "This browser holds the key to the shop’s test account. The agency never sees it.",
+              )}
         </p>
       </section>
     );
@@ -137,9 +149,18 @@ function Join({ program, found, onBack }) {
             ))}
           </div>
         </div>
+        <div className="field">
+          <span>{say("Where the money arrives")}</span>
+          <AccountChoice
+            label={say("Where the money arrives")}
+            value={wallet}
+            disabled={!!busy}
+            onChange={setWallet}
+          />
+        </div>
         <Notice busy={busy} msg={msg} />
         <button className="primary wide" disabled={!!busy || !name.trim()}>
-          {say("Create shop account")}
+          {wallet ? say("Use this wallet") : say("Create shop account")}
         </button>
       </form>
       <button className="plain restart" onClick={onBack}>
@@ -262,6 +283,7 @@ function Setup({ start, error, onOpen }) {
               </span>
               <input
                 value={program}
+                dir="ltr"
                 inputMode="numeric"
                 onChange={(e) => setProgram(e.target.value.replace(/\D/g, ""))}
               />
@@ -431,9 +453,9 @@ function Till({ t, onLeave }) {
     } catch (e) {
       return setMsg({ kind: "blocked", text: say(e.message) });
     }
+    if (online) setBusy(phrase("Getting a till code"));
     await keep(next);
     if (!online) return;
-    setBusy(phrase("Getting a till code"));
     try {
       const code = await postBill(t, next, setBusy);
       if (current.current?.reference === next.reference)
@@ -568,16 +590,24 @@ function Till({ t, onLeave }) {
             <>
               <Qr text={billLink(bill)} label={say("QR code of this bill")} />
               {online ? (
-                <div className="tillcode">
-                  <small>{say("Or type this code in the voucher")}</small>
-                  <strong aria-label={say("Till code")} dir="ltr">
+                (bill.code || busy) && (
+                  <div className="tillcode" aria-busy={!bill.code}>
+                    <small>
+                      {bill.code
+                        ? say("Or type this code in the voucher")
+                        : say(
+                            "Getting a six-digit code. The QR code works now.",
+                          )}
+                    </small>
                     {bill.code ? (
-                      bill.code.slice(0, 3) + " " + bill.code.slice(3)
+                      <strong aria-label={say("Till code")} dir="ltr">
+                        {bill.code.slice(0, 3) + " " + bill.code.slice(3)}
+                      </strong>
                     ) : (
-                      <i>··· ···</i>
+                      <span className="shimmer" />
                     )}
-                  </strong>
-                </div>
+                  </div>
+                )
               ) : (
                 <p className="note">
                   {say(
@@ -597,9 +627,10 @@ function Till({ t, onLeave }) {
                     <QrCode size={18} /> {say("Scan printed card")}
                   </button>
                   <button
-                    className="plain restart"
+                    className="outline wide"
                     onClick={() => setCollecting(true)}
                   >
+                    <WifiOff size={18} />{" "}
                     {say("The customer has no connection")}
                   </button>
                 </>
@@ -613,7 +644,7 @@ function Till({ t, onLeave }) {
               )}
               {t.demo && (
                 <a
-                  className="plain demo"
+                  className="outline wide demo"
                   href={t.demo}
                   target="_blank"
                   rel="noreferrer"
@@ -628,7 +659,7 @@ function Till({ t, onLeave }) {
             </p>
           )}
           <button
-            className="plain restart"
+            className={left ? "outline wide cancel" : "primary wide"}
             onClick={() => {
               keep(null);
               setMsg(null);
@@ -656,18 +687,14 @@ function Till({ t, onLeave }) {
         {t.active ? (
           <form onSubmit={charge}>
             <label htmlFor="charge">{say("Amount")}</label>
-            <div className="amount big">
-              {t.asset === "USDC" && "$"}
-              <input
-                id="charge"
-                value={amount}
-                inputMode="decimal"
-                autoComplete="off"
-                placeholder={t.asset === "USDC" ? "12.50" : "20"}
-                onChange={(e) => setAmount(e.target.value.trim())}
-              />
-              {t.asset}
-            </div>
+            <AmountField
+              id="charge"
+              className="amount big"
+              asset={t.asset}
+              value={amount}
+              placeholder={t.asset === "USDC" ? "12.50" : "20"}
+              onChange={setAmount}
+            />
             <button className="primary wide" disabled={!!busy || !amount}>
               {say("Charge voucher")} <ArrowRight size={18} />
             </button>

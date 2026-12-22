@@ -6,8 +6,8 @@ use super::*;
 use ark_bn254::Fr;
 use soroban_sdk::{
     testutils::{
-        storage::{Instance as _, Persistent as _},
-        Address as _, IssuerFlags, Ledger, MuxedAddress as _, StellarAssetContract,
+        storage::Persistent as _, Address as _, Deployer as _, IssuerFlags, Ledger,
+        MuxedAddress as _, StellarAssetContract,
     },
     token::StellarAssetClient,
     Env, MuxedAddress,
@@ -49,13 +49,19 @@ fn build_vk(env: &Env, vk: &ark_groth16::VerifyingKey<ark_bn254::Bn254>) -> Grot
     }
 }
 
-fn sign_ml_dsa_approval(env: &Env, signer_index: u32, sk_hex: &str, msg: &Bytes) -> MlDsaApproval {
+fn sign_ml_dsa_approval(
+    env: &Env,
+    signer_index: u32,
+    key: &MlDsaKeypairJson,
+    msg: &Bytes,
+) -> MlDsaApproval {
     let mut msg_vec = std::vec![0u8; msg.len() as usize];
     msg.copy_into_slice(&mut msg_vec);
-    let sig_hex = ml_dsa_87_sign(sk_hex, &msg_vec, b"SovereignRail-v1");
+    let sig_hex = ml_dsa_87_sign(&key.secret_key_hex, &msg_vec, b"SovereignRail-v1");
     let sig_bytes: [u8; 4627] = hex::decode(sig_hex).unwrap().try_into().unwrap();
     MlDsaApproval {
         signer_index,
+        public_key: pk_to_bytesn(env, &key.public_key_hex),
         signature: BytesN::from_array(env, &sig_bytes),
     }
 }
@@ -253,8 +259,8 @@ impl World {
     fn sign(&self, message: &Bytes, signers: &[u32]) -> Vec<MlDsaApproval> {
         let mut approvals = Vec::new(&self.env);
         for i in signers {
-            let secret = &self.guardians[*i as usize].secret_key_hex;
-            approvals.push_back(sign_ml_dsa_approval(&self.env, *i, secret, message));
+            let key = &self.guardians[*i as usize];
+            approvals.push_back(sign_ml_dsa_approval(&self.env, *i, key, message));
         }
         approvals
     }
@@ -393,6 +399,41 @@ fn guardians_pause_claims_and_payments_but_not_refunds() {
     assert_eq!(left, 0);
     assert_eq!(w.token.balance(&w.client.address), 0);
     assert_eq!(w.client.get_global_stats().total_pqc_actions, 4);
+}
+
+#[test]
+fn a_signature_only_counts_with_the_key_the_program_committed_to() {
+    let w = World::new();
+    let message = w.client.preview_pqc_pause_msg(&PROGRAM, &true);
+    let send =
+        |approvals: Vec<MlDsaApproval>| w.client.try_pqc_set_paused(&PROGRAM, &true, &approvals);
+    let wrong = Err(Ok(VaultError::WrongGuardianKey));
+    let good = w.sign(&message, &[0, 1]);
+
+    // A stranger's signature is valid for the stranger's own key.
+    let stranger = ml_dsa_87_keygen_from_seed([9u8; 32]);
+    let mut approvals = good.clone();
+    approvals.set(1, sign_ml_dsa_approval(&w.env, 1, &stranger, &message));
+    assert_eq!(send(approvals), wrong);
+    // One guardian cannot sign in another's place.
+    let mut approvals = good.clone();
+    approvals.set(
+        1,
+        sign_ml_dsa_approval(&w.env, 1, &w.guardians[0], &message),
+    );
+    assert_eq!(send(approvals), wrong);
+    // The right key does not help a signature made with another one.
+    let mut approvals = good.clone();
+    let mut forged = sign_ml_dsa_approval(&w.env, 1, &stranger, &message);
+    forged.public_key = good.get_unchecked(1).public_key;
+    approvals.set(1, forged);
+    assert!(send(approvals).is_err());
+
+    assert!(!w.client.get_program(&PROGRAM).paused);
+    send(good).unwrap().unwrap();
+    let key = pk_to_bytesn(&w.env, &w.guardians[0].public_key_hex);
+    let print: BytesN<32> = w.env.crypto().sha256(key.as_ref()).into();
+    assert_eq!(w.client.get_guardians(&PROGRAM).get(0), Some(print));
 }
 
 #[test]
@@ -717,6 +758,41 @@ fn a_bill_is_found_by_its_code_and_paid_once() {
 }
 
 #[test]
+fn a_paused_program_takes_no_bills() {
+    let w = World::new();
+    let till = Address::generate(&w.env);
+    let open = || {
+        w.client
+            .try_open_bill(&till, &PROGRAM, &w.grocer, &90, &42, &7)
+    };
+    w.pause(true);
+    assert_eq!(open(), Err(Ok(VaultError::ProgramPaused)));
+    assert_eq!(w.client.get_bill(&PROGRAM, &42), None);
+    w.pause(false);
+    assert!(open().is_ok());
+}
+
+#[test]
+fn a_bill_outlives_a_short_default_lifetime() {
+    let w = World::new();
+    let till = Address::generate(&w.env);
+    // A network may drop temporary entries after a single ledger by default.
+    w.env.ledger().set_min_temp_entry_ttl(1);
+    w.client.open_bill(&till, &PROGRAM, &w.grocer, &90, &42, &7);
+    // Ledgers can also close faster than the usual five seconds.
+    for (seconds, ledgers) in [(300, 60), (299, 119), (0, 120)] {
+        w.env.ledger().with_mut(|l| {
+            l.timestamp += seconds;
+            l.sequence_number += ledgers;
+        });
+        assert!(w.client.get_bill(&PROGRAM, &42).is_some());
+    }
+    // The clock ends the bill, never the storage.
+    w.env.ledger().set_timestamp(START + BILL_SECONDS);
+    assert_eq!(w.client.get_bill(&PROGRAM, &42), None);
+}
+
+#[test]
 fn a_program_needs_distinct_guardians() {
     let w = World::new();
     let invalid = Err(Ok(VaultError::InvalidPqcConfig));
@@ -732,7 +808,7 @@ fn a_program_needs_distinct_guardians() {
 }
 
 #[test]
-fn entries_outlive_the_program_by_months() {
+fn entries_outlive_a_month_of_claims() {
     let w = World::new();
     let me = w.claimed(0);
     let keys = [
@@ -747,8 +823,12 @@ fn entries_outlive_the_program_by_months() {
         for key in &keys {
             assert_eq!(w.env.storage().persistent().get_ttl(key), KEEP_FOR);
         }
-        assert_eq!(w.env.storage().instance().get_ttl(), KEEP_FOR);
     });
+    let vault = &w.client.address;
+    let deployer = w.env.deployer();
+    assert_eq!(deployer.get_contract_instance_ttl(vault), KEEP_FOR);
+    // Nobody who claims or pays is charged for storing the contract's code.
+    assert!(deployer.get_contract_code_ttl(vault) < KEEP_BELOW);
 }
 
 /// Testnet allows 400M instructions, 200 written entries and 16,384 event bytes.

@@ -5,6 +5,43 @@ const toUnits = (amount) => {
 };
 const toAmount = (n) =>
   String(n / 10000000n) + "." + String(n % 10000000n).padStart(7, "0");
+/** Everything the report shows, exact and complete, for another tool to check. */
+export function auditBundle({ data, report, donors, shops, contract, at }) {
+  const entry = ({ id, marker, merchant, detail, ...e }) => ({
+    ...e,
+    ...(marker && { nullifier: marker }),
+    ...(merchant && { name: merchant }),
+    ...(detail && { subject: detail }),
+    time: new Date(e.time * 1000).toISOString(),
+  });
+  return {
+    format: "sovereignrail-audit-1",
+    generated: at.toISOString(),
+    notice:
+      "Test money on Stellar Testnet. Amounts are decimal strings with seven places. No household names are held on the ledger, so none are here.",
+    verify: [
+      "Every hash is a transaction on " + data.network + ".",
+      `Call get_program(${data.program}) on ${data.vault} for the same totals.`,
+      "funded = settled + outstanding + unclaimed + returned.",
+      "The settled payments below add up to totals.settled when listing.complete is true.",
+    ],
+    contract,
+    totals: data,
+    listing: {
+      complete: report.complete,
+      missingClaims: report.missing.claims,
+      missingPayments: report.missing.payments,
+      missingGuardianActions: report.missing.decisions,
+    },
+    donors,
+    // Null when a list could not be read, so it is never mistaken for empty.
+    shops: shops?.map((s) => ({ ...s, settled: s.settled.toFixed(7) })) || null,
+    days: report.days,
+    entries: report.events.map(entry),
+    guardianActions: report.guardian.map(entry),
+    refunds: report.refunds.map(entry),
+  };
+}
 const dayOf = (time) => {
   const d = new Date(time * 1000);
   const two = (n) => String(n).padStart(2, "0");
@@ -41,9 +78,10 @@ export function summarize(data, events) {
   }
   const claims = ordered.filter((e) => e.kind === "claim").length;
   const payments = ordered.length - claims;
+  const guardian = byTime.filter((e) => e.kind === "guardian");
   return {
     events: ordered,
-    guardian: byTime.filter((e) => e.kind === "guardian"),
+    guardian,
     refunds: byTime.filter((e) => e.kind === "refund"),
     shops: [...shops.values()]
       .map((v) => ({ ...v, paid: toAmount(v.paid) }))
@@ -60,6 +98,8 @@ export function summarize(data, events) {
     missing: {
       claims: Number(data.claims) - claims,
       payments: Number(data.payments) - payments,
+      // Every guardian decision uses one number, so a gap in them shows.
+      decisions: Math.max(0, (data.decisions || 0) - guardian.length),
     },
     complete:
       String(claims) === data.claims &&

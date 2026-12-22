@@ -114,8 +114,8 @@ export const prepare = (program, nonce, changes) =>
     };
   });
 
-/** Did these signatures come from the holder of this public key? */
-export async function verify(key, { steps }, { signatures }) {
+/** Did these signatures come from the holder of the public key beside them? */
+export async function verify({ steps }, { key, signatures }) {
   const answers = await Promise.all(
     steps.map(({ message }, i) =>
       ask({ op: "verify", key, message, signature: signatures[i] }),
@@ -240,12 +240,13 @@ export async function approve(guardian, { steps }) {
     signatures.push(answer.result);
     ms += answer.ms;
   }
-  return { signatures, ms };
+  return { key: guardian.key, signatures, ms };
 }
 
-const approvalMap = (signature, index) =>
+const approvalMap = (key, signature, index) =>
   xdr.ScVal.scvMap(
     [
+      ["public_key", bhex(key)],
       ["signature", bhex(signature)],
       ["signer_index", u32(index)],
     ].map(
@@ -283,8 +284,8 @@ export async function carryOut(s, { steps }, approvals, update, done = 0) {
         ...(step.signed
           ? [
               vec(
-                Object.entries(approvals).map(([index, { signatures }]) =>
-                  approvalMap(signatures[i], Number(index)),
+                Object.entries(approvals).map(([index, { key, signatures }]) =>
+                  approvalMap(key, signatures[i], Number(index)),
                 ),
               ),
             ]

@@ -18,7 +18,7 @@ import {
 import { hex, token } from "./identity";
 import { ask } from "./prover";
 import { openGuardian, sealGuardian } from "./backup-file";
-import { packRequest, readRequest } from "./packet";
+import { keyHash, packRequest, readRequest } from "./packet";
 import {
   approve,
   carryOut,
@@ -51,12 +51,13 @@ export async function importGuardian(text, password) {
 
 /** Where a program stands, and which of its guardians this key is. */
 export async function guarded(g, program) {
-  const [data, { result: keys }] = await Promise.all([
+  const [data, { result }, own] = await Promise.all([
     receipt(program),
     read(call("get_guardians", u64(program))),
+    keyHash(g.key),
   ]);
-  const all = keys.map(hex);
-  return { data, keys: all, mine: all.indexOf(g.key) };
+  const prints = result.map(hex);
+  return { data, prints, mine: prints.indexOf(own) };
 }
 
 /**
@@ -68,7 +69,7 @@ export async function inspect(text, g) {
   if (request.vault !== vault)
     throw Error("This request is for a different vault.");
   const { program, nonce, changes, messages, names } = request;
-  const [{ data, keys, mine }, { p }] = await Promise.all([
+  const [{ data, prints, mine }, { p }] = await Promise.all([
     guarded(g, program),
     getProgram(program),
   ]);
@@ -78,7 +79,10 @@ export async function inspect(text, g) {
   const work = { program, nonce, steps };
   const approvals = {};
   for (const [index, approval] of Object.entries(request.approvals)) {
-    if (!keys[index] || !(await verify(keys[index], work, approval)))
+    if (
+      prints[index] !== (await keyHash(approval.key)) ||
+      !(await verify(work, approval))
+    )
       throw Error("A signature in this request is not valid.");
     approvals[index] = approval;
   }
@@ -91,7 +95,7 @@ export async function inspect(text, g) {
     data,
     mine,
     facts,
-    names: keys.map((_, i) => names[i] || "Guardian " + (i + 1)),
+    names: prints.map((_, i) => names[i] || "Guardian " + (i + 1)),
     threshold: p.pqc_threshold,
     done: made,
     state:
@@ -208,7 +212,7 @@ export async function addReply(s, text) {
   if (!same) throw Error("That signature is for a different request.");
   for (const [index, approval] of Object.entries(reply.approvals)) {
     const guardian = s.guardians[index];
-    if (!guardian || !(await verify(guardian.key, request, approval)))
+    if (guardian?.key !== approval.key || !(await verify(request, approval)))
       throw Error("That signature is not valid.");
     request.approvals[index] = approval;
   }

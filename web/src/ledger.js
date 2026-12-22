@@ -6,6 +6,7 @@ import {
   Networks,
   Operation,
   StrKey,
+  Transaction,
   TransactionBuilder,
   authorizeEntry,
   nativeToScVal,
@@ -24,6 +25,8 @@ import { cardKeys } from "./card";
 import { openBackup, sealBackup } from "./backup-file";
 import agencyRun from "./agency-run.json";
 import guardianRun from "./guardian-run.json";
+import { feeBump, needsFeeBump } from "./fees";
+import { signWithWallet } from "./freighter";
 import { phrase } from "./i18n";
 export const vault = config.vault;
 export const merchants = manifest.merchants;
@@ -108,32 +111,46 @@ async function retryTransport(operation) {
     }
   }
 }
-async function fundSponsor(source) {
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      const res = await fetch("https://friendbot.stellar.org?addr=" + source, {
-        signal: AbortSignal.timeout(25000),
-      });
-      if (res.ok) {
-        await retryTransport(() => server.getAccount(source));
-        return;
-      }
-    } catch {
-      /* A missing response may still have funded the sponsor. */
-    }
-    await wait(2000 * (attempt + 1));
+/** Whether an account shows up on the ledger within so many looks. */
+async function funded(source, looks) {
+  for (let n = 0; n < looks; n++) {
+    if (n) await wait(1500);
     try {
       await server.getAccount(source);
-      return;
+      return true;
     } catch {
-      /* Retry with the same account only. */
+      /* Not on the ledger yet, or no answer. */
     }
   }
+  return false;
+}
+/**
+ * The faucet refuses an account that it already funded. So this looks first,
+ * and after a slow answer it waits a few ledgers before it asks again.
+ */
+async function askFaucet(source) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (await funded(source, attempt ? 6 : 1)) return;
+    await fetch("https://friendbot.stellar.org?addr=" + source, {
+      signal: AbortSignal.timeout(25000),
+    }).catch(() => {});
+  }
+  if (await funded(source, 6)) return;
   throw Error(
     phrase(
       "Testnet faucet busy. Resume setup in a moment or view the saved evidence.",
     ),
   );
+}
+const asking = new Map();
+/** Two parts of a page may need the same new account at once. */
+function fundSponsor(source) {
+  if (!asking.has(source))
+    asking.set(
+      source,
+      askFaucet(source).finally(() => asking.delete(source)),
+    );
+  return asking.get(source);
 }
 async function build(source, ops) {
   const tx = new TransactionBuilder(
@@ -197,18 +214,19 @@ export async function getShops(program) {
     payments: Number(s.payments),
   }));
 }
-/** Can this account be paid in the program's asset? */
-export async function canReceive(id, asset) {
+/** What an account holds of an asset, or null if it cannot hold it. */
+export async function holding(id, asset) {
   try {
-    await read(
-      new Contract(asset === "USDC" ? sac : xlm).call("balance", address(id)),
-    );
-    return true;
+    const token = new Contract(asset === "USDC" ? sac : xlm);
+    return (await read(token.call("balance", address(id)))).result;
   } catch (e) {
-    if (e instanceof Refusal) return false;
+    if (e instanceof Refusal) return null;
     throw e;
   }
 }
+/** Can this account be paid in the program's asset? */
+export const canReceive = async (id, asset) =>
+  (await holding(id, asset)) !== null;
 export async function receipt(id) {
   const { p, ledger, asset } = await getProgram(id);
   const funded = p.total_funded,
@@ -244,6 +262,7 @@ export async function receipt(id) {
     payments: String(p.redemptions_count),
     epoch: String(p.epoch),
     cancelled: String(p.cancelled_count),
+    decisions: Number(p.gov_nonce),
     threshold: p.pqc_threshold,
     guardians: p.guardians_count,
   };
@@ -256,7 +275,8 @@ export async function receipt(id) {
 export async function activity(id, created) {
   const [h, shops] = await Promise.all([
     retryTransport(() => server.getHealth()),
-    getShops(id).catch(() => []),
+    // Null means that the list could not be read, not that it is empty.
+    getShops(id).catch(() => null),
   ]);
   const latestTime = Number(h.latestLedgerCloseTime),
     oldestTime = Number(h.oldestLedgerCloseTime);
@@ -292,7 +312,9 @@ export async function activity(id, created) {
         });
       if (kind === "voucher_redeemed_event") {
         const shop = scValToNative(e.topic[2]);
-        const paid = [...shops, ...merchants].find((m) => m.address === shop);
+        const paid = [...(shops || []), ...merchants].find(
+          (m) => m.address === shop,
+        );
         events.push({
           ...base,
           kind: "payment",
@@ -341,6 +363,7 @@ export async function activity(id, created) {
   if (all.length) await set(memory, all);
   return {
     events: all,
+    shops,
     partial: guess < h.oldestLedger,
     remembered: all.length > events.length,
   };
@@ -464,7 +487,8 @@ export async function finish(s) {
   channel.postMessage(s.program);
 }
 /**
- * Sign and send as the session's fee sponsor. `approve` is the signer for the
+ * Sign and send as the session's fee sponsor, or with the visitor's own wallet
+ * when the session names one. `approve` is the signer for the
  * one contract call that needs the voucher owner's own authorization. `signed`
  * is that authorization when the owner gave it earlier, without a connection.
  */
@@ -478,8 +502,9 @@ export async function send(
     await finish(s);
     return;
   }
-  const sponsor = Keypair.fromSecret(s.sponsor);
-  let tx = await build(sponsor.publicKey(), ops);
+  let tx = await build(s.source, ops);
+  const signer = !s.wallet && Keypair.fromSecret(s.sponsor);
+  let sealed;
   if (!classic) {
     if (approve) {
       const sim = await simulate(tx, undefined, meanings);
@@ -510,12 +535,24 @@ export async function send(
         func: tx.operations[0].func,
         auth: [signed],
       });
-      tx = await build(sponsor.publicKey(), [op]);
+      tx = await build(s.source, [op]);
     }
     const sim = await simulate(tx, signed ? "enforce" : undefined, meanings);
-    tx = rpc.assembleTransaction(tx, sim).build();
+    if (!needsFeeBump(tx, sim)) tx = rpc.assembleTransaction(tx, sim).build();
+    else if (s.wallet)
+      throw Error(
+        phrase(
+          "Stellar Testnet fees are too high for a wallet right now. Nothing was sent. Use the test account instead.",
+        ),
+      );
+    else {
+      const sdk = { Transaction, TransactionBuilder, rpc };
+      tx = feeBump(sdk, tx, sim, [signer]);
+      sealed = true;
+    }
   }
-  tx.sign(sponsor);
+  if (s.wallet) tx = await signWithWallet(tx, s.source, net);
+  else if (!sealed) tx.sign(signer);
   // Saved before sending, so a closed tab can still find this transaction.
   s.pending = { label, what, hash: hex(tx.hash()), started: Date.now() };
   await save(s);
@@ -601,12 +638,14 @@ async function proveEligibility(s, update) {
   await save(s);
 }
 /** A new account for a shop. Only this browser holds its key. */
-export async function newShopAccount(asset, update) {
-  const s = sponsorAccount();
+/** An account whose keys stay in the visitor's wallet. */
+export const walletAccount = (source) => ({ source, wallet: true });
+export async function newShopAccount(asset, update, wallet) {
+  const s = wallet ? walletAccount(wallet) : sponsorAccount();
   s.store = "shop-" + vault + "-" + s.source;
   s.log = [];
   await readySponsor(s, update);
-  if (asset === "USDC") {
+  if (asset === "USDC" && !(wallet && (await canReceive(wallet, asset)))) {
     update(phrase("Letting the shop receive test USDC"));
     await send(s, "Trust", [Operation.changeTrust({ asset: usdc })], {
       classic: true,
@@ -695,7 +734,9 @@ export async function fund(s, amount, update) {
     {
       meanings: {
         // The token contract and the vault both use this number.
-        10: "The test treasury has run out, or claims have closed. Start a new program",
+        10: s.wallet
+          ? "Your wallet does not hold enough, or claims have closed"
+          : "The test treasury has run out, or claims have closed. Start a new program",
       },
     },
   );
@@ -851,8 +892,10 @@ export async function restoreBackup(text, password) {
   return save({ ...s, store: agencyStorage });
 }
 /** Keep the agency's own notes for the donor report. */
-export const saveDetails = (s, details, lang = s.lang) =>
-  save({ ...s, details, lang });
+export const saveDetails = (s, details) => save({ ...s, details });
+/** The cards' language, and a second one to print beside it. */
+export const saveLanguages = (s, lang, also) =>
+  save({ ...s, lang, also: also === lang ? "" : also });
 /** Clear the private codes, so this browser cannot match claims to names. */
 export async function seal(s) {
   for (const h of s.households) {

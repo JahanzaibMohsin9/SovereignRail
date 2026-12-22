@@ -23,6 +23,7 @@ import {
 } from "./spending";
 import { passLink, readPass } from "./roster";
 import {
+  AmountField,
   Bill,
   CopyButton,
   History,
@@ -421,18 +422,14 @@ export default function Pass({ saved }) {
           live && (
             <>
               <label htmlFor="amount">{state.shopName}</label>
-              <div className="amount">
-                {asset === "USDC" && "$"}
-                <input
-                  id="amount"
-                  aria-label={say("Payment amount")}
-                  value={amount}
-                  disabled={!!busy}
-                  inputMode="decimal"
-                  onChange={(e) => setAmount(e.target.value.trim())}
-                />
-                {asset}
-              </div>
+              <AmountField
+                id="amount"
+                asset={asset}
+                aria-label={say("Payment amount")}
+                value={amount}
+                disabled={!!busy}
+                onChange={setAmount}
+              />
               <button
                 className="primary wide"
                 disabled={!!busy || !amount}

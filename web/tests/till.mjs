@@ -3,6 +3,7 @@
 import { expect } from "@playwright/test";
 import assert from "node:assert/strict";
 import { readClaim } from "../src/roster.js";
+import { nothingCovered } from "./health.mjs";
 import { button, claimed, heading, kit, notice, phone, scan } from "./kit.mjs";
 
 const { open, shot, sizes, copy, agency, links, run } = await kit("till");
@@ -190,6 +191,22 @@ async function demo() {
   await button(till, "Use a demo program").click();
   await till.locator(".picks button").first().click({ timeout: 110000 });
   await charge(till, "5");
+  // The digits have a quiet placeholder, and every button is as wide as the card.
+  await expect(till.locator(".shimmer")).toBeVisible();
+  await sizes(till, "bill-waiting");
+  await code(till);
+  for (const viewport of [{ width: 1280, height: 800 }, tablet, phone]) {
+    await till.setViewportSize(viewport);
+    const widths = await till.locator(".asking > .wide").evaluateAll((all) =>
+      all.map((e) => {
+        const { left, right } = e.getBoundingClientRect();
+        return Math.round(left) + "-" + Math.round(right);
+      }),
+    );
+    assert(widths.length >= 4 && new Set(widths).size === 1, widths.join());
+  }
+  await nothingCovered(till, "a bill on the till");
+  await sizes(till, "bill");
   const [customer] = await Promise.all([
     till.context().waitForEvent("page"),
     till

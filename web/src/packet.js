@@ -53,15 +53,14 @@ export function readKey(text) {
     throw Error("That is not a complete guardian key. Copy it again.");
   return { name, key };
 }
-/** A short form of a key that two people can compare by reading it aloud. */
-export async function fingerprint(key) {
-  const digest = await crypto.subtle.digest("SHA-256", Buffer.from(key, "hex"));
-  return Buffer.from(digest)
-    .toString("hex")
-    .slice(0, 16)
-    .match(/.{4}/g)
-    .join(" ");
-}
+/** What the vault stores in place of a guardian's 2,592-byte key. */
+export const keyHash = async (key) =>
+  Buffer.from(
+    await crypto.subtle.digest("SHA-256", Buffer.from(key, "hex")),
+  ).toString("hex");
+/** Its start, which two people can compare by reading it aloud. */
+export const fingerprint = async (key) =>
+  (await keyHash(key)).slice(0, 16).match(/.{4}/g).join(" ");
 
 const changes = {
   pause: (c) => typeof c.paused === "boolean",
@@ -80,7 +79,7 @@ const changes = {
 };
 /**
  * One request for guardians to sign: which program, what should change, the
- * bytes each signature covers, and the signatures collected so far.
+ * bytes each signature covers, and the keys and signatures collected so far.
  */
 export function packRequest({
   vault,
@@ -98,8 +97,11 @@ export function packRequest({
     steps.map((s) => s.message),
     names,
   ];
-  const signed = Object.entries(approvals).map(([index, { signatures }]) =>
-    [index, ...signatures.map((s) => url64(Buffer.from(s, "hex")))].join("~"),
+  const signed = Object.entries(approvals).map(([index, { key, signatures }]) =>
+    [
+      index,
+      ...[key, ...signatures].map((s) => url64(Buffer.from(s, "hex"))),
+    ].join("~"),
   );
   return ["srp1", seal(head), ...signed].join(".");
 }
@@ -109,10 +111,11 @@ export function readRequest(text) {
     (head && unseal(head)) || [];
   const approvals = {};
   for (const part of signed) {
-    const [index, ...signatures] = part.split("~");
-    approvals[Number(index)] = {
-      signatures: signatures.map((s) => fromUrl64(s).toString("hex")),
-    };
+    const [index, ...packed] = part.split("~");
+    const [key, ...signatures] = packed.map((s) =>
+      fromUrl64(s).toString("hex"),
+    );
+    approvals[Number(index)] = { key, signatures };
   }
   const whole =
     isAddress(vault) &&
@@ -128,8 +131,9 @@ export function readRequest(text) {
     names.length <= 16 &&
     names.every((n) => isText(n, 60)) &&
     Object.entries(approvals).every(
-      ([index, { signatures }]) =>
+      ([index, { key, signatures }]) =>
         /^\d{1,2}$/.test(index) &&
+        isHex(key, KEY_BYTES) &&
         signatures.length === list.length &&
         signatures.every((s) => isHex(s, SIGNATURE_BYTES)),
     );

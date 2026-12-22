@@ -68,8 +68,9 @@ async function transaction(id) {
   });
   assert(found.successful, "The transaction failed on the ledger");
   let tx = TransactionBuilder.fromXDR(found.envelope_xdr, network);
+  const ids = [tx, tx.innerTransaction].filter(Boolean).map((t) => t.hash());
+  assert(ids.map(hex).includes(id), "The transaction does not match its hash");
   if (tx.innerTransaction) tx = tx.innerTransaction;
-  assert(hex(tx.hash()) === id, "The transaction does not match its hash");
   const [op] = tx.operations;
   const { contractAddress, functionName, args } = op.func.invokeContract;
   return {
@@ -355,10 +356,16 @@ export const checks = [
       assert(tx.contract === config.vault, "Not an action on this vault");
       const [id, ...args] = tx.args;
       const approvals = args.pop();
-      const [program, keys] = await Promise.all([
+      const [program, prints] = await Promise.all([
         read(config.vault, "get_program", u64(id)),
         read(config.vault, "get_guardians", u64(id)),
       ]);
+      assert(
+        approvals.every(
+          (a) => hex(hash(a.public_key)) === hex(prints[a.signer_index]),
+        ),
+        "A key is not one that the program committed to",
+      );
       const context = Buffer.from("SovereignRail-v1");
       const valid = (nonce) => {
         const message = guardianMessage(
@@ -369,7 +376,7 @@ export const checks = [
           args,
         );
         return approvals.filter((a) =>
-          ml_dsa87.verify(a.signature, message, keys[a.signer_index], {
+          ml_dsa87.verify(a.signature, message, a.public_key, {
             context,
           }),
         ).length;
@@ -396,7 +403,7 @@ export const checks = [
           "The PqcGovernanceEvent does not match the signatures",
         );
       return {
-        detail: `${signers} of ${keys.length} ML-DSA-87 signatures (${approvals[0].signature.length.toLocaleString("en-US")} bytes each) verify with an independent library for "${recorded.action}" and for no other action number. ${event ? "The PqcGovernanceEvent agrees." : "The public RPC server no longer has its event, which it keeps for seven days."} The vault refuses them a second time.`,
+        detail: `${signers} of ${prints.length} ML-DSA-87 signatures (${approvals[0].signature.length.toLocaleString("en-US")} bytes each) verify with an independent library for "${recorded.action}" and for no other action number. ${event ? "The PqcGovernanceEvent agrees." : "The public RPC server no longer has its event, which it keeps for seven days."} The vault refuses them a second time.`,
         links: [txLink(recorded.hash)],
       };
     },

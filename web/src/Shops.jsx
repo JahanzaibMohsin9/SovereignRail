@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Plus, Store } from "lucide-react";
 import { canReceive, getShops, newShopAccount } from "./ledger";
 import { readShop } from "./packet";
+import { AccountChoice } from "./Wallet";
 import {
   Dialog,
   Notice,
@@ -112,6 +113,7 @@ export function RegisterShop({ s, onClose, onReady }) {
     [category, setCategory] = useState(choices[0][0]),
     [sent, setSent] = useState(false),
     [details, setDetails] = useState(""),
+    [wallet, setWallet] = useState(null),
     [busy, setBusy] = useState(""),
     [msg, setMsg] = useState(null);
   async function next(e) {
@@ -127,7 +129,7 @@ export function RegisterShop({ s, onClose, onReady }) {
         if (!(await canReceive(shop.address, s.asset)))
           throw Error(`That account cannot receive ${s.asset} yet.`);
       } else {
-        const { source } = await newShopAccount(s.asset, setBusy);
+        const { source } = await newShopAccount(s.asset, setBusy, wallet);
         shop = { name: name.trim(), category, address: source };
       }
       onReady({ ...shop, active: true });
@@ -142,7 +144,7 @@ export function RegisterShop({ s, onClose, onReady }) {
       <h2>Which shop?</h2>
       <div className="choice" role="group" aria-label="Where its account is">
         <button aria-pressed={!sent} onClick={() => setSent(false)}>
-          New test shop
+          Set up here
         </button>
         <button aria-pressed={sent} onClick={() => setSent(true)}>
           It sent its details
@@ -187,6 +189,15 @@ export function RegisterShop({ s, onClose, onReady }) {
                 ))}
               </div>
             </div>
+            <div className="field">
+              <span>Where its money arrives</span>
+              <AccountChoice
+                label="Where its money arrives"
+                value={wallet}
+                disabled={!!busy}
+                onChange={setWallet}
+              />
+            </div>
           </>
         )}
         <Notice busy={busy} msg={msg} />
@@ -200,7 +211,9 @@ export function RegisterShop({ s, onClose, onReady }) {
       <p className="note under">
         {sent
           ? "A shop creates these on its own till page, under “My shop is not listed”."
-          : "This opens a Stellar test account for the shop. A real shop would use its own."}
+          : wallet
+            ? "Payments go straight to this wallet. Nobody here holds its key."
+            : "This opens a Stellar test account for the shop. A real shop would use its own."}
       </p>
     </Dialog>
   );

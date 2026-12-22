@@ -5,25 +5,33 @@ import {
   buyUsdc,
   finish,
   fund,
+  holding,
   readySponsor,
   save,
   sponsorAccount,
   stroops,
   units,
   vault,
+  walletAccount,
 } from "./ledger";
 import { returnMoney } from "./ceremony";
 
-const store = (program) => ["donor", vault, program].join("-");
-export const restoreDonor = (program) => get(store(program));
-/** A test account that stands in for a donor's own wallet. */
-const asDonor = async (program) =>
-  (await restoreDonor(program)) ||
-  save({ ...sponsorAccount(), store: store(program), program, log: [] });
+const store = (program, wallet) =>
+  ["donor", vault, program, wallet].filter(Boolean).join("-");
+export const restoreDonor = (program, wallet) => get(store(program, wallet));
+/** The donor's own wallet, or a test account that stands in for one. */
+const asDonor = async (program, wallet) =>
+  (await restoreDonor(program, wallet)) ||
+  save({
+    ...(wallet ? walletAccount(wallet) : sponsorAccount()),
+    store: store(program, wallet),
+    program,
+    log: [],
+  });
 
-export async function give({ program, asset }, amount, update) {
+export async function give({ program, asset, wallet }, amount, update) {
   const total = stroops(amount);
-  const s = await asDonor(program);
+  const s = await asDonor(program, wallet);
   s.asset = asset;
   if (s.pending) {
     const { label } = s.pending;
@@ -32,7 +40,9 @@ export async function give({ program, asset }, amount, update) {
     if (label === "Funding") return s;
   }
   await readySponsor(s, update);
-  // Dollars left over from an interrupted gift are used first.
+  // Dollars already in the wallet, or left from an interrupted gift, come first.
+  if (wallet && asset === "USDC")
+    s.held = String((await holding(wallet, asset)) || 0);
   const held = BigInt(s.held || 0);
   if (asset === "USDC" && held < total) {
     await buyUsdc(s, units(total - held), update);

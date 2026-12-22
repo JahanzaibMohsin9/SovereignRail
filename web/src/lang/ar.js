@@ -27,6 +27,8 @@ export default {
   "Back to the bill": "العودة إلى الفاتورة",
   "Back to the till": "العودة إلى صندوق الدفع",
   "Balance from {time}.": "الرصيد كما في {time}.",
+  "Before you leave: save your recovery code":
+    "قبل أن تغادر: احفظ رمز الاسترداد",
   Bill: "الفاتورة",
   "Browser key": "مفتاح المتصفح",
   "Camera access is off. Allow it in your browser settings.":
@@ -46,16 +48,18 @@ export default {
   "Checking the card": "جارٍ فحص البطاقة",
   "Checking the pass": "جارٍ فحص التصريح",
   "Checking the rules and paying": "جارٍ التحقق من القواعد والدفع",
+  "Checking the shop’s account": "جارٍ التحقق من حساب المتجر",
   "Checking your card": "جارٍ فحص بطاقتك",
   "Choose a shop. This program covers {purpose}.":
     "اختر متجرًا. يغطي هذا البرنامج: {purpose}.",
   Claim: "الاستلام",
+  "Claim by {date}": "آخر موعد للاستلام: {date}",
   "Claim it on this device, then pay at any approved shop. Claims close {day}.":
     "استلمها على هذا الجهاز ثم ادفع في أي متجر معتمد. تنتهي فترة الاستلام في {day}.",
   "Claim on Stellar": "الاستلام على Stellar",
   "Claim privately": "استلام بخصوصية",
   "Claim round {round}": "استلام الجولة {round}",
-  "Claiming on Stellar": "الاستلام على Stellar",
+  "Claiming on Stellar": "جارٍ الاستلام على Stellar",
   "Claims are paused.": "الاستلام متوقف مؤقتًا.",
   "Claims are still open": "فترة الاستلام ما زالت مفتوحة",
   "Claims have closed": "انتهت فترة الاستلام",
@@ -66,7 +70,9 @@ export default {
   "Confirmation pending. Resume to check this transaction.":
     "التأكيد قيد الانتظار. تابع للتحقق من هذه المعاملة.",
   "Confirmed on Testnet": "مؤكَّد على Testnet",
+  "Connect Freighter": "ربط Freighter",
   "Connect to settle": "اتصل بالإنترنت للتسوية",
+  "Connected:": "متصل:",
   "Continue claiming": "متابعة الاستلام",
   "Copy approval": "نسخ الموافقة",
   "Copy enrollment code": "نسخ رمز التسجيل",
@@ -111,11 +117,24 @@ export default {
     "للموظفين والمتاجر عند مساعدة شخص لا يملك هاتفًا ذكيًا. تحتاج الأسرة إلى بطاقتها المطبوعة فقط.",
   "For vouchers of “{program}”. The customer approves the exact amount.":
     "لقسائم “{program}”. يوافق الزبون على المبلغ بالضبط.",
+  "Freighter did not share an address. Nothing changed.":
+    "لم تشارك Freighter أي عنوان. لم يتغير شيء.",
+  "Freighter did not sign. No funds moved.":
+    "لم توقّع Freighter. لم تُنقل أي أموال.",
+  "Freighter is not installed in this browser. The test account works without it.":
+    "محفظة Freighter غير مثبتة في هذا المتصفح. الحساب التجريبي يعمل بدونها.",
+  "Freighter is on another network. Switch it to Testnet, then retry.":
+    "محفظة Freighter على شبكة أخرى. حوّلها إلى Testnet ثم أعد المحاولة.",
+  "Freighter signed something else, so nothing was sent.":
+    "وقّعت Freighter شيئًا مختلفًا، لذلك لم يُرسل شيء.",
+  "Freighter wallet": "محفظة Freighter",
   "From the agency": "تعطيه المنظمة",
   "Fund every voucher": "تمويل كل القسائم",
   "Funding a separate fee sponsor": "جارٍ تمويل حساب يدفع الرسوم",
   General: "عام",
   "Get test USDC": "الحصول على USDC تجريبي",
+  "Getting a six-digit code. The QR code works now.":
+    "جارٍ إنشاء رمز من ستة أرقام. يمكن مسح رمز QR الآن.",
   "Getting a till code": "جارٍ الحصول على رمز للصندوق",
   "Give the card back. It can be scanned again to spend the rest.":
     "أعد البطاقة. يمكن مسحها مرة أخرى لإنفاق الباقي.",
@@ -133,7 +152,10 @@ export default {
   "How this pass is limited": "كيف قُيّد هذا التصريح",
   "I have a recovery code": "لدي رمز استرداد",
   "I have no recovery code": "ليس لدي رمز استرداد",
-  "If you lose this phone": "إذا فقدت هذا الهاتف",
+  "If you lose this phone, nobody else can bring your voucher back, not even the agency. Write the code down and keep it private.":
+    "إذا فقدت هذا الهاتف، فلن يستطيع أحد غيرك استعادة قسيمتك، ولا حتى المنظمة. اكتب الرمز واحتفظ به في مكان آمن ولا تطلع أحدًا عليه.",
+  "If you lose this phone, that code is the only way back to your voucher.":
+    "إذا فقدت هذا الهاتف، فهذا الرمز هو الطريقة الوحيدة لاستعادة قسيمتك.",
   "Insufficient voucher balance": "رصيد القسيمة غير كافٍ",
   "Invalid amount": "مبلغ غير صالح",
   "It is on their phone after they approve the bill. A printed card that was used before works too.":
@@ -158,6 +180,7 @@ export default {
     "جارٍ السماح للمتجر باستلام USDC التجريبي",
   "Link copied": "نُسخ الرابط",
   Lodging: "سكن",
+  "Looking for Freighter…": "جارٍ البحث عن Freighter…",
   "Looking it up…": "جارٍ البحث…",
   "Looking up the bill…": "جارٍ البحث عن الفاتورة…",
   "Make a demo card": "إنشاء بطاقة تجريبية",
@@ -181,8 +204,6 @@ export default {
   "No smartphone? Take this card to an approved shop. Staff can scan it for you.":
     "لا تملك هاتفًا ذكيًا؟ خذ هذه البطاقة إلى متجر معتمد. يمكن للموظفين مسحها نيابة عنك.",
   "No till code: {reason}": "لا يوجد رمز للصندوق: {reason}",
-  "Nobody else can bring your voucher back, not even the agency. Write down the recovery code and keep it private.":
-    "لا يستطيع أحد غيرك استعادة قسيمتك، ولا حتى المنظمة. اكتب رمز الاسترداد واحتفظ به سرًّا.",
   "Not covered": "غير مشمول",
   "Not now": "ليس الآن",
   "Not paid": "لم يُدفع",
@@ -225,11 +246,13 @@ export default {
   "Paying the shop": "جارٍ الدفع للمتجر",
   Payment: "الدفعة",
   "Payment amount": "مبلغ الدفعة",
+  "Payments go straight to your Freighter wallet. The agency never sees its key.":
+    "تصل المدفوعات مباشرة إلى محفظتك في Freighter. لا ترى المنظمة مفتاحها أبدًا.",
   "Payments were stopped when this till last updated.":
     "كانت المدفوعات متوقفة عند آخر تحديث لهذا الصندوق.",
   "Payments: {count}": "المدفوعات: {count}",
   Pharmacy: "صيدلية",
-  "Pool exhausted": "نفد الصندوق",
+  "Pool exhausted": "نفد رصيد البرنامج",
   "Prepare the voucher": "تجهيز القسيمة",
   Preparing: "جارٍ التجهيز",
   "Preparing your voucher": "تجهيز قسيمتك",
@@ -267,6 +290,8 @@ export default {
   "Round {round} is open.": "الجولة {round} مفتوحة.",
   "SELF-ENROLLMENT": "التسجيل الذاتي",
   "SHOP TILL": "صندوق المتجر",
+  "Save the recovery code on the next screen":
+    "احفظ رمز الاسترداد في الشاشة التالية",
   "Scan QR code with camera": "مسح رمز QR بالكاميرا",
   "Scan a claim card.": "امسح بطاقة.",
   "Scan again": "امسح مرة أخرى",
@@ -314,9 +339,12 @@ export default {
   "Spend your voucher.": "أنفق قسيمتك.",
   "Spending pass": "تصريح شراء",
   "Starting the camera…": "جارٍ تشغيل الكاميرا…",
+  "Stellar Testnet fees are too high for a wallet right now. Nothing was sent. Use the test account instead.":
+    "رسوم Stellar Testnet مرتفعة جدًا على المحافظ الآن. لم يُرسل أي شيء. استخدم الحساب التجريبي.",
   "Synthetic eligibility · Addresses, amounts and timing are public.":
     "بيانات تجريبية · العناوين والمبالغ والأوقات علنية.",
   "Take payment.": "استلم الدفعة.",
+  "Test account": "حساب تجريبي",
   "Testnet faucet busy. Resume setup in a moment or view the saved evidence.":
     "مصدر أموال Testnet مشغول. تابع بعد لحظات أو اطلع على الأدلة المحفوظة.",
   "That is more than this pass allows": "هذا يتجاوز ما يسمح به التصريح",
@@ -427,7 +455,7 @@ export default {
     "لا توجد على هذا الهاتف قسيمة لبرنامج المتجر. امسح الفاتورة بالهاتف الذي استلم القسيمة، أو قدّم بطاقتك المطبوعة.",
   "This phone makes a secret that never leaves it. The agency gets a code that lets it add you to the list, but not follow or spend your voucher.":
     "ينشئ هذا الهاتف سرًّا لا يغادره أبدًا. تحصل المنظمة على رمز يتيح إضافتك إلى القائمة، لكنه لا يسمح بتتبع قسيمتك أو إنفاقها.",
-  "This pool is empty.": "نفد رصيد هذا الصندوق.",
+  "This pool is empty.": "نفد رصيد هذا البرنامج.",
   "This program has not started yet. Try again when the agency says it is open.":
     "لم يبدأ هذا البرنامج بعد. حاول مرة أخرى عندما تعلن المنظمة افتتاحه.",
   "This shop cannot be added": "لا يمكن إضافة هذا المتجر",
@@ -456,6 +484,7 @@ export default {
   "Use the card here, or open this page on a phone and scan the code with its camera.":
     "استخدم البطاقة هنا، أو افتح هذه الصفحة على هاتف وامسح الرمز بالكاميرا.",
   "Use this card here": "استخدم هذه البطاقة هنا",
+  "Use this wallet": "استخدام هذه المحفظة",
   Used: "مستخدمة",
   "Used up": "مستهلك",
   "Verified offline": "تم التحقق دون اتصال",
@@ -468,7 +497,9 @@ export default {
   "We can’t open this card.": "تعذّر فتح هذه البطاقة.",
   "We can’t open this pass.": "تعذّر فتح هذا التصريح.",
   Wellness: "العافية",
+  "What is Freighter?": "ما هي Freighter؟",
   "What the public can see": "ما يراه الجمهور",
+  "Where the money arrives": "أين تصل الأموال",
   "Which shop": "في أي متجر",
   "Which shop is this?": "أي متجر هذا؟",
   "Works for": "صالح لمدة",

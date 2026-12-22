@@ -4,6 +4,7 @@ import { chromium, expect } from "@playwright/test";
 import fs from "node:fs";
 import assert from "node:assert/strict";
 import jsqr from "jsqr";
+import { watch } from "./health.mjs";
 
 export const base = process.env.BASE_URL || "http://localhost:5173";
 export const phone = { width: 390, height: 844 };
@@ -62,7 +63,7 @@ export async function kit(folder) {
       permissions: ["clipboard-read", "clipboard-write"],
     });
     const p = await context.newPage();
-    p.on("pageerror", (e) => errors.push(who + ": " + e.message));
+    watch(p, who, errors);
     p.on("crash", () => errors.push(who + " crashed"));
     p.on("request", (r) => {
       // Guardian seeds, card codes and pass keys never leave the page.

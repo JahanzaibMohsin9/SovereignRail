@@ -22,6 +22,7 @@ import {
   switchToXlm,
 } from "./ledger";
 import {
+  AmountField,
   CopyButton,
   Explain,
   Notice,
@@ -140,16 +141,14 @@ function Rules({ form, setForm, onNext }) {
       <div className="pair">
         <div className="field">
           <label htmlFor="each">Amount per voucher</label>
-          <div className="money">
-            {form.asset === "USDC" && <b>$</b>}
-            <input
-              id="each"
-              value={form.amount}
-              inputMode="decimal"
-              aria-invalid={!amountOk}
-              onChange={(e) => set({ amount: e.target.value.trim() })}
-            />
-          </div>
+          <AmountField
+            id="each"
+            className="money"
+            asset={form.asset}
+            value={form.amount}
+            aria-invalid={!amountOk}
+            onChange={(amount) => set({ amount })}
+          />
         </div>
         <div className="field">
           <span id="paid-in">Paid in</span>

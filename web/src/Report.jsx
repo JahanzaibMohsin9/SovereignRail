@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   Check,
   Download,
+  FileJson,
   Info,
   HandCoins,
   Printer,
@@ -16,10 +17,12 @@ import {
   receipt,
   restoreAgency,
   saveDetails,
+  units,
   vault,
 } from "./ledger";
 import { donors as readDonors } from "./governance";
-import { summarize } from "./summary";
+import { auditBundle, summarize } from "./summary";
+import { ShopBar, StatusBar, Swatch, share } from "./Breakdown";
 import { toCsv } from "./roster";
 import CoFund from "./Fund";
 import {
@@ -51,6 +54,13 @@ const inUnits = (d) => ({
   share: Number(d.share) / 1e7,
   refunded: Number(d.refunded) / 1e7,
   since: Number(d.since),
+  exact: {
+    donor: d.donor,
+    since: new Date(Number(d.since) * 1000).toISOString(),
+    given: units(d.given),
+    unclaimedShare: units(d.share),
+    refunded: units(d.refunded),
+  },
 });
 const count = (n) => Number(n).toLocaleString("en-US");
 
@@ -113,6 +123,7 @@ export default function Report({ id, invited }) {
     [report, setReport] = useState(),
     [agency, setAgency] = useState(null),
     [donors, setDonors] = useState(null),
+    [shops, setShops] = useState(null),
     [error, setError] = useState("");
   const [tick, setTick] = useState(0);
   useEffect(() => {
@@ -135,7 +146,8 @@ export default function Report({ id, invited }) {
         .then((list) => setDonors(list.map(inUnits)))
         .catch(() => {});
       if (!agency && String(mine?.program) === String(id)) setAgency(mine);
-      const { events } = await activity(id, found.created);
+      const { events, shops } = await activity(id, found.created);
+      if (shops) setShops(shops);
       setReport(summarize(found, events));
     })().catch((e) => data || setError(e.message));
   }, [id, tick]);
@@ -163,6 +175,12 @@ export default function Report({ id, invited }) {
   const cofund = (
     <CoFund data={data} donors={donors} onDone={() => setTick((n) => n + 1)} />
   );
+  const held = [
+    ["settled", data.settled, "Paid to approved shops"],
+    ["outstanding", data.outstanding, "Held in claimed vouchers"],
+    ["unclaimed", data.unclaimed, "Not claimed yet"],
+    ["returned", data.returned, "Returned to donors"],
+  ];
   const missing = report.missing.claims + report.missing.payments;
   function download() {
     const csv = toCsv([
@@ -177,6 +195,21 @@ export default function Report({ id, invited }) {
       ]),
     ]);
     saveFile(`distribution-${id}.csv`, csv, "text/csv");
+  }
+  function downloadAudit() {
+    const bundle = auditBundle({
+      data,
+      report,
+      donors: donors?.map((d) => d.exact) || null,
+      shops,
+      contract: explorer + "/contract/" + vault,
+      at: new Date(),
+    });
+    saveFile(
+      `audit-${id}.json`,
+      JSON.stringify(bundle, null, 2) + "\n",
+      "application/json",
+    );
   }
   return (
     <div className="reportpage">
@@ -284,15 +317,25 @@ export default function Report({ id, invited }) {
         </div>
         <section>
           <h3>Where the money is</h3>
+          <StatusBar
+            rows={held}
+            total={Number(data.funded)}
+            label={held
+              .map(([, n, name]) => `${name} ${share(n, data.funded)}`)
+              .join(", ")}
+          />
           <Table
             label="Where the money is"
-            head={["", "Amount"]}
+            head={["", "Share", "Amount"]}
             rows={[
-              ["Paid to approved shops", money(data.settled)],
-              ["Held in claimed vouchers", money(data.outstanding)],
-              ["Not claimed yet", money(data.unclaimed)],
-              ["Returned to donors", money(data.returned)],
-              [<b>Total received</b>, <b>{money(data.funded)}</b>],
+              ...held.map(([key, amount, name]) => [
+                <>
+                  <Swatch of={key} /> {name}
+                </>,
+                share(amount, data.funded),
+                money(amount),
+              ]),
+              [<b>Total received</b>, "", <b>{money(data.funded)}</b>],
             ]}
           />
           <p className="note">
@@ -345,7 +388,10 @@ export default function Report({ id, invited }) {
               label="Paid to each shop"
               head={["Shop", "Type", "Payments", "Amount"]}
               rows={report.shops.map((s) => [
-                s.name,
+                <>
+                  {s.name}
+                  <ShopBar part={s.paid / data.settled} />
+                </>,
                 policy(s.category)[0] || "",
                 s.payments,
                 money(s.paid),
@@ -355,6 +401,44 @@ export default function Report({ id, invited }) {
             <p className="note">No shop has been paid yet.</p>
           )}
         </section>
+        {!shops && (
+          <section>
+            <h3>Shops this program can pay</h3>
+            <p className="note" role="status">
+              This list could not be read just now. The page tries again every
+              20 seconds.
+            </p>
+          </section>
+        )}
+        {!!shops?.length && (
+          <section>
+            <h3>Shops this program can pay</h3>
+            <Table
+              label="Approved shops"
+              head={["Shop", "Type", "Approved by", "Account"]}
+              rows={shops.map((s) => [
+                <>
+                  {s.name}
+                  {!s.active && <span className="stopped"> Stopped</span>}
+                </>,
+                policy(s.category)[0] || "",
+                s.local ? "This program’s guardians" : "The vault, for all",
+                <a
+                  href={explorer + "/account/" + s.address}
+                  target="_blank"
+                  rel="noreferrer"
+                  title="Open this shop’s account in a public explorer"
+                >
+                  {s.address.slice(0, 4)}…{s.address.slice(-4)}{" "}
+                  <ArrowUpRight size={13} />
+                </a>,
+              ])}
+            />
+            <p className="note">
+              Read from the vault. It refuses a payment to any other account.
+            </p>
+          </section>
+        )}
         {!!report.days.length && (
           <section>
             <h3>Distribution dates</h3>
@@ -460,23 +544,32 @@ export default function Report({ id, invited }) {
             </table>
           </section>
         )}
-        {!!report.guardian.length && (
-          <section className="guarded">
-            <h3>Guardian actions</h3>
+        <section className="guarded">
+          <h3>Guardian actions</h3>
+          {!!report.guardian.length && (
             <Table
               label="Guardian actions"
               head={["Date", "Action", "Signatures", "Proof"]}
               rows={report.guardian.map((e) => [
                 when(e.time),
-                guardianActions[e.action] || e.action,
+                (guardianActions[e.action] || e.action) +
+                  (e.detail ? ": " + e.detail : ""),
                 `${e.approvals} of ${data.guardians}`,
                 <a href={tx(e.hash)} target="_blank" rel="noreferrer">
                   {e.hash.slice(0, 8)} <ArrowUpRight size={13} />
                 </a>,
               ])}
             />
-          </section>
-        )}
+          )}
+          <p className="note">
+            {report.missing.decisions
+              ? `${plural(report.missing.decisions, "older action")} not listed here. The vault still counts them.`
+              : report.guardian.length
+                ? "The vault numbers every guardian decision, and all of them are listed."
+                : "None. The guardians have not paused the program, cancelled a card, opened a round or changed a shop."}{" "}
+            Each one needs {data.threshold} of {data.guardians} signatures.
+          </p>
+        </section>
         {!!report.refunds.length && (
           <section className="guarded">
             <h3>Returned to donors</h3>
@@ -494,6 +587,18 @@ export default function Report({ id, invited }) {
             />
           </section>
         )}
+        <section className="takeaway noprint">
+          <div>
+            <h3>Check it yourself</h3>
+            <p className="note">
+              One file with every total, donor, shop, payment and guardian
+              action, and its transaction. It holds no household names.
+            </p>
+          </div>
+          <button className="outline" onClick={downloadAudit}>
+            <FileJson size={16} /> Download full audit JSON
+          </button>
+        </section>
         <section className="reading">
           <h3>How to read this report</h3>
           <dl>

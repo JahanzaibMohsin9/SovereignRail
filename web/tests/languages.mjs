@@ -26,6 +26,38 @@ async function check(p, lang, name) {
   );
   assert.deepEqual(left, [], `${name} still has English`);
   await sizes(p, `${lang}-${name}`);
+  // Translations run longer than English, so no word may be cut off by its box.
+  const before = p.viewportSize();
+  for (const width of [320, 390, 945, 1280]) {
+    await p.setViewportSize({ width, height: 844 });
+    const cut = await p.evaluate(() => {
+      if (document.documentElement.scrollWidth > innerWidth)
+        return ["the page is too wide"];
+      return [...document.querySelectorAll("body *")]
+        .filter(
+          (e) =>
+            e.checkVisibility() &&
+            [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) &&
+            !e.closest("select, svg, .sr-only"),
+        )
+        .filter((e) => {
+          const r = e.getBoundingClientRect();
+          const style = getComputedStyle(e);
+          return (
+            r.width > 1 &&
+            (r.left < -1 ||
+              r.right > innerWidth + 1 ||
+              (style.display !== "inline" &&
+                (e.scrollWidth > e.clientWidth + 1 ||
+                  (style.overflowY !== "visible" &&
+                    e.scrollHeight > e.clientHeight + 1))))
+          );
+        })
+        .map((e) => e.className + ": " + e.textContent.trim().slice(0, 40));
+    });
+    assert.deepEqual(cut, [], `${name} in ${lang} at ${width}px`);
+  }
+  await p.setViewportSize(before);
 }
 
 async function pages() {
@@ -84,6 +116,14 @@ async function voucher() {
         `/?merchant=${program}&lang=${lang}`,
       );
       await till.locator(".picks button").first().click({ timeout: 60000 });
+      // The amount reads 3 XLM in this order, also in a right-to-left page.
+      const field = till.locator(".amount");
+      assert.equal(await field.getAttribute("dir"), "ltr");
+      const [number, whole] = await Promise.all([
+        till.locator("#charge").boundingBox(),
+        field.boundingBox(),
+      ]);
+      assert(number.x - whole.x < 40, lang + " amount is reversed");
       await till.locator("#charge").fill("3");
       await till.locator("form .primary").click();
       await expect(till.locator(".asking .qr")).toBeVisible();

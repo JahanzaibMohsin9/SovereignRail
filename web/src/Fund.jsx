@@ -2,7 +2,9 @@ import React, { useEffect, useState } from "react";
 import { HandCoins, Undo2 } from "lucide-react";
 import { poolAddress, stroops } from "./ledger";
 import { give, giveBack, restoreDonor } from "./cofunding";
+import { AccountChoice } from "./Wallet";
 import {
+  AmountField,
   CopyButton,
   Explain,
   Notice,
@@ -87,13 +89,14 @@ export default function CoFund({ data, donors, onDone }) {
   const voucher = Number(data.voucher);
   const [amount, setAmount] = useState(String(voucher)),
     [mine, setMine] = useState(null),
+    [wallet, setWallet] = useState(null),
     [busy, setBusy] = useState(""),
     [msg, setMsg] = useState(null);
   const left = useCountdown(data.expires);
   useEffect(() => {
-    restoreDonor(program).then((s) => setMine(s || null));
-  }, [program, donors]);
-  const own = donors?.find((d) => d.donor === mine?.source);
+    restoreDonor(program, wallet).then((s) => setMine(s || null));
+  }, [program, wallet, donors]);
+  const own = donors?.find((d) => d.donor === (wallet || mine?.source));
   const due = donors?.some((d) => d.share && !d.refunded);
   let value = 0;
   try {
@@ -144,23 +147,27 @@ export default function CoFund({ data, donors, onDone }) {
                 </button>
               ))}
             </div>
+            <AccountChoice
+              label="Which account gives"
+              value={wallet}
+              disabled={!!busy}
+              onChange={setWallet}
+            />
             <div className="give">
-              <div className="amount">
-                {asset === "USDC" && "$"}
-                <input
-                  aria-label="Amount to give"
-                  value={amount}
-                  inputMode="decimal"
-                  disabled={!!busy}
-                  onChange={(e) => setAmount(e.target.value.trim())}
-                />
-                {asset}
-              </div>
+              <AmountField
+                asset={asset}
+                aria-label="Amount to give"
+                value={amount}
+                disabled={!!busy}
+                onChange={setAmount}
+              />
               <button
                 className="primary"
                 disabled={!!busy || !value || tooMuch}
                 onClick={() =>
-                  run((update) => give({ program, asset }, amount, update))
+                  run((update) =>
+                    give({ program, asset, wallet }, amount, update),
+                  )
                 }
               >
                 <HandCoins size={18} /> Give {cash(value, asset)}
@@ -168,11 +175,11 @@ export default function CoFund({ data, donors, onDone }) {
             </div>
             <p className="note" role={tooMuch ? "alert" : undefined}>
               {tooMuch
-                ? `A test account can give up to ${cash(ceiling[asset], asset)}.`
+                ? `One gift can be up to ${cash(ceiling[asset], asset)}.`
                 : !value
                   ? "Enter an amount to give."
                   : extra
-                    ? `Enough for ${plural(extra, "more voucher")}. This is test money, from an account made in this browser.`
+                    ? `Enough for ${plural(extra, "more voucher")}. This is test money, from ${wallet ? "your wallet. Freighter asks you to approve it" : "an account made in this browser"}.`
                     : "Less than one voucher. Together with other gifts it still counts."}
             </p>
           </>

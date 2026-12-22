@@ -3,7 +3,9 @@
 import { chromium, expect } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
+import { cardsPrint } from "./print.mjs";
 import assert from "node:assert/strict";
+import { nothingCovered, watch } from "./health.mjs";
 import { SAMPLE, parseRoster, readClaim } from "../src/roster.js";
 
 const base = process.env.BASE_URL || "http://localhost:5173";
@@ -33,8 +35,8 @@ async function run(asset) {
     errors = [],
     pages = [];
   // Look inside base64 transactions too, not only at the request text.
-  function watch(p, who) {
-    p.on("pageerror", (e) => errors.push(who + ": " + e.message));
+  function guard(p, who) {
+    watch(p, who, errors);
     p.on("request", (r) => {
       const body = r.postData() || "";
       const decoded = (body.match(/[A-Za-z0-9+/=]{40,}/g) || []).map((b) =>
@@ -51,7 +53,7 @@ async function run(asset) {
       acceptDownloads: true,
     });
     const p = await context.newPage();
-    watch(p, who);
+    guard(p, who);
     if (passkey) {
       const cd = await context.newCDPSession(p);
       await cd.send("WebAuthn.enable");
@@ -93,6 +95,7 @@ async function run(asset) {
       "Same phone",
     ]);
     await expect(button(agency, "Review")).toBeDisabled();
+    await nothingCovered(agency, "repeats to review");
     await shot(agency, "2-repeats");
     await button(agency, "Remove row 13").click();
     await button(agency, "Keep both").click();
@@ -113,6 +116,20 @@ async function run(asset) {
       timeout: 100000,
     });
     log("program published");
+    await cardsPrint(
+      agency,
+      [
+        ["en", "ar"],
+        ["ar", "fr"],
+        ["fr", "es"],
+        ["en", ""],
+      ],
+      {
+        dated: true,
+        shot: { "en with ar": path.resolve(out, asset + "-cards-en-ar.png") },
+      },
+    );
+    log("cards print in two languages with their last day");
 
     const saving = agency.waitForEvent("download");
     await button(agency, "Links as CSV").click();

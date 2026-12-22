@@ -4,6 +4,7 @@ import {
   Check,
   Download,
   FileUp,
+  Inbox,
   KeyRound,
   PenLine,
   ShieldCheck,
@@ -94,6 +95,22 @@ const finished = (c) =>
             ? `${c.name} is approved.`
             : `${c.name} is stopped.`;
 
+/** The two reasons to open this page. */
+const ways = [
+  [
+    "review",
+    Inbox,
+    "Review a request I was sent",
+    "The agency or another guardian sent you a link, a file or a QR code. You see what it does before you sign.",
+  ],
+  [
+    "start",
+    PenLine,
+    "Start a request myself",
+    "You have a program number. Pause it, close its claims, or return unclaimed money to its donors.",
+  ],
+];
+
 function KeySetup({ onReady }) {
   const [name, setName] = useState(""),
     [restoring, setRestoring] = useState(false),
@@ -153,7 +170,7 @@ function KeySetup({ onReady }) {
             <input
               value={name}
               maxLength={60}
-              placeholder="Independent auditor"
+              placeholder="Independent auditor or partner NGO"
               onChange={(e) => setName(e.target.value)}
             />
           </label>
@@ -172,6 +189,18 @@ function KeySetup({ onReady }) {
       >
         {restoring ? "Make a new key instead" : "I have a key file"}
       </button>
+      <div className="uses">
+        <h3>With your key you can</h3>
+        {ways.map(([way, Icon, title, text]) => (
+          <div key={way} className="feature">
+            <Icon size={18} />
+            <div>
+              <b>{title}</b>
+              <small>{text}</small>
+            </div>
+          </div>
+        ))}
+      </div>
     </section>
   );
 }
@@ -284,10 +313,7 @@ function Watch({ g, busy, run, onRequest, onReturned }) {
   const data = found?.data;
   const over = data && data.expires * 1000 <= Date.now();
   return (
-    <section className="panel context">
-      <h3>
-        <ShieldCheck size={18} /> Start a request yourself
-      </h3>
+    <>
       {data ? (
         <>
           <div className="row">
@@ -356,7 +382,7 @@ function Watch({ g, busy, run, onRequest, onReturned }) {
           </button>
         </form>
       )}
-    </section>
+    </>
   );
 }
 
@@ -486,6 +512,7 @@ export default function Cosign() {
     [mark, setMark] = useState(""),
     [text, setText] = useState(() => location.hash.slice(1)),
     [request, setRequest] = useState(null),
+    [task, setTask] = useState("review"),
     [saving, setSaving] = useState(false),
     [result, setResult] = useState(null),
     [busy, setBusy] = useState(""),
@@ -587,12 +614,42 @@ export default function Cosign() {
             <div className="eyebrow">
               <ShieldCheck size={16} /> <span>{g.name}</span>
             </div>
-            <h1>Review a request.</h1>
-            <p>
-              The agency or another guardian sends you a link, a file or a QR
-              code. You see what it does before you sign.
-            </p>
-            <OpenRequest busy={!!busy} onText={open} />
+            <h1>What do you need to do?</h1>
+            <div className="modes stacked" role="group" aria-label="Your task">
+              {ways.map(([way, Icon, title, text]) => (
+                <button
+                  key={way}
+                  aria-pressed={task === way}
+                  onClick={() => {
+                    setTask(way);
+                    setMsg(null);
+                  }}
+                >
+                  <Icon size={18} />
+                  <span>
+                    <b>{title}</b>
+                    <small>{text}</small>
+                  </span>
+                </button>
+              ))}
+            </div>
+            {task === "review" ? (
+              <OpenRequest busy={!!busy} onText={open} />
+            ) : (
+              <Watch
+                g={g}
+                busy={!!busy}
+                run={run}
+                onRequest={setRequest}
+                onReturned={(next, data) =>
+                  setResult({
+                    title: "The money is back with its donors.",
+                    text: `${cash(data.unclaimed, data.asset)} was returned in exact shares.`,
+                    log: next.log.at(-1),
+                  })
+                }
+              />
+            )}
             <Notice busy={busy} msg={msg} />
           </section>
           <section className="panel context">
@@ -619,19 +676,6 @@ export default function Cosign() {
               </button>
             </div>
           </section>
-          <Watch
-            g={g}
-            busy={!!busy}
-            run={run}
-            onRequest={setRequest}
-            onReturned={(next, data) =>
-              setResult({
-                title: "The money is back with its donors.",
-                text: `${cash(data.unclaimed, data.asset)} was returned in exact shares.`,
-                log: next.log.at(-1),
-              })
-            }
-          />
         </>
       )}
       {saving && <BackUpKey g={g} onClose={() => setSaving(false)} />}

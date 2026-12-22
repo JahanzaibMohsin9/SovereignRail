@@ -2,9 +2,9 @@
   "network": "Stellar Testnet (Protocol 30 - Bell)",
   "rpcUrl": "https://soroban-testnet.stellar.org",
   "explorerBase": "https://stellar.expert/explorer/testnet",
-  "deployedAt": "2026-12-22T04:34:20.881Z",
+  "deployedAt": "2026-12-22T10:39:54.847Z",
   "contracts": {
-    "sovereignVault": "CDC5S5PLRQQPVNCTJEUTQH75WOY6UWUNDLHKRAUGBCID34TNUJ6RYK3M",
+    "sovereignVault": "CCB6KCBQSPKHVKVOZSMDORHWTHI5F2RUNSCPFZLFIL4U63LBSWQTG3NN",
     "nativeXlmSac": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
   },
   "programs": {
@@ -13,8 +13,8 @@
       "name": "Relief Cohort Alpha (Humanitarian Aid)",
       "mode": "HumanitarianAid",
       "denominationStroops": "500000000",
-      "muxedWAddress": "WDC5S5PLRQQPVNCTJEUTQH75WOY6UWUNDLHKRAUGBCID34TNUJ6RYAAAAAAAAAAD5EWRK",
-      "merkleRoot": "252afca0ee8b494132354e75683b4fcf4c1f4f74919166a618b9e3ff64c71e02",
+      "muxedWAddress": "WCB6KCBQSPKHVKVOZSMDORHWTHI5F2RUNSCPFZLFIL4U63LBSWQTGAAAAAAAAAAD5FTCK",
+      "merkleRoot": "10470f59ec0af16306ca7ec517d9f84cac263d68a9525a5e5fe0e9bf00b0a72b",
       "cohortLabels": [
         "Family Cohort #01",
         "Family Cohort #02",
@@ -27,8 +27,8 @@
       "name": "Distributed Engineering Payroll & Stipends",
       "mode": "GlobalPayroll",
       "denominationStroops": "1000000000",
-      "muxedWAddress": "WDC5S5PLRQQPVNCTJEUTQH75WOY6UWUNDLHKRAUGBCID34TNUJ6RYAAAAAAAAAAH2GZG4",
-      "merkleRoot": "135ce4f34d9d79e668a767b6183a445e7623eb86f7fd1da83830e1b7e0f17954",
+      "muxedWAddress": "WCB6KCBQSPKHVKVOZSMDORHWTHI5F2RUNSCPFZLFIL4U63LBSWQTGAAAAAAAAAAH2H4V4",
+      "merkleRoot": "00da2510746e7e9ca0ff4a4827966c8b4f83180d14dec41286028c2c1f82dd62",
       "cohortLabels": [
         "Staff Engineer #01",
         "Protocol Researcher #02",
@@ -42,43 +42,43 @@
       "name": "Fresh Grocer",
       "category": 1,
       "categoryName": "Food & Groceries",
-      "address": "GCPTCHH6UCH7NERGF65N3SMA7CK2OC5LFEDMY3GBIQ5WQX72O2CV2SPK"
+      "address": "GDGAKUF6MIYX2RNZQJUJVWLFT72DZ7XH44AEKOA2XU6DZGW2TLPMANUC"
     },
     {
       "name": "MedCare Field Pharmacy",
       "category": 2,
       "categoryName": "Medicine & Clinics",
-      "address": "GBXISXBUIDR5DQNSTATP6UVPAMB55O2O7JWAPJFBXPRODHT3TRU4OX36"
+      "address": "GD3OXJAQZYVKOJHSFNZAUQNC4VXQCBM5QISUUV6IHYJ7KWCSTFVMX4TX"
     },
     {
       "name": "SafeHaven Lodging",
       "category": 4,
       "categoryName": "Shelter & Housing",
-      "address": "GAOC7HW6DMY75LFWJE5HO6VGK2DLGECHPI6BUSNXNXW6OT56C2MG4F3C"
+      "address": "GAS2LCSO7FZNVFL46PNUO6CRWL3CGFY3S36E6RPCGKBOX6OTDSKDQMYT"
     },
     {
       "name": "OpenBook Learning Center",
       "category": 8,
       "categoryName": "Education & Training",
-      "address": "GCC7X6TX3ZIWSZA2LUBTYW7B7D7X7D7ZUBTNLXWCNUYUXW2EGFQVG57W"
+      "address": "GDROZMNY5RR3EMBHSDOHWZW7J6BO5GUCBTDD2TLSWAE5TQ6LKMWQ5XWU"
     },
     {
       "name": "CloudStack Pro (Dev Infra)",
       "category": 16,
       "categoryName": "Cloud & SaaS",
-      "address": "GBKY3NDXDRTRERWJZI7CFO7DITLP7FJHSQODJWUGXRXM472LWFXZRRQF"
+      "address": "GA3WNJBBZNK6RALZ5W4IERUSXL7UVVJ2YK2OEEDR2WQUN3OLLYAQ7GU6"
     },
     {
       "name": "SkyJet Airlines",
       "category": 32,
       "categoryName": "Travel & Transit",
-      "address": "GDGRL5GKX7BK6OVLKP23VFABXYFZV2PN7DDSJQWET2KNGGMWZRW4RXTZ"
+      "address": "GD5LENHC5CNWASGQGFFWBBTFVMXBRMQ2OX3DR3G7GOW63ID2SGM2BQ4C"
     },
     {
       "name": "Wellspring Wellness",
       "category": 64,
       "categoryName": "Wellness & Care",
-      "address": "GAUWIS3YYSQOGKX45R725HC3WEUBNRBMPNLBWAMR5OLCZ7TOBWH4HMXR"
+      "address": "GACPOJ6PT6MHVQGDBUELKG2K6OBURIMB4XISQ7JCEJFOF766HZD4IJMJ"
     }
   ],
   "pqcGuardiansPublic": [
@@ -86,185 +86,185 @@
       "index": 0,
       "role": "Relief Comptroller",
       "pkBytes": 2592,
-      "pkPrefix": "f5e4342ad4993447f5ebe56c30da6efe..."
+      "pkPrefix": "d782a403346232c472fb966deb2ce47b..."
     },
     {
       "index": 1,
       "role": "Independent Audit Trustee",
       "pkBytes": 2592,
-      "pkPrefix": "4de14f0de1c812dbc80f9320c8cf7be6..."
+      "pkPrefix": "cde9e370a9095496f9ebd621ef7063af..."
     },
     {
       "index": 2,
       "role": "Treasury CFO Guardian",
       "pkBytes": 2592,
-      "pkPrefix": "e38270065dbabaf6f1e2360265125e03..."
+      "pkPrefix": "d139f7e4f9353d471f8e545cf8c93e9f..."
     }
   ],
-  "demoBeneficiary0": "GCW56DEZVJWN24O4Y4X4AVPOCFO3AVEAI6LHXKKSXUN4DAAAI4K3U4OU",
+  "demoBeneficiary0": "GCUIIACZJGA6F5VX3LM7ID5TPGY74DOAERJMKISHYI3VC4HSGDOVJCWQ",
   "verifiedTransactions": [
     {
       "step": "initialize_vault_bn254_vk",
-      "txHash": "d92ad153c847e40095db2361221ff5fd25db9f470467dd0e6d1902ea373bf282",
-      "ledger": 6378064,
-      "createdAt": "1797913977",
+      "txHash": "f4c10ce8e6ba6fef62a783a081b0c8492647ec0745750414d702f6ad1108400b",
+      "ledger": 6382450,
+      "createdAt": "1797935907",
       "retval": null,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/d92ad153c847e40095db2361221ff5fd25db9f470467dd0e6d1902ea373bf282",
-      "timestamp": "2026-12-22T04:32:56.068Z"
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/f4c10ce8e6ba6fef62a783a081b0c8492647ec0745750414d702f6ad1108400b",
+      "timestamp": "2026-12-22T10:38:28.148Z"
     },
     {
       "step": "create_program_1001_aid",
-      "txHash": "923d229a4b13fb13e04ba6580db784afc7dafee6e5cf2a99a0597ef5ad30944e",
-      "ledger": 6378065,
-      "createdAt": "1797913982",
+      "txHash": "5c2d32da8e3cd1ad824e905b8c2278c3ecc5a8a6b1ca3b51e796c64984b373e8",
+      "ledger": 6382451,
+      "createdAt": "1797935912",
       "retval": null,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/923d229a4b13fb13e04ba6580db784afc7dafee6e5cf2a99a0597ef5ad30944e",
-      "timestamp": "2026-12-22T04:33:01.396Z"
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/5c2d32da8e3cd1ad824e905b8c2278c3ecc5a8a6b1ca3b51e796c64984b373e8",
+      "timestamp": "2026-12-22T10:38:32.973Z"
     },
     {
       "step": "create_program_2001_payroll",
-      "txHash": "de289838300a4a74a6b1a6ef7d42981c464b04c21f6ab7ae0f7c12bb5fe5f991",
-      "ledger": 6378066,
-      "createdAt": "1797913987",
+      "txHash": "524841a2b373880bd6c19e9c5459174bc9d8af2c8993e1364927838893cbffff",
+      "ledger": 6382452,
+      "createdAt": "1797935917",
       "retval": null,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/de289838300a4a74a6b1a6ef7d42981c464b04c21f6ab7ae0f7c12bb5fe5f991",
-      "timestamp": "2026-12-22T04:33:06.197Z"
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/524841a2b373880bd6c19e9c5459174bc9d8af2c8993e1364927838893cbffff",
+      "timestamp": "2026-12-22T10:38:39.291Z"
     },
     {
       "step": "register_merchant_food",
-      "txHash": "fc0d4549be242683c43e435f5eb60227247ff2d362b039efd801d0bb82e64031",
-      "ledger": 6378067,
-      "createdAt": "1797913992",
+      "txHash": "98233dcc2c570f5122923ce04f7a829c57e137678411e6f112c0d8f8f4705fe1",
+      "ledger": 6382453,
+      "createdAt": "1797935922",
       "retval": null,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/fc0d4549be242683c43e435f5eb60227247ff2d362b039efd801d0bb82e64031",
-      "timestamp": "2026-12-22T04:33:10.915Z"
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/98233dcc2c570f5122923ce04f7a829c57e137678411e6f112c0d8f8f4705fe1",
+      "timestamp": "2026-12-22T10:38:43.720Z"
     },
     {
       "step": "register_merchant_medicine",
-      "txHash": "fe12cc57025991d23aeedb61af514b0e029c64eb4a135383a7da66f2a33feafa",
-      "ledger": 6378068,
-      "createdAt": "1797913997",
+      "txHash": "814853133a5b7338697b01b2e69fcadeb0eada331ff7d58aa2aae00c7f72e93f",
+      "ledger": 6382454,
+      "createdAt": "1797935927",
       "retval": null,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/fe12cc57025991d23aeedb61af514b0e029c64eb4a135383a7da66f2a33feafa",
-      "timestamp": "2026-12-22T04:33:15.930Z"
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/814853133a5b7338697b01b2e69fcadeb0eada331ff7d58aa2aae00c7f72e93f",
+      "timestamp": "2026-12-22T10:38:48.200Z"
     },
     {
       "step": "register_merchant_shelter",
-      "txHash": "53cf04951ebbe22c493d6933687892cacf9243a0447215fd4cc1bbe5e666bc2c",
-      "ledger": 6378069,
-      "createdAt": "1797914002",
+      "txHash": "43cd0820cab7c17925c83ded9329f6ff7366c4c42a52f5f4510503fb48947e31",
+      "ledger": 6382455,
+      "createdAt": "1797935932",
       "retval": null,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/53cf04951ebbe22c493d6933687892cacf9243a0447215fd4cc1bbe5e666bc2c",
-      "timestamp": "2026-12-22T04:33:20.640Z"
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/43cd0820cab7c17925c83ded9329f6ff7366c4c42a52f5f4510503fb48947e31",
+      "timestamp": "2026-12-22T10:38:54.341Z"
     },
     {
       "step": "register_merchant_education",
-      "txHash": "679f77ee4fa0a5b22092e117621543e80c7befa37caea2adb06a0cc6a6f91514",
-      "ledger": 6378070,
-      "createdAt": "1797914007",
+      "txHash": "54b70dbdceaab1ea46606a1e0ec902cdeeb7d684f95b42562e09e080bb907685",
+      "ledger": 6382456,
+      "createdAt": "1797935937",
       "retval": null,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/679f77ee4fa0a5b22092e117621543e80c7befa37caea2adb06a0cc6a6f91514",
-      "timestamp": "2026-12-22T04:33:25.441Z"
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/54b70dbdceaab1ea46606a1e0ec902cdeeb7d684f95b42562e09e080bb907685",
+      "timestamp": "2026-12-22T10:38:58.779Z"
     },
     {
       "step": "register_merchant_cloud",
-      "txHash": "f916c7d8c186b74966ef45b1be793fd47190639923f69b1fa2c85c38adc15870",
-      "ledger": 6378071,
-      "createdAt": "1797914012",
+      "txHash": "e79739a86632aedfb314d05ebfa355aa54ddce2de2ad3a11b3f669a80d593988",
+      "ledger": 6382457,
+      "createdAt": "1797935942",
       "retval": null,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/f916c7d8c186b74966ef45b1be793fd47190639923f69b1fa2c85c38adc15870",
-      "timestamp": "2026-12-22T04:33:30.156Z"
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/e79739a86632aedfb314d05ebfa355aa54ddce2de2ad3a11b3f669a80d593988",
+      "timestamp": "2026-12-22T10:39:03.222Z"
     },
     {
       "step": "register_merchant_travel",
-      "txHash": "56970b8aa50150b2a2baf2b5396b395b71ecdeaecb38b2439ec8ee30b772f0e5",
-      "ledger": 6378072,
-      "createdAt": "1797914017",
+      "txHash": "d116817ef290d48b9e17c8cd70b58810a75c87605a63b553460ab5e98754d256",
+      "ledger": 6382458,
+      "createdAt": "1797935947",
       "retval": null,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/56970b8aa50150b2a2baf2b5396b395b71ecdeaecb38b2439ec8ee30b772f0e5",
-      "timestamp": "2026-12-22T04:33:36.592Z"
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/d116817ef290d48b9e17c8cd70b58810a75c87605a63b553460ab5e98754d256",
+      "timestamp": "2026-12-22T10:39:09.282Z"
     },
     {
       "step": "register_merchant_wellness",
-      "txHash": "c695c517a2bff07fee929ee75e4e81bdf874e69ca5e3deaf71a3d1dca59e8132",
-      "ledger": 6378073,
-      "createdAt": "1797914022",
+      "txHash": "0e77fc70bbeff9abe1771099f4fd00a65a5da0ffa3a145fe8161fadda039b379",
+      "ledger": 6382459,
+      "createdAt": "1797935952",
       "retval": null,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/c695c517a2bff07fee929ee75e4e81bdf874e69ca5e3deaf71a3d1dca59e8132",
-      "timestamp": "2026-12-22T04:33:41.501Z"
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/0e77fc70bbeff9abe1771099f4fd00a65a5da0ffa3a145fe8161fadda039b379",
+      "timestamp": "2026-12-22T10:39:13.652Z"
     },
     {
       "step": "fund_program_1001_cap84_muxed",
-      "txHash": "d8da340afb5030c936ff95675f3a2862b4e25f42ef36b136a8cc5d6a0bea266d",
-      "ledger": 6378074,
-      "createdAt": "1797914027",
+      "txHash": "72850e0288a2174b017cd0cdd912dbbf03a77884cb42295fcf6dcf51acb37707",
+      "ledger": 6382460,
+      "createdAt": "1797935957",
       "retval": "5000000000",
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/d8da340afb5030c936ff95675f3a2862b4e25f42ef36b136a8cc5d6a0bea266d",
-      "wAddress": "WDC5S5PLRQQPVNCTJEUTQH75WOY6UWUNDLHKRAUGBCID34TNUJ6RYAAAAAAAAAAD5EWRK",
-      "timestamp": "2026-12-22T04:33:44.432Z"
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/72850e0288a2174b017cd0cdd912dbbf03a77884cb42295fcf6dcf51acb37707",
+      "wAddress": "WCB6KCBQSPKHVKVOZSMDORHWTHI5F2RUNSCPFZLFIL4U63LBSWQTGAAAAAAAAAAD5FTCK",
+      "timestamp": "2026-12-22T10:39:18.031Z"
     },
     {
       "step": "co_fund_program_1001_second_donor",
-      "txHash": "eca5f544d82313ee0048375c6ae3d30a6e23de6eb430263bc73aed196f3e95f4",
-      "ledger": 6378075,
-      "createdAt": "1797914032",
+      "txHash": "e1c6edb031bbbae7dfb134d4fa4174b490224f1cb31d611e7496e558f006edaf",
+      "ledger": 6382461,
+      "createdAt": "1797935962",
       "retval": "7500000000",
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/eca5f544d82313ee0048375c6ae3d30a6e23de6eb430263bc73aed196f3e95f4",
-      "wAddress": "WDC5S5PLRQQPVNCTJEUTQH75WOY6UWUNDLHKRAUGBCID34TNUJ6RYAAAAAAAAAAD5EWRK",
-      "timestamp": "2026-12-22T04:33:50.730Z"
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/e1c6edb031bbbae7dfb134d4fa4174b490224f1cb31d611e7496e558f006edaf",
+      "wAddress": "WCB6KCBQSPKHVKVOZSMDORHWTHI5F2RUNSCPFZLFIL4U63LBSWQTGAAAAAAAAAAD5FTCK",
+      "timestamp": "2026-12-22T10:39:24.259Z"
     },
     {
       "step": "fund_program_2001_cap84_muxed",
-      "txHash": "1346c2e9c15cdbfa21053b916172b0f424038372d67fa48eb9816e9e8ea237c9",
-      "ledger": 6378076,
-      "createdAt": "1797914037",
+      "txHash": "14b08ebd74f4d69b6626106491df43c195f3f478f71d6462305ad6f92a261f01",
+      "ledger": 6382462,
+      "createdAt": "1797935967",
       "retval": "10000000000",
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/1346c2e9c15cdbfa21053b916172b0f424038372d67fa48eb9816e9e8ea237c9",
-      "wAddress": "WDC5S5PLRQQPVNCTJEUTQH75WOY6UWUNDLHKRAUGBCID34TNUJ6RYAAAAAAAAAAH2GZG4",
-      "timestamp": "2026-12-22T04:33:55.465Z"
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/14b08ebd74f4d69b6626106491df43c195f3f478f71d6462305ad6f92a261f01",
+      "wAddress": "WCB6KCBQSPKHVKVOZSMDORHWTHI5F2RUNSCPFZLFIL4U63LBSWQTGAAAAAAAAAAH2H4V4",
+      "timestamp": "2026-12-22T10:39:28.650Z"
     },
     {
       "step": "claim_voucher_zk_cap80_bn254",
-      "txHash": "936c300c320096c7c2c0b1647a5952221d3b59a49c66e261bd99be3ee1441d84",
-      "ledger": 6378077,
-      "createdAt": "1797914042",
+      "txHash": "01ac2d65e9c78c27cf3a631dd916096279fe248026629779ac977d8210409d7d",
+      "ledger": 6382463,
+      "createdAt": "1797935972",
       "retval": "500000000",
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/936c300c320096c7c2c0b1647a5952221d3b59a49c66e261bd99be3ee1441d84",
-      "provingMs": 1312,
-      "nullifier": "20a426fd99027dc85850d100d2004722fd6fbbd5cca59ee6f4d7bdb64b7c81e7",
-      "recipient": "GCW56DEZVJWN24O4Y4X4AVPOCFO3AVEAI6LHXKKSXUN4DAAAI4K3U4OU",
-      "timestamp": "2026-12-22T04:33:59.818Z"
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/01ac2d65e9c78c27cf3a631dd916096279fe248026629779ac977d8210409d7d",
+      "provingMs": 667,
+      "nullifier": "2e710c9fc2091991010d8f022d1b46f15d7c39ee3304460ddb54e682cfc5d7ee",
+      "recipient": "GCUIIACZJGA6F5VX3LM7ID5TPGY74DOAERJMKISHYI3VC4HSGDOVJCWQ",
+      "timestamp": "2026-12-22T10:39:33.744Z"
     },
     {
       "step": "redeem_voucher_food_merchant",
-      "txHash": "6a3744f354376a30c3d587b6fbd7f727f0e4149f4d920b41207b65c30def6853",
-      "ledger": 6378079,
-      "createdAt": "1797914052",
+      "txHash": "d4c665ea72d66c640742ead386e7217c24ee5636ebcb4a3c348901f9c855a116",
+      "ledger": 6382465,
+      "createdAt": "1797935982",
       "retval": "300000000",
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/6a3744f354376a30c3d587b6fbd7f727f0e4149f4d920b41207b65c30def6853",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/d4c665ea72d66c640742ead386e7217c24ee5636ebcb4a3c348901f9c855a116",
       "merchant": "Fresh Grocer",
       "amountXlm": 20,
-      "timestamp": "2026-12-22T04:34:10.518Z"
+      "timestamp": "2026-12-22T10:39:43.962Z"
     },
     {
       "step": "pqc_pause_ml_dsa_87_2of3",
-      "txHash": "94fd04a3a914d82279333f944adfa6fce6c18a616d9f381ddb9963eee3246a3f",
-      "ledger": 6378080,
-      "createdAt": "1797914057",
+      "txHash": "8d0343f375970ffe2a9c4c429f62c582968af41cf33c996d99de041b8605b34e",
+      "ledger": 6382466,
+      "createdAt": "1797935987",
       "retval": "1",
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/94fd04a3a914d82279333f944adfa6fce6c18a616d9f381ddb9963eee3246a3f",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/8d0343f375970ffe2a9c4c429f62c582968af41cf33c996d99de041b8605b34e",
       "sigBytesEach": 4627,
-      "timestamp": "2026-12-22T04:34:15.659Z"
+      "timestamp": "2026-12-22T10:39:49.408Z"
     },
     {
       "step": "pqc_unpause_ml_dsa_87_2of3",
-      "txHash": "1bc51eda821968c97b6a0cb40bcead8a1af30b758444724d8973ce662ac3ac6f",
-      "ledger": 6378081,
-      "createdAt": "1797914062",
+      "txHash": "dd9e372b66e872d0ef843860ffee7f07d9464a34238223afa2672561e1b013e1",
+      "ledger": 6382467,
+      "createdAt": "1797935992",
       "retval": "2",
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/1bc51eda821968c97b6a0cb40bcead8a1af30b758444724d8973ce662ac3ac6f",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/dd9e372b66e872d0ef843860ffee7f07d9464a34238223afa2672561e1b013e1",
       "sigBytesEach": 4627,
-      "timestamp": "2026-12-22T04:34:20.881Z"
+      "timestamp": "2026-12-22T10:39:54.847Z"
     }
   ]
 }

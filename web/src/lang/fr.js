@@ -27,6 +27,8 @@ export default {
   "Back to the bill": "Retour à la facture",
   "Back to the till": "Retour à la caisse",
   "Balance from {time}.": "Solde à {time}.",
+  "Before you leave: save your recovery code":
+    "Avant de partir : notez votre code de récupération",
   Bill: "Facture",
   "Browser key": "Clé du navigateur",
   "Camera access is off. Allow it in your browser settings.":
@@ -46,16 +48,18 @@ export default {
   "Checking the card": "Vérification de la carte",
   "Checking the pass": "Vérification du pass",
   "Checking the rules and paying": "Vérification des règles et paiement",
+  "Checking the shop’s account": "Vérification du compte du magasin",
   "Checking your card": "Vérification de votre carte",
   "Choose a shop. This program covers {purpose}.":
     "Choisissez un magasin. Ce programme couvre : {purpose}.",
   Claim: "Bon reçu",
+  "Claim by {date}": "À recevoir au plus tard le {date}",
   "Claim it on this device, then pay at any approved shop. Claims close {day}.":
     "Recevez-le sur cet appareil, puis payez dans un magasin agréé. La période se termine le {day}.",
   "Claim on Stellar": "Le recevoir sur Stellar",
   "Claim privately": "Recevoir en privé",
   "Claim round {round}": "Recevoir le tour {round}",
-  "Claiming on Stellar": "Le recevoir sur Stellar",
+  "Claiming on Stellar": "Réception du bon sur Stellar",
   "Claims are paused.": "La distribution est en pause.",
   "Claims are still open": "La période est encore ouverte",
   "Claims have closed": "La période est terminée",
@@ -66,7 +70,9 @@ export default {
   "Confirmation pending. Resume to check this transaction.":
     "Confirmation en attente. Reprenez pour vérifier cette transaction.",
   "Confirmed on Testnet": "Confirmé sur Testnet",
+  "Connect Freighter": "Connecter Freighter",
   "Connect to settle": "Connectez-vous pour encaisser",
+  "Connected:": "Connecté :",
   "Continue claiming": "Continuer",
   "Copy approval": "Copier l’approbation",
   "Copy enrollment code": "Copier le code d’inscription",
@@ -87,7 +93,7 @@ export default {
   "Does the shop show a bill?": "Le magasin affiche une facture ?",
   Done: "Terminé",
   "Each card works once. If you did not claim it, contact the agency that gave you the card.":
-    "Chaque carte ne marche qu’une fois. Si ce n’était pas vous, contactez l’organisation qui vous l’a donnée.",
+    "Chaque carte ne fonctionne qu’une fois. Si ce n’était pas vous, contactez l’organisation qui vous l’a donnée.",
   Education: "Éducation",
   "Eligibility proof rejected": "Preuve d’éligibilité refusée",
   "Enroll another household on this phone":
@@ -112,11 +118,24 @@ export default {
     "Pour le personnel et les magasins qui aident une personne sans smartphone. Le foyer n’a besoin que de sa carte imprimée.",
   "For vouchers of “{program}”. The customer approves the exact amount.":
     "Pour les bons de « {program} ». Le client approuve le montant exact.",
+  "Freighter did not share an address. Nothing changed.":
+    "Freighter n’a pas partagé d’adresse. Rien n’a changé.",
+  "Freighter did not sign. No funds moved.":
+    "Freighter n’a pas signé. Aucun argent n’a été déplacé.",
+  "Freighter is not installed in this browser. The test account works without it.":
+    "Freighter n’est pas installé dans ce navigateur. Le compte de test fonctionne sans lui.",
+  "Freighter is on another network. Switch it to Testnet, then retry.":
+    "Freighter est sur un autre réseau. Passez-le sur Testnet, puis réessayez.",
+  "Freighter signed something else, so nothing was sent.":
+    "Freighter a signé autre chose, donc rien n’a été envoyé.",
+  "Freighter wallet": "Portefeuille Freighter",
   "From the agency": "Donné par l’organisation",
   "Fund every voucher": "Financer tous les bons",
   "Funding a separate fee sponsor": "Ouverture du compte qui paie les frais",
   General: "Général",
   "Get test USDC": "Obtenir des USDC de test",
+  "Getting a six-digit code. The QR code works now.":
+    "Création d’un code à six chiffres. Le code QR fonctionne déjà.",
   "Getting a till code": "Obtention d’un code de caisse",
   "Give the card back. It can be scanned again to spend the rest.":
     "Rendez la carte. Elle peut être scannée de nouveau pour dépenser le reste.",
@@ -135,11 +154,14 @@ export default {
   "How this pass is limited": "Comment ce pass est limité",
   "I have a recovery code": "J’ai un code de récupération",
   "I have no recovery code": "Je n’ai pas de code de récupération",
-  "If you lose this phone": "Si vous perdez ce téléphone",
+  "If you lose this phone, nobody else can bring your voucher back, not even the agency. Write the code down and keep it private.":
+    "Si vous perdez ce téléphone, personne d’autre ne peut récupérer votre bon, pas même l’organisation. Notez le code et gardez-le pour vous.",
+  "If you lose this phone, that code is the only way back to your voucher.":
+    "Si vous perdez ce téléphone, ce code est le seul moyen de retrouver votre bon.",
   "Insufficient voucher balance": "Solde insuffisant sur le bon",
   "Invalid amount": "Montant non valable",
   "It is on their phone after they approve the bill. A printed card that was used before works too.":
-    "Elle est sur son téléphone une fois la facture approuvée. Une carte imprimée déjà utilisée marche aussi.",
+    "Elle est sur son téléphone une fois la facture approuvée. Une carte imprimée déjà utilisée fonctionne aussi.",
   "It is safe to share. Nobody can work back from it to your secret.":
     "Vous pouvez le partager sans risque. Personne ne peut en déduire votre secret.",
   "It sells": "Il vend",
@@ -160,6 +182,7 @@ export default {
     "Autorisation du magasin à recevoir des USDC de test",
   "Link copied": "Lien copié",
   Lodging: "Hébergement",
+  "Looking for Freighter…": "Recherche de Freighter…",
   "Looking it up…": "Recherche…",
   "Looking up the bill…": "Recherche de la facture…",
   "Make a demo card": "Créer une carte de démonstration",
@@ -184,8 +207,6 @@ export default {
   "No smartphone? Take this card to an approved shop. Staff can scan it for you.":
     "Pas de smartphone ? Apportez cette carte dans un magasin agréé. Le personnel peut la scanner pour vous.",
   "No till code: {reason}": "Pas de code de caisse : {reason}",
-  "Nobody else can bring your voucher back, not even the agency. Write down the recovery code and keep it private.":
-    "Personne d’autre ne peut récupérer votre bon, pas même l’organisation. Notez le code de récupération et gardez-le secret.",
   "Not covered": "Non couvert",
   "Not now": "Pas maintenant",
   "Not paid": "Non payé",
@@ -195,7 +216,7 @@ export default {
   "Offline mode · working locally":
     "Mode hors ligne · tout reste sur cet appareil",
   "Once the program starts, the agency gives you a link or a QR code. It works only on this phone.":
-    "Quand le programme commence, l’organisation vous donne un lien ou un code QR. Il ne marche que sur ce téléphone.",
+    "Quand le programme commence, l’organisation vous donne un lien ou un code QR. Il ne fonctionne que sur ce téléphone.",
   "One shop": "Un magasin",
   "Only {amount} is left on this card.":
     "Il ne reste que {amount} sur cette carte.",
@@ -230,6 +251,8 @@ export default {
   "Paying the shop": "Paiement du magasin",
   Payment: "Paiement",
   "Payment amount": "Montant du paiement",
+  "Payments go straight to your Freighter wallet. The agency never sees its key.":
+    "Les paiements arrivent directement dans votre portefeuille Freighter. L’organisation ne voit jamais sa clé.",
   "Payments were stopped when this till last updated.":
     "Les paiements étaient arrêtés à la dernière mise à jour de cette caisse.",
   "Payments: {count}": "Paiements : {count}",
@@ -273,6 +296,8 @@ export default {
   "Round {round} is open.": "Le tour {round} est ouvert.",
   "SELF-ENROLLMENT": "INSCRIPTION AUTONOME",
   "SHOP TILL": "CAISSE DU MAGASIN",
+  "Save the recovery code on the next screen":
+    "Notez le code de récupération à l’écran suivant",
   "Scan QR code with camera": "Scanner le code QR avec l’appareil photo",
   "Scan a claim card.": "Scannez une carte.",
   "Scan again": "Scanner de nouveau",
@@ -286,7 +311,7 @@ export default {
   "Scan with the phone you enrolled with. It opens on no other phone.":
     "Scannez-la avec le téléphone de votre inscription. Elle ne s’ouvre sur aucun autre.",
   "Scan with your phone camera to claim. It works once.":
-    "Scannez-la avec l’appareil photo de votre téléphone pour recevoir le bon. Elle ne marche qu’une fois.",
+    "Scannez-la avec l’appareil photo de votre téléphone pour recevoir le bon. Elle ne fonctionne qu’une fois.",
   "Scan your card again to claim your next voucher.":
     "Scannez de nouveau votre carte pour recevoir votre prochain bon.",
   "Send these details to the agency running program #{program}. Two of its guardians approve the shop, then your till opens.":
@@ -321,9 +346,12 @@ export default {
   "Spend your voucher.": "Dépensez votre bon.",
   "Spending pass": "Pass d’achat",
   "Starting the camera…": "Démarrage de l’appareil photo…",
+  "Stellar Testnet fees are too high for a wallet right now. Nothing was sent. Use the test account instead.":
+    "Les frais de Stellar Testnet sont trop élevés pour un portefeuille en ce moment. Rien n’a été envoyé. Utilisez le compte de test.",
   "Synthetic eligibility · Addresses, amounts and timing are public.":
     "Données fictives · Les adresses, les montants et les horaires sont publics.",
   "Take payment.": "Encaissez le paiement.",
+  "Test account": "Compte de test",
   "Testnet faucet busy. Resume setup in a moment or view the saved evidence.":
     "Le robinet de Testnet est occupé. Reprenez dans un instant ou consultez les preuves enregistrées.",
   "That is more than this pass allows":
@@ -346,7 +374,7 @@ export default {
   "The agency has paused this program. Keep your card and try again later.":
     "L’organisation a mis ce programme en pause. Gardez votre carte et réessayez plus tard.",
   "The agency has paused this program. The card still works later.":
-    "L’organisation a mis ce programme en pause. La carte marchera plus tard.",
+    "L’organisation a mis ce programme en pause. La carte fonctionnera plus tard.",
   "The claim period for this program has ended. Contact the agency for help.":
     "La période de ce programme est terminée. Demandez de l’aide à l’organisation.",
   "The customer has no connection": "Le client n’a pas de connexion",
@@ -467,6 +495,7 @@ export default {
   "Use the card here, or open this page on a phone and scan the code with its camera.":
     "Utilisez la carte ici, ou ouvrez cette page sur un téléphone et scannez le code avec son appareil photo.",
   "Use this card here": "Utiliser cette carte ici",
+  "Use this wallet": "Utiliser ce portefeuille",
   Used: "Utilisée",
   "Used up": "Épuisé",
   "Verified offline": "Vérifié hors ligne",
@@ -479,7 +508,9 @@ export default {
   "We can’t open this card.": "Impossible d’ouvrir cette carte.",
   "We can’t open this pass.": "Impossible d’ouvrir ce pass.",
   Wellness: "Bien-être",
+  "What is Freighter?": "Qu’est-ce que Freighter ?",
   "What the public can see": "Ce que le public peut voir",
+  "Where the money arrives": "Où l’argent arrive",
   "Which shop": "Dans quel magasin",
   "Which shop is this?": "Quel est ce magasin ?",
   "Works for": "Valable pendant",

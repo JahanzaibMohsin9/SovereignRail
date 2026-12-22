@@ -24,6 +24,7 @@ import { claimLink, toCsv } from "./roster";
 import { BackupDialog } from "./Backup";
 import { CardLanguage, SHEET, usePrinter } from "./Cards";
 import Beside from "./Beside";
+import { SecretBadge } from "./Households";
 import {
   Controls,
   GuardianDialog,
@@ -382,6 +383,7 @@ function Cards({
   setOpen,
   onSeal,
   onPrint,
+  preparing,
   onChange,
   onBeside,
   onAction,
@@ -437,8 +439,13 @@ function Cards({
                 )}
               </select>
             )}
-            <button className="primary" onClick={() => onPrint(sheet)}>
-              <Printer size={16} /> Print cards
+            <button
+              className="primary"
+              disabled={preparing}
+              onClick={() => onPrint(sheet)}
+            >
+              <Printer size={16} />{" "}
+              {preparing ? "Preparing cards…" : "Print cards"}
             </button>
             <button className="outline" onClick={download}>
               <Download size={16} /> Links as CSV
@@ -476,7 +483,8 @@ function Cards({
           <div key={h.index}>
             <small>{h.row}</small>
             <b>{h.name}</b>
-            <span>{h.commitment ? "Own secret" : h.ref}</span>
+            <span>{h.ref}</span>
+            <SecretBadge own={!h.seed && !!h.commitment} />
             {!s.sealed && (
               <button
                 className="plain"
@@ -568,7 +576,7 @@ function Cards({
 
 export default function Handout({ s, setS, onReset }) {
   const { data, stale } = useReceipt(s.program);
-  const { print, printout } = usePrinter(s);
+  const { print, preparing, printout } = usePrinter(s);
   const [open, setOpen] = useState(null),
     [action, setAction] = useState(null),
     [adding, setAdding] = useState(false),
@@ -626,6 +634,7 @@ export default function Handout({ s, setS, onReset }) {
         setOpen={setOpen}
         onSeal={finish}
         onPrint={print}
+        preparing={preparing}
         onChange={change}
         onBeside={show}
         onAction={(kind, { index }) => {

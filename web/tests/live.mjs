@@ -1,6 +1,7 @@
 import { chromium, expect } from "@playwright/test";
 import fs from "node:fs";
 import assert from "node:assert/strict";
+import { watch } from "./health.mjs";
 const base = process.env.BASE_URL || "http://localhost:5173";
 const capture = process.env.RECORD === "1";
 const out = "../target/record";
@@ -23,7 +24,7 @@ async function run(asset) {
   p.on("requestfailed", (r) =>
     console.log(asset, new URL(r.url()).host, r.failure().errorText),
   );
-  p.on("pageerror", (e) => errors.push(e.message));
+  watch(p, "judge", errors);
   p.on("request", (r) => {
     if (/"(secret|salt|entropy|privateKey)"\s*:/.test(r.postData() || ""))
       errors.push("Unexpected private field");

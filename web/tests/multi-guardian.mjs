@@ -14,7 +14,7 @@ async function guardian(name) {
   await sizes(p, "guardian-start");
   await p.getByLabel("Your organization").fill(name);
   await button(p, "Create my key").click();
-  await heading(p, "Review a request.");
+  await heading(p, "What do you need to do?");
   return p;
 }
 async function paste(p, text) {
@@ -163,6 +163,9 @@ async function cosign() {
   // Two outside guardians can act without the agency.
   await auditor.goto("about:blank");
   await auditor.goto(new URL("/?guardian", link).href);
+  await auditor
+    .getByRole("button", { name: /^Start a request myself/ })
+    .click();
   await auditor.getByLabel("Program number").fill(String(program));
   await button(auditor, "Check").click();
   await button(auditor, "Close claims").click({ timeout: 40000 });
@@ -181,6 +184,7 @@ async function cosign() {
   await heading(donor, "Claims are closed.");
   assert.equal(readRequest(close).changes[0].kind, "close");
   await button(donor, "Done").click();
+  await donor.getByRole("button", { name: /^Start a request myself/ }).click();
   await donor.getByLabel("Program number").fill(String(program));
   await button(donor, "Check").click();
   await shot(donor, "watch");

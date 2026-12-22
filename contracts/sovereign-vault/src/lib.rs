@@ -17,18 +17,22 @@ const MAX_DONORS_PER_CALL: u32 = 20;
 const MAX_GIFTS: u32 = 100;
 /// Shops guardians can add to one program, so its list stays readable in one call.
 const MAX_LOCAL_SHOPS: u32 = 50;
-/// 16 ML-DSA-87 keys take 41 KB of the 64 KB one ledger entry may hold.
+/// 16 keys and signatures take 116 KB of the 129 KB one transaction may hold.
 const MAX_GUARDIANS: u32 = 16;
 const MAX_SHOP_NAME: u32 = 64;
 /// Till codes have six digits.
 const TILL_CODES: u32 = 1_000_000;
 const BILL_SECONDS: u64 = 600;
+/// Long enough even if a ledger closed every second. The clock ends a bill, not this.
+const BILL_LEDGERS: u32 = 600;
 
 /// Ledgers in a day at five seconds each. Entries would otherwise be archived a
-/// week after they are created, so each use keeps them for another 90 days.
+/// week after they are created, so each use keeps them for up to 45 days. That
+/// covers a month of claims and two weeks of refunds. An archived entry is not
+/// lost: the next transaction that needs it pays to bring it back.
 const DAY: u32 = 17_280;
-const KEEP_BELOW: u32 = 60 * DAY;
-const KEEP_FOR: u32 = 90 * DAY;
+const KEEP_BELOW: u32 = 30 * DAY;
+const KEEP_FOR: u32 = 45 * DAY;
 
 /// Bitmask constants for programmable merchant spending categories.
 pub const CAT_FOOD: u32 = 1 << 0;
@@ -76,6 +80,7 @@ pub enum VaultError {
     BillCodeTaken = 29,
     TooManyDonors = 30,
     TooManyGifts = 31,
+    WrongGuardianKey = 32,
 }
 
 #[contracttype]
@@ -110,11 +115,13 @@ pub struct Groth16Proof {
 #[derive(Clone)]
 pub struct MlDsaApproval {
     pub signer_index: u32,
+    /// The vault stores only a fingerprint of this key, and compares the two.
+    pub public_key: BytesN<2592>,
     pub signature: BytesN<4627>,
 }
 
-/// The guardians' public keys take 8 KB, so they are stored apart from the totals
-/// that every claim and payment rewrites. See `get_guardians`.
+/// Fingerprints of the guardians' keys are stored apart from these totals, which
+/// every claim and payment rewrites. See `get_guardians`.
 #[contracttype]
 #[derive(Clone)]
 pub struct Program {
@@ -370,7 +377,7 @@ impl SovereignVault {
                 total_pqc_actions: 0,
             },
         );
-        env.storage().instance().extend_ttl(KEEP_BELOW, KEEP_FOR);
+        Self::keep_vault(&env);
         Ok(())
     }
 
@@ -409,6 +416,11 @@ impl SovereignVault {
                 .any(|(i, key)| pqc_signers.first_index_of(key) != Some(i as u32))
         {
             return Err(VaultError::InvalidPqcConfig);
+        }
+        // Three keys take 7.9 KB, which was most of what a program paid to store.
+        let mut fingerprints = Vec::new(&env);
+        for key in pqc_signers.iter() {
+            fingerprints.push_back(Self::fingerprint(&env, &key));
         }
         let now = env.ledger().timestamp();
         if expires_at <= now {
@@ -450,7 +462,7 @@ impl SovereignVault {
             guardians_count,
             gov_nonce: 0,
         };
-        Self::keep(&env, &DataKey::Guardians(program_id), &pqc_signers);
+        Self::keep(&env, &DataKey::Guardians(program_id), &fingerprints);
         Self::keep(&env, &DataKey::Program(program_id), &program);
         Self::update_stats(&env, |stats| stats.programs_count += 1);
 
@@ -855,6 +867,9 @@ impl SovereignVault {
             return Err(VaultError::InvalidAmount);
         }
         let program = Self::get_program(env.clone(), program_id)?;
+        if program.paused {
+            return Err(VaultError::ProgramPaused);
+        }
         Self::payable_merchant(&env, &program, &merchant_addr)?;
         if Self::get_bill(env.clone(), program_id, code).is_some_and(|b| b.till != till) {
             return Err(VaultError::BillCodeTaken);
@@ -868,6 +883,9 @@ impl SovereignVault {
         };
         let key = DataKey::Bill(program_id, code);
         env.storage().temporary().set(&key, &bill);
+        env.storage()
+            .temporary()
+            .extend_ttl(&key, BILL_LEDGERS, BILL_LEDGERS);
         Ok(bill)
     }
 
@@ -996,8 +1014,9 @@ impl SovereignVault {
             .ok_or(VaultError::ProgramNotFound)
     }
 
-    /// The ML-DSA-87 public keys that can approve this program's actions.
-    pub fn get_guardians(env: Env, program_id: u64) -> Result<Vec<BytesN<2592>>, VaultError> {
+    /// SHA-256 fingerprints of the ML-DSA-87 public keys that can approve this
+    /// program's actions.
+    pub fn get_guardians(env: Env, program_id: u64) -> Result<Vec<BytesN<32>>, VaultError> {
         env.storage()
             .persistent()
             .get(&DataKey::Guardians(program_id))
@@ -1233,16 +1252,23 @@ impl SovereignVault {
             }
             seen_mask |= bit;
 
-            let pk = signers.get_unchecked(idx);
+            let key = &approval.public_key;
+            if Self::fingerprint(env, key) != signers.get_unchecked(idx) {
+                return Err(VaultError::WrongGuardianKey);
+            }
             // Panics cleanly in Stellar Core host if ML-DSA-87 signature is invalid
             env.crypto()
-                .ml_dsa_87_verify(&pk, message, &approval.signature, &ctx);
+                .ml_dsa_87_verify(key, message, &approval.signature, &ctx);
             verified += 1;
         }
         if verified < program.pqc_threshold {
             return Err(VaultError::InsufficientPqcApprovals);
         }
         Ok(verified)
+    }
+
+    fn fingerprint(env: &Env, key: &BytesN<2592>) -> BytesN<32> {
+        env.crypto().sha256(key.as_ref()).into()
     }
 
     fn compute_program_epoch_fr(
@@ -1487,6 +1513,16 @@ impl SovereignVault {
         store.extend_ttl(key, KEEP_BELOW, KEEP_FOR);
     }
 
+    /// Keep the vault's own entry. Its 43 KB of code is left out, so that no
+    /// household or shop ever pays to store it. Anyone can extend that separately.
+    fn keep_vault(env: &Env) {
+        env.deployer().extend_ttl_for_contract_instance(
+            env.current_contract_address(),
+            KEEP_BELOW,
+            KEEP_FOR,
+        );
+    }
+
     fn ensure_initialized(env: &Env) -> Result<(), VaultError> {
         if !env.storage().instance().has(&DataKey::Admin) {
             return Err(VaultError::NotInitialized);
@@ -1505,7 +1541,7 @@ impl SovereignVault {
         let mut stats = Self::load_stats(env);
         change(&mut stats);
         env.storage().instance().set(&DataKey::Stats, &stats);
-        env.storage().instance().extend_ttl(KEEP_BELOW, KEEP_FOR);
+        Self::keep_vault(env);
     }
 }
 
