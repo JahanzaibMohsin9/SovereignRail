@@ -4,30 +4,28 @@ import { TransactionBuilder } from "@stellar/stellar-sdk";
 import { Buffer } from "buffer";
 import { phrase } from "./i18n";
 
-export const FREIGHTER = "https://www.freighter.app";
-const library = () => import("@stellar/freighter-api");
+export const VARIAL = "https://varialwallet.com";
+const library = () => import("@stellar/varial-sdk");
 
-/** Ask Freighter for an address on Testnet. Nothing is signed here. */
+/** Ask Varial for an address on Testnet. Nothing is signed here. */
 export async function connect(network) {
   const { isConnected, requestAccess, getNetwork } = await library();
   if (!(await isConnected()).isConnected)
     throw Object.assign(
       Error(
         phrase(
-          "Freighter is not installed in this browser. The test account works without it.",
+          "Varial is not installed in this browser. The test account works without it.",
         ),
       ),
       { missing: true },
     );
   const { address, error } = await requestAccess();
   if (error || !address)
-    throw Error(phrase("Freighter did not share an address. Nothing changed."));
+    throw Error(phrase("Varial did not share an address. Nothing changed."));
   const { networkPassphrase } = await getNetwork();
   if (networkPassphrase !== network)
     throw Error(
-      phrase(
-        "Freighter is on another network. Switch it to Testnet, then retry.",
-      ),
+      phrase("Varial is on another network. Switch it to Testnet, then retry."),
     );
   return address;
 }
@@ -40,12 +38,10 @@ export async function signWithWallet(tx, source, network) {
     address: source,
   });
   if (error || !signedTxXdr)
-    throw Error(phrase("Freighter did not sign. No funds moved."));
+    throw Error(phrase("Varial did not sign. No funds moved."));
   const signed = TransactionBuilder.fromXDR(signedTxXdr, network);
   const same = Buffer.from(signed.hash()).equals(Buffer.from(tx.hash()));
   if (!same || !signed.signatures.length)
-    throw Error(
-      phrase("Freighter signed something else, so nothing was sent."),
-    );
+    throw Error(phrase("Varial signed something else, so nothing was sent."));
   return signed;
 }

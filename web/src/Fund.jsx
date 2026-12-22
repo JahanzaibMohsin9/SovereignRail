@@ -179,7 +179,7 @@ export default function CoFund({ data, donors, onDone }) {
                 : !value
                   ? "Enter an amount to give."
                   : extra
-                    ? `Enough for ${plural(extra, "more voucher")}. This is test money, from ${wallet ? "your wallet. Freighter asks you to approve it" : "an account made in this browser"}.`
+                    ? `Enough for ${plural(extra, "more voucher")}. This is test money, from ${wallet ? "your wallet. Varial asks you to approve it" : "an account made in this browser"}.`
                     : "Less than one voucher. Together with other gifts it still counts."}
             </p>
           </>

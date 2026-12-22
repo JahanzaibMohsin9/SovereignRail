@@ -1,13 +1,13 @@
 import React, { useState } from "react";
 import { FlaskConical, Wallet as WalletIcon } from "lucide-react";
 import { net } from "./ledger";
-import { FREIGHTER, connect } from "./freighter";
+import { VARIAL, connect } from "./varial";
 import { phrase, say } from "./i18n";
 import { Link, short } from "./ui";
 
 /**
  * Which account to use: a test account that this browser makes, or the visitor's
- * own Freighter wallet. `value` is the wallet's address, or null.
+ * own Varial wallet. `value` is the wallet's address, or null.
  */
 export function AccountChoice({ value, onChange, disabled, label }) {
   const [state, setState] = useState({});
@@ -41,18 +41,18 @@ export function AccountChoice({ value, onChange, disabled, label }) {
           onClick={open}
         >
           <WalletIcon size={16} />{" "}
-          {value ? say("Freighter wallet") : say("Connect Freighter")}
+          {value ? say("Varial wallet") : say("Connect Varial")}
         </button>
       </div>
       {(state.busy || state.error || value) && (
         <p className="note" role="status">
           {state.busy ? (
-            say(phrase("Looking for Freighter…"))
+            say(phrase("Looking for Varial…"))
           ) : state.error ? (
             <>
               {say(state.error)}{" "}
               {state.missing && (
-                <Link href={FREIGHTER}>{say("What is Freighter?")}</Link>
+                <Link href={VARIAL}>{say("What is Varial?")}</Link>
               )}
             </>
           ) : (

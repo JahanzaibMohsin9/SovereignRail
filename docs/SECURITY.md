@@ -51,7 +51,7 @@ Contract tests run with `cargo test --locked`. They use real Groth16 proofs and 
 | **Payment to an unapproved shop.** | `MerchantNotRegistered` or `CategoryNotAllowed` | `guardians_add_change_and_stop_shops_for_one_program` |
 | **Offline approval altered,** or a pass with raised limits. | The till checks the household's signature over every field. The vault checks again at settlement | `a pass proves its limits with the household's own signature` |
 | **Offline double spend.** | **Limited, not prevented.** The till accepts no more than the balance it last saw or the pass's limit, less what it has already queued. An approval lapses after 17,280 ledgers, about a day. The shop carries the risk until it settles | `offline.mjs`: a bill over the remaining limit is blocked, and a pass cancelled meanwhile is refused at settlement |
-| **Wallet returns a different transaction** from the one shown. | The app compares hashes and sends nothing if they differ | `wallet.mjs`, with a stand-in for Freighter |
+| **Wallet returns a different transaction** from the one shown. | The app compares hashes and sends nothing if they differ | `wallet.mjs`, with a stand-in for Varial |
 
 ### Files and exports
 

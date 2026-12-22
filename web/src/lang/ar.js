@@ -70,7 +70,7 @@ export default {
   "Confirmation pending. Resume to check this transaction.":
     "التأكيد قيد الانتظار. تابع للتحقق من هذه المعاملة.",
   "Confirmed on Testnet": "مؤكَّد على Testnet",
-  "Connect Freighter": "ربط Freighter",
+  "Connect Varial": "ربط Varial",
   "Connect to settle": "اتصل بالإنترنت للتسوية",
   "Connected:": "متصل:",
   "Continue claiming": "متابعة الاستلام",
@@ -117,17 +117,6 @@ export default {
     "للموظفين والمتاجر عند مساعدة شخص لا يملك هاتفًا ذكيًا. تحتاج الأسرة إلى بطاقتها المطبوعة فقط.",
   "For vouchers of “{program}”. The customer approves the exact amount.":
     "لقسائم “{program}”. يوافق الزبون على المبلغ بالضبط.",
-  "Freighter did not share an address. Nothing changed.":
-    "لم تشارك Freighter أي عنوان. لم يتغير شيء.",
-  "Freighter did not sign. No funds moved.":
-    "لم توقّع Freighter. لم تُنقل أي أموال.",
-  "Freighter is not installed in this browser. The test account works without it.":
-    "محفظة Freighter غير مثبتة في هذا المتصفح. الحساب التجريبي يعمل بدونها.",
-  "Freighter is on another network. Switch it to Testnet, then retry.":
-    "محفظة Freighter على شبكة أخرى. حوّلها إلى Testnet ثم أعد المحاولة.",
-  "Freighter signed something else, so nothing was sent.":
-    "وقّعت Freighter شيئًا مختلفًا، لذلك لم يُرسل شيء.",
-  "Freighter wallet": "محفظة Freighter",
   "From the agency": "تعطيه المنظمة",
   "Fund every voucher": "تمويل كل القسائم",
   "Funding a separate fee sponsor": "جارٍ تمويل حساب يدفع الرسوم",
@@ -180,7 +169,7 @@ export default {
     "جارٍ السماح للمتجر باستلام USDC التجريبي",
   "Link copied": "نُسخ الرابط",
   Lodging: "سكن",
-  "Looking for Freighter…": "جارٍ البحث عن Freighter…",
+  "Looking for Varial…": "جارٍ البحث عن Varial…",
   "Looking it up…": "جارٍ البحث…",
   "Looking up the bill…": "جارٍ البحث عن الفاتورة…",
   "Make a demo card": "إنشاء بطاقة تجريبية",
@@ -246,8 +235,8 @@ export default {
   "Paying the shop": "جارٍ الدفع للمتجر",
   Payment: "الدفعة",
   "Payment amount": "مبلغ الدفعة",
-  "Payments go straight to your Freighter wallet. The agency never sees its key.":
-    "تصل المدفوعات مباشرة إلى محفظتك في Freighter. لا ترى المنظمة مفتاحها أبدًا.",
+  "Payments go straight to your Varial wallet. The agency never sees its key.":
+    "تصل المدفوعات مباشرة إلى محفظتك في Varial. لا ترى المنظمة مفتاحها أبدًا.",
   "Payments were stopped when this till last updated.":
     "كانت المدفوعات متوقفة عند آخر تحديث لهذا الصندوق.",
   "Payments: {count}": "المدفوعات: {count}",
@@ -487,6 +476,16 @@ export default {
   "Use this wallet": "استخدام هذه المحفظة",
   Used: "مستخدمة",
   "Used up": "مستهلك",
+  "Varial did not share an address. Nothing changed.":
+    "لم تشارك Varial أي عنوان. لم يتغير شيء.",
+  "Varial did not sign. No funds moved.": "لم توقّع Varial. لم تُنقل أي أموال.",
+  "Varial is not installed in this browser. The test account works without it.":
+    "محفظة Varial غير مثبتة في هذا المتصفح. الحساب التجريبي يعمل بدونها.",
+  "Varial is on another network. Switch it to Testnet, then retry.":
+    "محفظة Varial على شبكة أخرى. حوّلها إلى Testnet ثم أعد المحاولة.",
+  "Varial signed something else, so nothing was sent.":
+    "وقّعت Varial شيئًا مختلفًا، لذلك لم يُرسل شيء.",
+  "Varial wallet": "محفظة Varial",
   "Verified offline": "تم التحقق دون اتصال",
   "Verified offline · Queued for settlement":
     "تم التحقق دون اتصال · بانتظار التسوية",
@@ -497,7 +496,7 @@ export default {
   "We can’t open this card.": "تعذّر فتح هذه البطاقة.",
   "We can’t open this pass.": "تعذّر فتح هذا التصريح.",
   Wellness: "العافية",
-  "What is Freighter?": "ما هي Freighter؟",
+  "What is Varial?": "ما هي Varial؟",
   "What the public can see": "ما يراه الجمهور",
   "Where the money arrives": "أين تصل الأموال",
   "Which shop": "في أي متجر",

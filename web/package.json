@@ -28,8 +28,8 @@
     "@fontsource/ibm-plex-mono": "^5.3.2",
     "@noble/curves": "^2.5.1",
     "@noble/post-quantum": "^0.8.0",
-    "@stellar/freighter-api": "^6.0.2",
     "@stellar/stellar-sdk": "^17.5.0",
+    "@stellar/varial-sdk": "^7.0.0",
     "buffer": "^6.0.3",
     "idb-keyval": "^6.3.0",
     "jsqr": "^1.4.0",
@@ -45,7 +45,7 @@
     "vite": "^6.3.5"
   },
   "overrides": {
-    "@stellar/freighter-api": {
+    "@stellar/varial-sdk": {
       "semver": "^7.8.6"
     }
   }

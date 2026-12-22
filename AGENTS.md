@@ -39,7 +39,7 @@ npm run test:till --prefix web             # shop till; or add -- shop | join | 
 npm run test:multi-guardian --prefix web   # guardians in separate browser profiles
 npm run test:enroll --prefix web           # households that keep their own secret
 npm run test:cofund --prefix web           # several donors, one pool; or add -- gifts | dollars
-npm run test:wallet --prefix web           # optional Freighter wallet, with a stand-in
+npm run test:wallet --prefix web           # optional Varial wallet, with a stand-in
 npm run test:languages --prefix web        # four languages at four widths
 # Offline tests need the production build: npm run build && npm run preview in web,
 # then set BASE_URL to the address it prints

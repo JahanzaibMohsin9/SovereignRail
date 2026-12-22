@@ -70,7 +70,7 @@ export default {
   "Confirmation pending. Resume to check this transaction.":
     "Confirmation en attente. Reprenez pour vérifier cette transaction.",
   "Confirmed on Testnet": "Confirmé sur Testnet",
-  "Connect Freighter": "Connecter Freighter",
+  "Connect Varial": "Connecter Varial",
   "Connect to settle": "Connectez-vous pour encaisser",
   "Connected:": "Connecté :",
   "Continue claiming": "Continuer",
@@ -118,17 +118,6 @@ export default {
     "Pour le personnel et les magasins qui aident une personne sans smartphone. Le foyer n’a besoin que de sa carte imprimée.",
   "For vouchers of “{program}”. The customer approves the exact amount.":
     "Pour les bons de « {program} ». Le client approuve le montant exact.",
-  "Freighter did not share an address. Nothing changed.":
-    "Freighter n’a pas partagé d’adresse. Rien n’a changé.",
-  "Freighter did not sign. No funds moved.":
-    "Freighter n’a pas signé. Aucun argent n’a été déplacé.",
-  "Freighter is not installed in this browser. The test account works without it.":
-    "Freighter n’est pas installé dans ce navigateur. Le compte de test fonctionne sans lui.",
-  "Freighter is on another network. Switch it to Testnet, then retry.":
-    "Freighter est sur un autre réseau. Passez-le sur Testnet, puis réessayez.",
-  "Freighter signed something else, so nothing was sent.":
-    "Freighter a signé autre chose, donc rien n’a été envoyé.",
-  "Freighter wallet": "Portefeuille Freighter",
   "From the agency": "Donné par l’organisation",
   "Fund every voucher": "Financer tous les bons",
   "Funding a separate fee sponsor": "Ouverture du compte qui paie les frais",
@@ -182,7 +171,7 @@ export default {
     "Autorisation du magasin à recevoir des USDC de test",
   "Link copied": "Lien copié",
   Lodging: "Hébergement",
-  "Looking for Freighter…": "Recherche de Freighter…",
+  "Looking for Varial…": "Recherche de Varial…",
   "Looking it up…": "Recherche…",
   "Looking up the bill…": "Recherche de la facture…",
   "Make a demo card": "Créer une carte de démonstration",
@@ -251,8 +240,8 @@ export default {
   "Paying the shop": "Paiement du magasin",
   Payment: "Paiement",
   "Payment amount": "Montant du paiement",
-  "Payments go straight to your Freighter wallet. The agency never sees its key.":
-    "Les paiements arrivent directement dans votre portefeuille Freighter. L’organisation ne voit jamais sa clé.",
+  "Payments go straight to your Varial wallet. The agency never sees its key.":
+    "Les paiements arrivent directement dans votre portefeuille Varial. L’organisation ne voit jamais sa clé.",
   "Payments were stopped when this till last updated.":
     "Les paiements étaient arrêtés à la dernière mise à jour de cette caisse.",
   "Payments: {count}": "Paiements : {count}",
@@ -498,6 +487,17 @@ export default {
   "Use this wallet": "Utiliser ce portefeuille",
   Used: "Utilisée",
   "Used up": "Épuisé",
+  "Varial did not share an address. Nothing changed.":
+    "Varial n’a pas partagé d’adresse. Rien n’a changé.",
+  "Varial did not sign. No funds moved.":
+    "Varial n’a pas signé. Aucun argent n’a été déplacé.",
+  "Varial is not installed in this browser. The test account works without it.":
+    "Varial n’est pas installé dans ce navigateur. Le compte de test fonctionne sans lui.",
+  "Varial is on another network. Switch it to Testnet, then retry.":
+    "Varial est sur un autre réseau. Passez-le sur Testnet, puis réessayez.",
+  "Varial signed something else, so nothing was sent.":
+    "Varial a signé autre chose, donc rien n’a été envoyé.",
+  "Varial wallet": "Portefeuille Varial",
   "Verified offline": "Vérifié hors ligne",
   "Verified offline · Queued for settlement":
     "Vérifié hors ligne · En attente d’encaissement",
@@ -508,7 +508,7 @@ export default {
   "We can’t open this card.": "Impossible d’ouvrir cette carte.",
   "We can’t open this pass.": "Impossible d’ouvrir ce pass.",
   Wellness: "Bien-être",
-  "What is Freighter?": "Qu’est-ce que Freighter ?",
+  "What is Varial?": "Qu’est-ce que Varial ?",
   "What the public can see": "Ce que le public peut voir",
   "Where the money arrives": "Où l’argent arrive",
   "Which shop": "Dans quel magasin",

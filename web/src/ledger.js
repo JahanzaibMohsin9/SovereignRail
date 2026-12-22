@@ -26,7 +26,7 @@ import { openBackup, sealBackup } from "./backup-file";
 import agencyRun from "./agency-run.json";
 import guardianRun from "./guardian-run.json";
 import { feeBump, needsFeeBump } from "./fees";
-import { signWithWallet } from "./freighter";
+import { signWithWallet } from "./varial";
 import { phrase } from "./i18n";
 export const vault = config.vault;
 export const merchants = manifest.merchants;

@@ -1256,7 +1256,9 @@ code {
 }
 .field > span {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
+  gap: 0 12px;
   align-items: baseline;
   margin-bottom: 8px;
   font-size: 14px;

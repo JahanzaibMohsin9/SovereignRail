@@ -1,5 +1,6 @@
-// The optional Freighter wallet, against Stellar Testnet. A stand-in extension
-// answers Freighter's own messages and signs with a real key, so everything after
+// The optional Varial wallet, against Stellar Testnet. A stand-in extension
+// answers Varial's own messages, which still carry the wallet's old name,
+// Freighter, and signs with a real key, so everything after
 // the approval window is real. It never shows a window, so that part is not tested.
 //   npm run test:wallet            both parts, or name one of: gift, shop
 import { expect } from "@playwright/test";
@@ -65,7 +66,7 @@ async function install(p, mood = {}) {
   );
   return { address: key.publicKey(), asked, mood };
 }
-const connect = (p) => button(p, "Connect Freighter").click();
+const connect = (p) => button(p, "Connect Varial").click();
 
 await run({
   async gift() {
@@ -76,7 +77,7 @@ await run({
     // Nothing is installed: the page says so and the test account stays chosen.
     await connect(p);
     await expect(fund.locator(".account")).toContainText(
-      "Freighter is not installed",
+      "Varial is not installed",
       { timeout: 10000 },
     );
     await expect(
@@ -104,7 +105,7 @@ await run({
     await button(p, "1 voucher").click();
     wallet.mood.refuses = true;
     await button(p, "Give 50 XLM").click();
-    await notice(p, "Freighter did not sign. No funds moved.");
+    await notice(p, "Varial did not sign. No funds moved.");
     wallet.mood.refuses = false;
     wallet.mood.swaps = true;
     await button(p, "Give 50 XLM").click();

@@ -23,7 +23,7 @@ A relief agency has to show donors where a food grant went. Publishing the list 
 **SovereignRail does both jobs.** A household proves it is on the agency's list without saying which name is theirs. It gets a voucher that only approved shops can redeem. Donors reconcile every unit from the public ledger, and money nobody claims goes back to each of them in exact proportion.
 
 > [!NOTE]
-> This is a Stellar Testnet prototype with synthetic households. It needs no wallet, no signup and no real money. If you have Freighter, you can use it to give or to be paid.
+> This is a Stellar Testnet prototype with synthetic households. It needs no wallet, no signup and no real money. If you have the [Varial](https://varialwallet.com) wallet (formerly Freighter), you can use it to give or to be paid.
 
 ## See it work
 
@@ -96,7 +96,7 @@ At every moment, each program satisfies one equation that anyone can check:
 | **Households** | A voucher on a phone or a printed card. No app, no seed phrase and no network fee. Passkey or browser-key approval, in English, Spanish, French or Arabic. A lost card can be replaced, and a [spending pass](docs/ARCHITECTURE.md#spending-passes) lets a relative shop within set limits. |
 | **Agencies** | A [console](https://sovereignrail.vercel.app/?agency) for up to 4,096 households. It finds repeated IDs, phones and similar names, prints cut-out cards in one or two languages and saves encrypted backups. Names stay in the browser. It works offline after the first visit. |
 | **Shops** | A [till](https://sovereignrail.vercel.app/?merchant) in any browser. Charge a bill by QR code, six-digit code or printed card. Take signed payments offline and settle them with one press. |
-| **Donors** | A [report](https://sovereignrail.vercel.app/?report=144514400250586) built from the ledger, with every payment linked to its proof. It draws where the money is, lists the approved shops and every guardian action, and downloads as one audit file. Donors can add to the same pool, from a test account or their own Freighter wallet, and see the share that would come back. |
+| **Donors** | A [report](https://sovereignrail.vercel.app/?report=144514400250586) built from the ledger, with every payment linked to its proof. It draws where the money is, lists the approved shops and every guardian action, and downloads as one audit file. Donors can add to the same pool, from a test account or their own Varial wallet, and see the share that would come back. |
 | **Guardians** | Separate [signing devices](https://sovereignrail.vercel.app/?guardian) with post-quantum keys. Each device rebuilds the request from the live vault before anyone signs. |
 
 ## Private by proof
@@ -275,7 +275,7 @@ These use installed Google Chrome with separate browser profiles, and **create n
 | `npm run test:till` | Till codes, scanned bills, printed cards, a new shop and an interrupted payment |
 | `npm run test:enroll` | Households that keep their own secret |
 | `npm run test:cofund` | Several donors, one pool and exact refunds |
-| `npm run test:wallet` | Giving and joining as a shop with a wallet. A stand-in signs with a real key, because Freighter cannot be installed in a test |
+| `npm run test:wallet` | Giving and joining as a shop with a wallet. A stand-in signs with a real key, because Varial cannot be installed in a test |
 | `npm run test:languages` | Four languages at four widths, with no word cut off |
 | `npm run test:offline` | Cards made offline, offline payments and a pass cancelled before settlement. Needs `npm run build`, then `npm run preview` with `BASE_URL=http://localhost:4173` |
 

@@ -108,7 +108,7 @@ function Join({ program, found, onBack }) {
         <p className="note under">
           {wallet
             ? say(
-                "Payments go straight to your Freighter wallet. The agency never sees its key.",
+                "Payments go straight to your Varial wallet. The agency never sees its key.",
               )
             : say(
                 "This browser holds the key to the shop’s test account. The agency never sees it.",

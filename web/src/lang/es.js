@@ -70,7 +70,7 @@ export default {
   "Confirmation pending. Resume to check this transaction.":
     "Confirmación pendiente. Continúe para comprobar esta transacción.",
   "Confirmed on Testnet": "Confirmado en Testnet",
-  "Connect Freighter": "Conectar Freighter",
+  "Connect Varial": "Conectar Varial",
   "Connect to settle": "Conéctese para cobrar",
   "Connected:": "Conectada:",
   "Continue claiming": "Continuar",
@@ -119,17 +119,6 @@ export default {
     "Para personal y tiendas que ayudan a alguien sin teléfono inteligente. El hogar solo necesita su tarjeta impresa.",
   "For vouchers of “{program}”. The customer approves the exact amount.":
     "Para vales de “{program}”. El cliente aprueba el importe exacto.",
-  "Freighter did not share an address. Nothing changed.":
-    "Freighter no compartió ninguna dirección. No ha cambiado nada.",
-  "Freighter did not sign. No funds moved.":
-    "Freighter no firmó. No se movió dinero.",
-  "Freighter is not installed in this browser. The test account works without it.":
-    "Freighter no está instalado en este navegador. La cuenta de prueba funciona sin él.",
-  "Freighter is on another network. Switch it to Testnet, then retry.":
-    "Freighter está en otra red. Cámbiela a Testnet e inténtelo de nuevo.",
-  "Freighter signed something else, so nothing was sent.":
-    "Freighter firmó otra cosa, así que no se envió nada.",
-  "Freighter wallet": "Billetera Freighter",
   "From the agency": "Se lo da la organización",
   "Fund every voucher": "Financiar todos los vales",
   "Funding a separate fee sponsor":
@@ -184,7 +173,7 @@ export default {
     "Permitiendo que la tienda reciba USDC de prueba",
   "Link copied": "Enlace copiado",
   Lodging: "Alojamiento",
-  "Looking for Freighter…": "Buscando Freighter…",
+  "Looking for Varial…": "Buscando Varial…",
   "Looking it up…": "Buscándolo…",
   "Looking up the bill…": "Buscando la cuenta…",
   "Make a demo card": "Crear una tarjeta de ejemplo",
@@ -251,8 +240,8 @@ export default {
   "Paying the shop": "Pagando a la tienda",
   Payment: "Pago",
   "Payment amount": "Importe del pago",
-  "Payments go straight to your Freighter wallet. The agency never sees its key.":
-    "Los pagos llegan directamente a su billetera Freighter. La organización nunca ve su clave.",
+  "Payments go straight to your Varial wallet. The agency never sees its key.":
+    "Los pagos llegan directamente a su billetera Varial. La organización nunca ve su clave.",
   "Payments were stopped when this till last updated.":
     "Los pagos estaban detenidos cuando esta caja se actualizó.",
   "Payments: {count}": "Pagos: {count}",
@@ -495,6 +484,17 @@ export default {
   "Use this wallet": "Usar esta billetera",
   Used: "Usada",
   "Used up": "Agotado",
+  "Varial did not share an address. Nothing changed.":
+    "Varial no compartió ninguna dirección. No ha cambiado nada.",
+  "Varial did not sign. No funds moved.":
+    "Varial no firmó. No se movió dinero.",
+  "Varial is not installed in this browser. The test account works without it.":
+    "Varial no está instalado en este navegador. La cuenta de prueba funciona sin él.",
+  "Varial is on another network. Switch it to Testnet, then retry.":
+    "Varial está en otra red. Cámbiela a Testnet e inténtelo de nuevo.",
+  "Varial signed something else, so nothing was sent.":
+    "Varial firmó otra cosa, así que no se envió nada.",
+  "Varial wallet": "Billetera Varial",
   "Verified offline": "Verificado sin conexión",
   "Verified offline · Queued for settlement":
     "Verificado sin conexión · Pendiente de cobro",
@@ -505,7 +505,7 @@ export default {
   "We can’t open this card.": "No podemos abrir esta tarjeta.",
   "We can’t open this pass.": "No podemos abrir este pase.",
   Wellness: "Bienestar",
-  "What is Freighter?": "¿Qué es Freighter?",
+  "What is Varial?": "¿Qué es Varial?",
   "What the public can see": "Lo que ve el público",
   "Where the money arrives": "Dónde llega el dinero",
   "Which shop": "En qué tienda",
