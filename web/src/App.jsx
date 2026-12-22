@@ -108,11 +108,10 @@ function Replay() {
         <h2>Two verified purchases</h2>
         <p>
           These Testnet runs used separate fee sponsors, browser proofs and
-          recipient approval. The passkey test used a virtual authenticator. The
-          recording shows an earlier vault.
+          recipient approval. The passkey test used a virtual authenticator.
         </p>
         <a className="primary" href="/demo.mp4">
-          <Play size={16} /> Watch the 69-second walkthrough
+          <Play size={16} /> Watch the 2-minute video
         </a>
         {recordedRuns.map(({ receipt: r, log }) => (
           <div className="record" key={r.asset}>
@@ -577,7 +576,7 @@ function Walkthrough() {
                       </div>
                     </div>
                   ))}
-                  <Link href="/demo.mp4">Watch the walkthrough</Link>
+                  <Link href="/demo.mp4">Watch the 2-minute video</Link>
                 </>
               )}
             </section>

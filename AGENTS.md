@@ -27,6 +27,7 @@ npm ci --prefix relayer
 npm run deploy:testnet --prefix relayer
 
 # 4. Run the walkthrough against the existing Testnet deployment
+# (after the first line, `npm start` in the root does the rest)
 rustup target add wasm32-unknown-unknown
 npm ci --prefix web
 npm run dev --prefix web

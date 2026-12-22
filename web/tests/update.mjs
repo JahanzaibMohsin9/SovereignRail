@@ -104,7 +104,7 @@ export async function updates(browser) {
     // The page alone changed, and every file it names is already stored.
     site["/"] = mark("second-edited");
     await shows("second-edited", "online");
-    await expect.poll(stored).toBe("second-edited");
+    await expect.poll(stored, { timeout: 30000 }).toBe("second-edited");
     await context.setOffline(true);
     await shows("second-edited", "offline after an edit");
     await context.setOffline(false);

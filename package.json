@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "start": "npm ci --prefix web && npm run dev --prefix web",
     "judge": "node scripts/judge-verify.mjs"
   }
 }

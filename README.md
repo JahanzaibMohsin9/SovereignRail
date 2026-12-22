@@ -27,11 +27,17 @@ A relief agency has to show donors where a food grant went. Publishing the list 
 
 ## See it work
 
+<p align="center">
+  <a href="https://sovereignrail.vercel.app/demo.mp4"><img src="docs/images/video.webp" alt="Watch the 2 minute 21 second video: a household's phone next to the proof that it is on the list, without saying which name." width="100%"></a>
+</p>
+
+The video was filmed on the public site during one Testnet run. That program's [donor report](https://sovereignrail.vercel.app/?report=1751496517252) is live, including the pause that two guardians signed at the end. The refund scene shows the [three-donor program](https://sovereignrail.vercel.app/?report=144514400250586) below. Waiting time is shortened, the terminal is redrawn from real output, and the voice is synthetic.
+
 | Time | Start here | What you will see |
 | --- | --- | --- |
 | **3 minutes** | [Start the live demo](https://sovereignrail.vercel.app/) | Fund a program, claim a voucher, watch a second claim and an airline payment get refused, pay a grocer, then reconcile the total. |
 | **5 minutes** | [Run a program as an agency](https://sovereignrail.vercel.app/?agency) | Import 24 sample households, resolve a repeated ID and issue cards. Open **Live split view** to see the household, shop and donor pages update together. |
-| **4 seconds** | `npm run judge` | Check the live deployment from your own terminal with separate cryptography libraries. |
+| **Under a minute** | `npm run judge` | Check the live deployment from your own terminal with separate cryptography libraries. |
 
 ```sh
 git clone https://github.com/JahanzaibMohsin9/SovereignRail && cd SovereignRail
@@ -239,14 +245,12 @@ Shared funding, checked with `npm run check:vault --prefix relayer`: three donor
 
 </details>
 
-## Run it locally
+## How to run
 
-You need Node 24, stable Rust and a native compiler toolchain. No API keys or deployment.
+You need Node 24, stable Rust and a native compiler toolchain. No API keys or deployment. Add the WebAssembly target once with `rustup target add wasm32-unknown-unknown`, then start the demo:
 
 ```sh
-rustup target add wasm32-unknown-unknown
-npm ci --prefix web
-npm run dev --prefix web
+npm start
 ```
 
 Open <http://localhost:5173>. The first build compiles the Rust prover to WebAssembly and can take several minutes. It then checks that the public parameters match the deployed verifying key.
@@ -287,7 +291,7 @@ Most take `-- part` to run one part. [AGENTS.md](AGENTS.md) lists them.
 - **Printed cards work like cash.** Whoever holds one can claim it, until two guardians cancel it.
 - **Translations need review.** Native speakers have not checked the Spanish, French and Arabic text. The agency console, donor report and evidence page are in English.
 
-The [security page](docs/SECURITY.md) lists each threat, the test that covers it and what is not protected. The [architecture guide](docs/ARCHITECTURE.md) covers the trust model, storage, contract calls and how to deploy your own copy. A [69-second recording](https://sovereignrail.vercel.app/demo.mp4) shows an earlier version of the demo.
+The [security page](docs/SECURITY.md) lists each threat, the test that covers it and what is not protected. The [architecture guide](docs/ARCHITECTURE.md) covers the trust model, storage, contract calls and how to deploy your own copy.
 
 <p align="center">
   <br>
