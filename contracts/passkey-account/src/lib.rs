@@ -4,7 +4,7 @@ use soroban_sdk::{
     auth::{Context, CustomAccountInterface},
     contract, contracterror, contractimpl, contracttype,
     crypto::Hash,
-    Address, Bytes, BytesN, Env, Symbol, Vec,
+    Address, Bytes, BytesN, Env, Symbol, TryFromVal, Val, Vec,
 };
 
 #[contracterror]
@@ -17,12 +17,21 @@ pub enum AccountError {
     SessionExpired = 4,
     SessionLimitExceeded = 5,
     SessionRevoked = 6,
+    SessionMerchantNotAllowed = 7,
+    SessionAmountExceeded = 8,
+    InvalidPolicy = 9,
 }
 
 #[contracttype]
 #[derive(Clone)]
 pub struct SessionKeyPolicy {
     pub pubkey: BytesN<32>,
+    /// The only program and shop this key can pay.
+    pub program_id: u64,
+    pub merchant: Address,
+    /// Total this key may spend, in the token's smallest unit.
+    pub max_amount: i128,
+    pub spent: i128,
     pub max_uses: u32,
     pub used_count: u32,
     pub expires_at: u64,
@@ -73,11 +82,15 @@ impl PasskeyAccount {
         store.set(&AccountKey::RpHash, &rp_hash);
     }
 
-    /// Delegate a bounded ephemeral session key (e.g., for frictionless kiosk/merchant checkout).
-    /// Requires authorization from this smart account (i.e., verified by the master Passkey).
+    /// Delegate a bounded session key, for example to a relative who shops for the household.
+    /// It can only redeem one program's voucher at one shop, within a purchase count, a total
+    /// amount and a deadline. Requires authorization from this account's own key or passkey.
     pub fn grant_session_key(
         env: Env,
         session_pubkey: BytesN<32>,
+        program_id: u64,
+        merchant: Address,
+        max_amount: i128,
         max_uses: u32,
         expires_at: u64,
     ) -> Result<(), AccountError> {
@@ -85,9 +98,16 @@ impl PasskeyAccount {
             return Err(AccountError::NotInitialized);
         }
         env.current_contract_address().require_auth();
+        if max_amount <= 0 || max_uses == 0 || expires_at <= env.ledger().timestamp() {
+            return Err(AccountError::InvalidPolicy);
+        }
 
         let policy = SessionKeyPolicy {
             pubkey: session_pubkey.clone(),
+            program_id,
+            merchant,
+            max_amount,
+            spent: 0,
             max_uses,
             used_count: 0,
             expires_at,
@@ -162,16 +182,20 @@ impl CustomAccountInterface for PasskeyAccount {
             }
             AccountSignature::DelegatedSession(session_pk, sig) => {
                 let vault: Address = store.get(&AccountKey::Vault).unwrap();
-                match contexts.first() {
+                // redeem_voucher(program_id, owner, merchant, amount)
+                let args = match contexts.first() {
                     Some(Context::Contract(c))
                         if contexts.len() == 1
                             && c.contract == vault
                             && c.fn_name == Symbol::new(&env, "redeem_voucher") =>
                     {
-                        ()
+                        c.args
                     }
                     _ => return Err(AccountError::InvalidSignature),
-                }
+                };
+                let program_id: u64 = argument(&env, &args, 0)?;
+                let merchant: Address = argument(&env, &args, 2)?;
+                let amount: i128 = argument(&env, &args, 3)?;
                 let key = AccountKey::Session(session_pk.clone());
                 let mut policy: SessionKeyPolicy = env
                     .storage()
@@ -188,18 +212,37 @@ impl CustomAccountInterface for PasskeyAccount {
                 if policy.used_count >= policy.max_uses {
                     return Err(AccountError::SessionLimitExceeded);
                 }
+                if program_id != policy.program_id || merchant != policy.merchant {
+                    return Err(AccountError::SessionMerchantNotAllowed);
+                }
+                let spent = policy
+                    .spent
+                    .checked_add(amount)
+                    .filter(|total| amount > 0 && *total <= policy.max_amount)
+                    .ok_or(AccountError::SessionAmountExceeded)?;
 
                 let payload_bytes = Bytes::from_array(&env, &signature_payload.to_array());
                 env.crypto()
                     .ed25519_verify(&session_pk, &payload_bytes, &sig);
 
                 policy.used_count += 1;
+                policy.spent = spent;
                 env.storage().persistent().set(&key, &policy);
                 Ok(())
             }
             _ => Err(AccountError::InvalidSignature),
         }
     }
+}
+
+fn argument<T: TryFromVal<Env, Val>>(
+    env: &Env,
+    args: &Vec<Val>,
+    index: u32,
+) -> Result<T, AccountError> {
+    args.get(index)
+        .and_then(|value| T::try_from_val(env, &value).ok())
+        .ok_or(AccountError::InvalidSignature)
 }
 
 // WebAuthn limited client data verification. Match the serialized prefix
@@ -230,7 +273,12 @@ fn valid_client(env: &Env, client: &Bytes, origin: &Bytes, payload: [u8; 32]) ->
 #[cfg(test)]
 mod test {
     use super::*;
-    use soroban_sdk::Env;
+    use ed25519_dalek::{Signer, SigningKey};
+    use soroban_sdk::{
+        auth::ContractContext,
+        testutils::{Address as _, Ledger},
+        vec, Env, IntoVal,
+    };
 
     #[test]
     fn client_data_binds_rp_and_challenge() {
@@ -248,38 +296,119 @@ mod test {
         assert!(!valid_client(&env, &data.slice(..22), &origin, [0; 32]));
     }
 
-    #[test]
-    fn test_initialize_and_session_policy_lifecycle() {
-        let env = Env::default();
-        env.mock_all_auths();
-
-        use soroban_sdk::testutils::Address as _;
-        let mut pk_bytes = [0u8; 65];
-        pk_bytes[0] = 0x04;
-        let pk = BytesN::from_array(&env, &pk_bytes);
-
-        let id = env.register(
+    fn register(env: &Env, vault: &Address) -> Address {
+        let mut key = [0u8; 65];
+        key[0] = 0x04;
+        env.register(
             PasskeyAccount,
             (
-                pk.clone(),
-                Address::generate(&env),
-                Bytes::new(&env),
-                BytesN::from_array(&env, &[0; 32]),
+                BytesN::from_array(env, &key),
+                vault.clone(),
+                Bytes::new(env),
+                BytesN::from_array(env, &[0; 32]),
             ),
-        );
+        )
+    }
+
+    #[test]
+    fn session_policy_lifecycle() {
+        let env = Env::default();
+        env.mock_all_auths();
+        let shop = Address::generate(&env);
+        let id = register(&env, &Address::generate(&env));
         let client = PasskeyAccountClient::new(&env, &id);
-        assert_eq!(client.get_passkey(), pk);
+        assert_eq!(client.get_passkey().get(0), Some(4));
 
-        let sess_pk = BytesN::from_array(&env, &[7u8; 32]);
-        client.grant_session_key(&sess_pk, &3, &10_000);
+        let key = BytesN::from_array(&env, &[7u8; 32]);
+        for (amount, uses, expires) in [(0, 1, 9), (5, 0, 9), (5, 1, 0)] {
+            assert_eq!(
+                client.try_grant_session_key(&key, &1, &shop, &amount, &uses, &expires),
+                Err(Ok(AccountError::InvalidPolicy))
+            );
+        }
+        client.grant_session_key(&key, &1, &shop, &500, &3, &10_000);
+        let policy = client.get_session(&key).unwrap();
+        assert_eq!((policy.max_uses, policy.used_count), (3, 0));
+        assert_eq!((policy.max_amount, policy.spent), (500, 0));
+        assert!(policy.active);
+        client.revoke_session_key(&key);
+        assert!(!client.get_session(&key).unwrap().active);
+    }
 
-        let pol = client.get_session(&sess_pk).unwrap();
-        assert_eq!(pol.max_uses, 3);
-        assert_eq!(pol.used_count, 0);
-        assert!(pol.active);
+    /// Runs `__check_auth` with real Ed25519 signatures, as the host would.
+    #[test]
+    fn a_spending_pass_stays_inside_its_limits() {
+        let env = Env::default();
+        env.mock_all_auths();
+        let (vault, shop, other) = (
+            Address::generate(&env),
+            Address::generate(&env),
+            Address::generate(&env),
+        );
+        let id = register(&env, &vault);
+        let client = PasskeyAccountClient::new(&env, &id);
+        let signer = SigningKey::from_bytes(&[7; 32]);
+        let key = BytesN::from_array(&env, signer.verifying_key().as_bytes());
+        client.grant_session_key(&key, &1, &shop, &100, &2, &1_000);
 
-        client.revoke_session_key(&sess_pk);
-        let pol2 = client.get_session(&sess_pk).unwrap();
-        assert!(!pol2.active);
+        let payload = BytesN::from_array(&env, &[9; 32]);
+        let signature = BytesN::from_array(&env, &signer.sign(&[9; 32]).to_bytes());
+        let call =
+            |contract: &Address, method: &str, program: u64, shop: &Address, amount: i128| {
+                Context::Contract(ContractContext {
+                    contract: contract.clone(),
+                    fn_name: Symbol::new(&env, method),
+                    args: (program, id.clone(), shop.clone(), amount).into_val(&env),
+                })
+            };
+        let spend = |contexts: Vec<Context>| {
+            env.try_invoke_contract_check_auth::<AccountError>(
+                &id,
+                &payload,
+                AccountSignature::DelegatedSession(key.clone(), signature.clone()).into_val(&env),
+                &contexts,
+            )
+            .map_err(|e| e.unwrap())
+        };
+        let pay = |program, shop: &Address, amount| {
+            spend(vec![
+                &env,
+                call(&vault, "redeem_voucher", program, shop, amount),
+            ])
+        };
+
+        // Only one purchase from the vault, never another call.
+        let good = call(&vault, "redeem_voucher", 1, &shop, 10);
+        for contexts in [
+            vec![&env],
+            vec![&env, good.clone(), good.clone()],
+            vec![&env, call(&other, "redeem_voucher", 1, &shop, 10)],
+            vec![&env, call(&id, "grant_session_key", 1, &shop, 10)],
+        ] {
+            assert_eq!(spend(contexts), Err(AccountError::InvalidSignature));
+        }
+        assert_eq!(
+            pay(1, &other, 10),
+            Err(AccountError::SessionMerchantNotAllowed)
+        );
+        assert_eq!(
+            pay(2, &shop, 10),
+            Err(AccountError::SessionMerchantNotAllowed)
+        );
+        assert_eq!(pay(1, &shop, 101), Err(AccountError::SessionAmountExceeded));
+        assert_eq!(pay(1, &shop, 60), Ok(()));
+        // The limit is a running total, and a negative amount cannot refill it.
+        assert_eq!(pay(1, &shop, 41), Err(AccountError::SessionAmountExceeded));
+        assert_eq!(pay(1, &shop, -50), Err(AccountError::SessionAmountExceeded));
+        assert_eq!(pay(1, &shop, 40), Ok(()));
+        assert_eq!(client.get_session(&key).unwrap().used_count, 2);
+        assert_eq!(pay(1, &shop, 1), Err(AccountError::SessionLimitExceeded));
+
+        client.grant_session_key(&key, &1, &shop, &100, &2, &1_000);
+        client.revoke_session_key(&key);
+        assert_eq!(pay(1, &shop, 1), Err(AccountError::SessionRevoked));
+        client.grant_session_key(&key, &1, &shop, &100, &2, &1_000);
+        env.ledger().set_timestamp(1_000);
+        assert_eq!(pay(1, &shop, 1), Err(AccountError::SessionExpired));
     }
 }

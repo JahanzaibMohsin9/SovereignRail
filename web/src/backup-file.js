@@ -1,7 +1,7 @@
 // Agency backups. The file holds names and every private voucher code, so it is
 // encrypted with a password before it leaves the browser.
 import { Buffer } from "buffer";
-import { MAX_HOUSEHOLDS } from "./roster.js";
+import { MAX_HOUSEHOLDS, MAX_LEVELS } from "./roster.js";
 
 const FORMAT = "sovereignrail-agency-backup";
 const ROUNDS = 600000;
@@ -40,7 +40,7 @@ export async function sealBackup(session, vault, password) {
   return JSON.stringify(
     {
       format: FORMAT,
-      version: 1,
+      version: 2,
       vault,
       created: new Date().toISOString(),
       encryption: "AES-256-GCM, PBKDF2-SHA-256",
@@ -57,12 +57,13 @@ export async function sealBackup(session, vault, password) {
 const isHex = (v, length) =>
   typeof v === "string" && v.length === length && /^[0-9a-f]+$/.test(v);
 const isCard = (h) =>
-  typeof h?.name === "string" &&
-  typeof h.ref === "string" &&
+  Number.isInteger(h?.index) &&
+  h.index >= 0 &&
+  h.index < MAX_HOUSEHOLDS &&
   (h.seed === undefined || isHex(h.seed, 32)) &&
   (h.siblings === undefined ||
     (Array.isArray(h.siblings) &&
-      h.siblings.length <= 8 &&
+      h.siblings.length <= MAX_LEVELS &&
       h.siblings.every((s) => isHex(s, 64))));
 const isSession = (s) =>
   Number.isSafeInteger(s?.program) &&
@@ -78,7 +79,24 @@ const isSession = (s) =>
   Array.isArray(s.households) &&
   s.households.length > 0 &&
   s.households.length <= MAX_HOUSEHOLDS &&
-  s.households.every(isCard);
+  s.households.every(
+    (h) => isCard(h) && typeof h.name === "string" && typeof h.ref === "string",
+  ) &&
+  Array.isArray(s.spares) &&
+  s.spares.every(isCard) &&
+  Array.isArray(s.cancelled) &&
+  s.cancelled.every((c) => isHex(c?.seed, 32)) &&
+  Number.isInteger(s.cancelCount) &&
+  Number.isInteger(s.epoch) &&
+  (s.guardians === undefined ||
+    (Array.isArray(s.guardians) &&
+      s.guardians.length === 3 &&
+      s.guardians.every(
+        (g) =>
+          typeof g?.role === "string" &&
+          isHex(g.seed, 64) &&
+          isHex(g.key, 5184),
+      )));
 
 export async function openBackup(text, vault, password) {
   let file;
@@ -87,7 +105,7 @@ export async function openBackup(text, vault, password) {
   } catch {
     /* Reported below with every other unknown file. */
   }
-  if (file?.format !== FORMAT || file.version !== 1)
+  if (file?.format !== FORMAT || file.version !== 2)
     throw Error("That is not an agency backup file.");
   if (file.vault !== vault)
     throw Error("This backup belongs to a different vault.");

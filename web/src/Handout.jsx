@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import {
   Check,
+  Columns2,
   Download,
   Eye,
   EyeOff,
@@ -16,10 +17,20 @@ import {
   Smartphone,
   Store,
   Trash2,
+  UserPlus,
 } from "lucide-react";
-import { explorer, merchants, receipt, seal } from "./ledger";
+import {
+  enrollHousehold,
+  explorer,
+  merchants,
+  onActivity,
+  receipt,
+  seal,
+} from "./ledger";
 import { claimLink, toCsv } from "./roster";
 import { BackupDialog } from "./Backup";
+import Beside from "./Beside";
+import { Controls, GuardianDialog } from "./Guardians";
 import {
   Activity,
   CopyButton,
@@ -28,9 +39,11 @@ import {
   History,
   LedgerNumber,
   Link,
+  Notice,
   Qr,
   Totals,
   cash,
+  explain,
   figure,
   policy,
   saveFile,
@@ -38,7 +51,7 @@ import {
   short,
 } from "./ui";
 
-function CardDialog({ s, household, onClose }) {
+function CardDialog({ s, household, closed, onClose, onBeside, onAction }) {
   const link = claimLink({ ...s, ...household });
   return (
     <Dialog label={"Claim card for " + household.name} onClose={onClose}>
@@ -53,6 +66,9 @@ function CardDialog({ s, household, onClose }) {
         Scan with a phone camera. Whoever holds this card can claim, so hand it
         over in person.
       </p>
+      <button className="primary wide" onClick={() => onBeside(household)}>
+        <Columns2 size={16} /> Try it beside this console
+      </button>
       <div className="actions">
         <CopyButton
           className="outline"
@@ -60,10 +76,33 @@ function CardDialog({ s, household, onClose }) {
           label="Copy claim link"
           done="Link copied"
         />
-        <a className="primary" href={link} target="_blank" rel="noreferrer">
+        <a className="outline" href={link} target="_blank" rel="noreferrer">
           <Smartphone size={16} /> Open as household
         </a>
       </div>
+      {!closed && (
+        <div className="lost">
+          <span>
+            <b>Lost or stolen?</b> Two guardians can cancel this card until it
+            is claimed.
+          </span>
+          <div className="actions">
+            <button
+              className="outline"
+              disabled={!s.spares.length}
+              onClick={() => onAction("replace", household)}
+            >
+              Cancel and replace
+            </button>
+            <button
+              className="outline"
+              onClick={() => onAction("remove", household)}
+            >
+              Remove household
+            </button>
+          </div>
+        </div>
+      )}
     </Dialog>
   );
 }
@@ -115,13 +154,14 @@ function Visibility({ sealed }) {
   );
 }
 
-function Dashboard({ s }) {
+/** Program totals, refreshed on a timer and as soon as this browser acts. */
+function useReceipt(program) {
   const [data, setData] = useState(),
     [tick, setTick] = useState(0),
     [stale, setStale] = useState(false);
   useEffect(() => {
     let active = true;
-    receipt(s.program)
+    receipt(program)
       .then((r) => {
         if (active) {
           setData(r);
@@ -132,25 +172,36 @@ function Dashboard({ s }) {
     return () => {
       active = false;
     };
-  }, [s.program, tick]);
+  }, [program, tick]);
   useEffect(() => {
     const refresh = () => {
       if (!document.hidden) setTick((n) => n + 1);
     };
     const timer = setInterval(refresh, 15000);
     document.addEventListener("visibilitychange", refresh);
+    const stop = onActivity(program, refresh);
     return () => {
+      stop();
       clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, []);
+  }, [program]);
+  return { data, stale };
+}
+
+function Dashboard({ s, data, stale, onBeside }) {
   return (
     <div className="dash">
       <section className="panel">
         <div className="between top">
           <div>
             <div className="eyebrow">
-              <ShieldCheck size={16} /> PROGRAM LIVE
+              <ShieldCheck size={16} />{" "}
+              {data?.paused
+                ? "PROGRAM PAUSED"
+                : data && data.expires * 1000 <= Date.now()
+                  ? "CLAIMS CLOSED"
+                  : "PROGRAM LIVE"}
             </div>
             <h2>{s.name}</h2>
             <p className="note">
@@ -170,13 +221,22 @@ function Dashboard({ s }) {
             >
               <FileCheck2 size={16} /> Live totals page
             </a>
+            <button className="outline wideonly" onClick={onBeside}>
+              <Columns2 size={16} /> Live split view
+            </button>
           </div>
         </div>
         <div className="stats">
           <div>
             <strong>
               {data ? data.claims : "—"}
-              <small> of {s.households.length}</small>
+              <small>
+                {" "}
+                of{" "}
+                {Number(
+                  data ? data.vouchers : s.households.length,
+                ).toLocaleString("en-US")}
+              </small>
             </strong>
             <span>vouchers claimed</span>
           </div>
@@ -209,7 +269,14 @@ function Dashboard({ s }) {
             id={s.program}
             created={data.created}
             asset={s.asset}
-            refresh={data.claims + "/" + data.payments}
+            refresh={[
+              data.claims,
+              data.payments,
+              data.cancelled,
+              data.epoch,
+              data.paused,
+              data.returned,
+            ].join("/")}
           />
         ) : (
           <p role="status">Reading Stellar Testnet…</p>
@@ -219,14 +286,15 @@ function Dashboard({ s }) {
   );
 }
 
-function PrintCards({ s }) {
+const SHEET = 200;
+function PrintCards({ s, from }) {
   const shops = merchants
     .filter((m) => m.category & s.allowed)
     .map((m) => m.name);
   return (
     <div className="printout">
-      {s.households.map((h, index) => (
-        <article key={index}>
+      {s.households.slice(from, from + SHEET).map((h) => (
+        <article key={h.index}>
           <div>
             <h2>{h.name}</h2>
             <p>{h.ref}</p>
@@ -247,7 +315,7 @@ function PrintCards({ s }) {
             </small>
           </div>
           <Qr
-            text={claimLink({ ...s, ...h, index })}
+            text={claimLink({ ...s, ...h })}
             label={"QR code for " + h.name}
           />
         </article>
@@ -256,24 +324,100 @@ function PrintCards({ s }) {
   );
 }
 
-function Cards({ s, onSeal, onPrint }) {
+/** A late arrival gets one of the sealed spare cards. */
+function AddDialog({ s, onClose, onChange }) {
+  const [name, setName] = useState(""),
+    [ref, setRef] = useState(""),
+    [busy, setBusy] = useState(""),
+    [msg, setMsg] = useState(null);
+  async function add(e) {
+    e.preventDefault();
+    setMsg(null);
+    setBusy("Funding one more voucher");
+    try {
+      onChange(
+        await enrollHousehold(
+          s,
+          { name: name.trim(), ref: ref.trim() },
+          setBusy,
+        ),
+      );
+      onClose();
+    } catch (e) {
+      setMsg(explain(e));
+      setBusy("");
+    }
+  }
+  return (
+    <Dialog label="Add a household" onClose={onClose}>
+      <span className="eyebrow">ADD A HOUSEHOLD</span>
+      <h2>Someone was missed?</h2>
+      <p>
+        They get a spare card that was sealed with your list, so no other card
+        changes. The treasury adds {cash(s.denomination / 1e7, s.asset)} for
+        their voucher.
+      </p>
+      <form onSubmit={add}>
+        <label className="field">
+          <span>Household</span>
+          <input
+            value={name}
+            maxLength={80}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </label>
+        <label className="field">
+          <span>
+            Reference <small>Optional</small>
+          </span>
+          <input
+            value={ref}
+            maxLength={40}
+            onChange={(e) => setRef(e.target.value)}
+          />
+        </label>
+        <Notice busy={busy} msg={msg} />
+        <button className="primary wide" disabled={!!busy || !name.trim()}>
+          Add household
+        </button>
+      </form>
+      <p className="note">
+        {s.spares.length} spare {s.spares.length === 1 ? "card" : "cards"} left.
+        The name stays in this browser.
+      </p>
+    </Dialog>
+  );
+}
+
+function Cards({
+  s,
+  closed,
+  open,
+  setOpen,
+  onSeal,
+  onPrint,
+  onChange,
+  onBeside,
+  onAction,
+}) {
   const [query, setQuery] = useState(""),
+    [adding, setAdding] = useState(false),
+    [sheet, setSheet] = useState(0),
     [saving, setSaving] = useState(false),
-    [saved, setSaved] = useState(false),
-    [open, setOpen] = useState(null);
+    [saved, setSaved] = useState(null);
   const rows = s.households
-    .map((h, index) => ({ ...h, index }))
+    .map((h, i) => ({ ...h, row: i + 1 }))
     .filter((h) =>
       (h.name + " " + h.ref).toLowerCase().includes(query.trim().toLowerCase()),
     );
+  // A backup made before the last change would bring a cancelled card back.
+  const version = s.households.length + "/" + s.cancelCount;
+  const many = s.households.length > SHEET;
+  const shown = !s.sealed && s.households.find((h) => h.index === open);
   function download() {
     const csv = toCsv([
       ["Household", "Reference", "Claim link"],
-      ...s.households.map((h, index) => [
-        h.name,
-        h.ref,
-        claimLink({ ...s, ...h, index }),
-      ]),
+      ...s.households.map((h) => [h.name, h.ref, claimLink({ ...s, ...h })]),
     ]);
     saveFile(`claim-links-${s.program}.csv`, csv, "text/csv");
   }
@@ -290,16 +434,42 @@ function Cards({ s, onSeal, onPrint }) {
         </div>
         {!s.sealed && (
           <div className="tools">
-            <button className="primary" onClick={onPrint}>
+            {many && (
+              <select
+                aria-label="Cards to print"
+                value={sheet}
+                onChange={(e) => setSheet(Number(e.target.value))}
+              >
+                {Array.from(
+                  { length: Math.ceil(s.households.length / SHEET) },
+                  (_, i) => (
+                    <option key={i} value={i * SHEET}>
+                      {i * SHEET + 1} to{" "}
+                      {Math.min((i + 1) * SHEET, s.households.length)}
+                    </option>
+                  ),
+                )}
+              </select>
+            )}
+            <button className="primary" onClick={() => onPrint(sheet)}>
               <Printer size={16} /> Print cards
             </button>
             <button className="outline" onClick={download}>
               <Download size={16} /> Links as CSV
             </button>
             <button className="outline" onClick={() => setSaving(true)}>
-              {saved ? <Check size={16} /> : <Save size={16} />}
-              {saved ? "Backup saved" : "Save backup"}
+              {saved === version ? <Check size={16} /> : <Save size={16} />}
+              {saved === version
+                ? "Backup saved"
+                : saved
+                  ? "Save a new backup"
+                  : "Save backup"}
             </button>
+            {!closed && s.spares.length > 0 && (
+              <button className="outline" onClick={() => setAdding(true)}>
+                <UserPlus size={16} /> Add household
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -317,13 +487,13 @@ function Cards({ s, onSeal, onPrint }) {
       <div className="cards" tabIndex={0} role="region" aria-label="Households">
         {rows.map((h) => (
           <div key={h.index}>
-            <small>{h.index + 1}</small>
+            <small>{h.row}</small>
             <b>{h.name}</b>
             <span>{h.ref}</span>
             {!s.sealed && (
               <button
                 className="plain"
-                onClick={() => setOpen(h)}
+                onClick={() => setOpen(h.index)}
                 aria-label={"Show card for " + h.name}
               >
                 <QrCode size={16} /> Show card
@@ -333,6 +503,17 @@ function Cards({ s, onSeal, onPrint }) {
         ))}
         {!rows.length && <p className="note">No household matches.</p>}
       </div>
+      {s.cancelled.length > 0 && !s.sealed && (
+        <Explain title={`Cancelled cards (${s.cancelled.length})`}>
+          <ul className="cancelled">
+            {s.cancelled.map((c) => (
+              <li key={c.seed}>
+                {c.name} · {c.replaced ? "replaced with a new card" : "removed"}
+              </li>
+            ))}
+          </ul>
+        </Explain>
+      )}
       <div className="info sealbox">
         <Store />
         <div>
@@ -370,8 +551,19 @@ function Cards({ s, onSeal, onPrint }) {
           </button>
         </div>
       )}
-      {open && (
-        <CardDialog s={s} household={open} onClose={() => setOpen(null)} />
+      {shown && (
+        <CardDialog
+          key={shown.index}
+          s={s}
+          household={shown}
+          closed={closed}
+          onClose={() => setOpen(null)}
+          onBeside={onBeside}
+          onAction={onAction}
+        />
+      )}
+      {adding && (
+        <AddDialog s={s} onClose={() => setAdding(false)} onChange={onChange} />
       )}
       {saving && (
         <BackupDialog
@@ -379,7 +571,7 @@ function Cards({ s, onSeal, onPrint }) {
           onClose={() => setSaving(false)}
           onSaved={() => {
             setSaving(false);
-            setSaved(true);
+            setSaved(version);
           }}
         />
       )}
@@ -388,10 +580,26 @@ function Cards({ s, onSeal, onPrint }) {
 }
 
 export default function Handout({ s, setS, onReset }) {
-  const [printing, setPrinting] = useState(false);
+  const { data, stale } = useReceipt(s.program);
+  const [printing, setPrinting] = useState(null),
+    [open, setOpen] = useState(null),
+    [action, setAction] = useState(null),
+    [beside, setBeside] = useState(null);
+  const closed = !!data && data.expires * 1000 <= Date.now();
+  const change = (next) => setS({ ...next });
+  // The first card nobody has opened beside the console yet.
+  const [tried, setTried] = useState([]);
+  function show(card, view = "household") {
+    card ||=
+      !s.sealed &&
+      (s.households.find((h) => !tried.includes(h.index)) || s.households[0]);
+    if (card) setTried((now) => [...now, card.index]);
+    setOpen(null);
+    setBeside({ card: card || null, view: card ? view : "report" });
+  }
   useEffect(() => {
-    if (!printing) return;
-    const after = () => setPrinting(false);
+    if (printing === null) return;
+    const after = () => setPrinting(null);
     window.addEventListener("afterprint", after);
     window.print();
     return () => window.removeEventListener("afterprint", after);
@@ -399,15 +607,34 @@ export default function Handout({ s, setS, onReset }) {
   async function finish() {
     if (
       confirm(
-        "Clear the private codes from this browser? Printed cards keep working. This browser can no longer link claims to names, and it cannot print or copy cards again unless you restore a backup.",
+        "Clear the private codes from this browser? Printed cards keep working. This browser can no longer link claims to names, and it cannot print, copy or replace cards again unless you restore a backup.",
       )
     )
-      setS({ ...(await seal(s)) });
+      change(await seal(s));
   }
   return (
     <>
-      <Dashboard s={s} />
-      <Cards s={s} onSeal={finish} onPrint={() => setPrinting(true)} />
+      <Dashboard
+        s={s}
+        data={data}
+        stale={stale}
+        onBeside={() => (beside ? setBeside(null) : show())}
+      />
+      <Controls s={s} data={data} onAction={setAction} />
+      <Cards
+        s={s}
+        closed={closed}
+        open={open}
+        setOpen={setOpen}
+        onSeal={finish}
+        onPrint={setPrinting}
+        onChange={change}
+        onBeside={show}
+        onAction={(kind, { index }) => {
+          setOpen(null);
+          setAction({ kind, index });
+        }}
+      />
       <div className="columns">
         <Visibility sealed={s.sealed} />
         <section className="panel">
@@ -436,7 +663,34 @@ export default function Handout({ s, setS, onReset }) {
           </button>
         </section>
       </div>
-      {printing && <PrintCards s={s} />}
+      {printing !== null && <PrintCards s={s} from={printing} />}
+      {action && data && (
+        <GuardianDialog
+          s={s}
+          data={data}
+          action={action}
+          onChange={change}
+          onClose={() => setAction(null)}
+          onShow={
+            s.sealed
+              ? null
+              : (name) => {
+                  setAction(null);
+                  if (name)
+                    setOpen(s.households.find((h) => h.name === name).index);
+                  else show();
+                }
+          }
+        />
+      )}
+      {beside && (
+        <Beside
+          s={s}
+          {...beside}
+          onView={(view) => setBeside({ ...beside, view })}
+          onClose={() => setBeside(null)}
+        />
+      )}
     </>
   );
 }

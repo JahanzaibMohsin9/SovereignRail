@@ -44,7 +44,7 @@ function Crowd({ count }) {
         <p>
           {level === 1
             ? "A small group is easier to guess. Ten or more households hide each claim better."
-            : `When someone claims, the public can only tell it was one of these ${count}.`}
+            : `When someone claims, the public can only tell it was one of these ${count.toLocaleString("en-US")}.`}
         </p>
       </div>
       <span className="meter">
@@ -138,6 +138,13 @@ function ImportList({ onLoad }) {
               "Household, National ID, Phone\nOkafor family, ID-0001041, +00 555-0141"
             }
             onChange={(e) => setText(e.target.value)}
+            onPaste={(e) => {
+              // Browsers freeze while typing thousands of rows into a box.
+              const pasted = e.clipboardData.getData("text/plain");
+              if (pasted.length < 20000 || text) return;
+              e.preventDefault();
+              load(pasted);
+            }}
           />
           <button className="outline" onClick={() => load(text)}>
             Import pasted list
@@ -255,7 +262,7 @@ export default function Households({
     : repeats.length
       ? `Resolve ${plural(repeats.length, "possible repeat")} above to continue.`
       : tooMany
-        ? `Shorten the list to ${MAX_HOUSEHOLDS} households to continue.`
+        ? `Shorten the list to ${MAX_HOUSEHOLDS.toLocaleString("en-US")} households to continue.`
         : tooMuch
           ? "Lower the voucher amount to continue."
           : "";
@@ -345,8 +352,8 @@ export default function Households({
           </div>
           {tooMany && (
             <p role="alert">
-              A program holds up to {MAX_HOUSEHOLDS} households. Split this list
-              into several programs.
+              A program holds up to {MAX_HOUSEHOLDS.toLocaleString("en-US")}{" "}
+              households. Split this list into several programs.
             </p>
           )}
           {!tooMany && tooMuch && (

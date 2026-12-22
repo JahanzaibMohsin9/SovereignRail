@@ -7,12 +7,12 @@ fs.mkdirSync("web/public", { recursive: true });
 const cargo = (args) =>
   execFileSync(
     "cargo",
-    ["build", "--locked", "--release", "-p", "zk-prover", ...args],
+    ["build", "--locked", "--profile", "prover", "-p", "zk-prover", ...args],
     { stdio: "inherit" },
   );
 cargo(["--lib", "--target", "wasm32-unknown-unknown"]);
 fs.copyFileSync(
-  "target/wasm32-unknown-unknown/release/zk_prover.wasm",
+  "target/wasm32-unknown-unknown/prover/zk_prover.wasm",
   "web/public/prover.wasm",
 );
 const dest = "web/public/parameters.bin";
@@ -27,7 +27,7 @@ if (digest() !== expected)
 // Fails if the circuit changed after the vault was deployed.
 cargo(["--bin", "zk-prover"]);
 execFileSync(
-  "target/release/zk-prover" + (process.platform === "win32" ? ".exe" : ""),
+  "target/prover/zk-prover" + (process.platform === "win32" ? ".exe" : ""),
   ["check", dest, "relayer/data/vk.json"],
   { stdio: "inherit" },
 );

@@ -13,7 +13,8 @@
     "test:unit": "node --test tests/roster.test.mjs tests/summary.test.mjs tests/card.test.mjs tests/backup.test.mjs",
     "test:smoke": "node tests/smoke.mjs",
     "test:live": "node tests/live.mjs",
-    "test:agency": "node tests/agency.mjs"
+    "test:agency": "node tests/agency.mjs",
+    "test:guardians": "node tests/guardians.mjs"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.2",

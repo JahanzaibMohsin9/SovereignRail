@@ -9,6 +9,8 @@ use soroban_sdk::{
 /// Domain separation context for CAP-87 FIPS 204 ML-DSA-87 treasury governance signatures.
 const PQC_CONTEXT: &[u8] = b"SovereignRail-v1";
 const BPS_DENOMINATOR: u32 = 10_000;
+/// Most cards one guardian approval can cancel, so the call stays within ledger limits.
+const MAX_CANCELLED_PER_CALL: u32 = 20;
 
 /// Bitmask constants for programmable merchant spending categories.
 pub const CAT_FOOD: u32 = 1 << 0;
@@ -48,6 +50,8 @@ pub enum VaultError {
     InvalidEpochProgression = 22,
     ZeroBalanceToClawback = 23,
     NonCanonicalNullifier = 24,
+    CardCancelled = 25,
+    InvalidCardList = 26,
 }
 
 #[contracttype]
@@ -105,6 +109,8 @@ pub struct Program {
     pub total_clawed_back: i128,
     pub claims_count: u64,
     pub redemptions_count: u64,
+    /// Cancellations across all rounds. A card cancelled in two rounds counts twice.
+    pub cancelled_count: u64,
     pub paused: bool,
     pub pqc_threshold: u32,
     pub pqc_signers: Vec<BytesN<2592>>,
@@ -144,6 +150,7 @@ enum DataKey {
     Merchant(Address),
     Voucher(u64, Address),
     Nullifier(u64, BytesN<32>),
+    Cancelled(u64, BytesN<32>),
 }
 
 // --- Structured Protocol Events (Zero-PII Audit Trail) ---
@@ -296,6 +303,7 @@ impl SovereignVault {
             total_clawed_back: 0,
             claims_count: 0,
             redemptions_count: 0,
+            cancelled_count: 0,
             paused: false,
             pqc_threshold,
             pqc_signers,
@@ -395,14 +403,16 @@ impl SovereignVault {
         }
 
         let key = DataKey::Merchant(merchant_addr.clone());
-        let is_new = !env.storage().persistent().has(&key);
+        let known: Option<Merchant> = env.storage().persistent().get(&key);
+        let is_new = known.is_none();
+        // Renaming a shop must not erase what it has been paid.
         let merchant = Merchant {
             address: merchant_addr,
             name,
             category,
             verified: true,
-            total_settled: 0,
-            tx_count: 0,
+            total_settled: known.as_ref().map_or(0, |m| m.total_settled),
+            tx_count: known.as_ref().map_or(0, |m| m.tx_count),
         };
         env.storage().persistent().set(&key, &merchant);
 
@@ -456,6 +466,9 @@ impl SovereignVault {
         let null_key = DataKey::Nullifier(program_id, nullifier.clone());
         if env.storage().persistent().has(&null_key) {
             return Err(VaultError::NullifierAlreadySpent);
+        }
+        if Self::is_card_cancelled(env.clone(), program_id, nullifier.clone()) {
+            return Err(VaultError::CardCancelled);
         }
 
         // Recompute public inputs deterministically on-chain so caller/relayer cannot tamper
@@ -667,6 +680,64 @@ impl SovereignVault {
         Ok(program.gov_nonce)
     }
 
+    /// CAP-87 Post-Quantum M-of-N ML-DSA-87 Governance: cancel lost or stolen cards.
+    ///
+    /// A card is named by the nullifier it would reveal when claiming, so this says
+    /// nothing about its household. The money stays in the pool for a replacement.
+    /// Nullifiers are per epoch: a card must be cancelled again for each new round,
+    /// which may be done before that round opens. Claimed cards cannot be cancelled.
+    pub fn pqc_revoke_nullifiers(
+        env: Env,
+        program_id: u64,
+        nullifiers: Vec<BytesN<32>>,
+        approvals: Vec<MlDsaApproval>,
+    ) -> Result<u64, VaultError> {
+        Self::ensure_initialized(&env)?;
+        let key = DataKey::Program(program_id);
+        let mut program: Program = env
+            .storage()
+            .persistent()
+            .get(&key)
+            .ok_or(VaultError::ProgramNotFound)?;
+
+        if nullifiers.is_empty() || nullifiers.len() > MAX_CANCELLED_PER_CALL {
+            return Err(VaultError::InvalidCardList);
+        }
+        let msg =
+            Self::build_pqc_revoke_message(&env, program_id, program.gov_nonce, &nullifiers);
+        let verified = Self::verify_pqc_multisig(&env, &program, &msg, &approvals)?;
+
+        for nullifier in nullifiers.iter() {
+            // An alias would be stored but never matched by a claim.
+            if Bn254Fr::from_bytes(nullifier.clone()).to_bytes() != nullifier {
+                return Err(VaultError::NonCanonicalNullifier);
+            }
+            if Self::is_nullifier_spent(env.clone(), program_id, nullifier.clone()) {
+                return Err(VaultError::NullifierAlreadySpent);
+            }
+            let cancelled = DataKey::Cancelled(program_id, nullifier);
+            if env.storage().persistent().has(&cancelled) {
+                return Err(VaultError::CardCancelled);
+            }
+            env.storage().persistent().set(&cancelled, &true);
+        }
+        program.cancelled_count += u64::from(nullifiers.len());
+        program.gov_nonce += 1;
+        env.storage().persistent().set(&key, &program);
+
+        Self::bump_pqc_stats(&env);
+        PqcGovernanceEvent {
+            program_id,
+            action: String::from_str(&env, "REVOKE_CARDS"),
+            gov_nonce: program.gov_nonce,
+            approvals_verified: verified,
+            timestamp: env.ledger().timestamp(),
+        }
+        .publish(&env);
+
+        Ok(program.gov_nonce)
+    }
+
     /// CAP-87 Post-Quantum M-of-N ML-DSA-87 Governance: Clawback unclaimed funds after expiry.
     pub fn pqc_clawback_expired(
         env: Env,
@@ -745,6 +816,13 @@ impl SovereignVault {
             .unwrap_or(false)
     }
 
+    pub fn is_card_cancelled(env: Env, program_id: u64, nullifier: BytesN<32>) -> bool {
+        env.storage()
+            .persistent()
+            .get(&DataKey::Cancelled(program_id, nullifier))
+            .unwrap_or(false)
+    }
+
     pub fn get_global_stats(env: Env) -> Result<GlobalStats, VaultError> {
         Self::ensure_initialized(&env)?;
         Ok(Self::load_stats(&env))
@@ -810,6 +888,20 @@ impl SovereignVault {
             program_id,
             p.gov_nonce,
             &to,
+        ))
+    }
+
+    pub fn preview_pqc_revoke_msg(
+        env: Env,
+        program_id: u64,
+        nullifiers: Vec<BytesN<32>>,
+    ) -> Result<Bytes, VaultError> {
+        let p = Self::get_program(env.clone(), program_id)?;
+        Ok(Self::build_pqc_revoke_message(
+            &env,
+            program_id,
+            p.gov_nonce,
+            &nullifiers,
         ))
     }
 
@@ -944,6 +1036,19 @@ impl SovereignVault {
     ) -> Bytes {
         let mut msg = Self::build_pqc_prefix(env, b"SET_PAUSED", program_id, gov_nonce);
         msg.push_back(if paused { 1 } else { 0 });
+        msg
+    }
+
+    fn build_pqc_revoke_message(
+        env: &Env,
+        program_id: u64,
+        gov_nonce: u64,
+        nullifiers: &Vec<BytesN<32>>,
+    ) -> Bytes {
+        let mut msg = Self::build_pqc_prefix(env, b"REVOKE_CARDS", program_id, gov_nonce);
+        for nullifier in nullifiers.iter() {
+            msg.extend_from_array(&nullifier.to_array());
+        }
         msg
     }
 

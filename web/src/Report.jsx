@@ -12,6 +12,7 @@ import {
   activity,
   explorer,
   merchants,
+  onActivity,
   receipt,
   restoreAgency,
   saveDetails,
@@ -25,6 +26,7 @@ import {
   cash,
   day,
   figure,
+  guardianActions,
   plural,
   policy,
   saveFile,
@@ -100,6 +102,16 @@ export default function Report({ id }) {
     [report, setReport] = useState(),
     [agency, setAgency] = useState(null),
     [error, setError] = useState("");
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const refresh = () => !document.hidden && setTick((n) => n + 1);
+    const timer = setInterval(refresh, 20000);
+    const stop = onActivity(id, refresh);
+    return () => {
+      clearInterval(timer);
+      stop();
+    };
+  }, [id]);
   useEffect(() => {
     (async () => {
       const [found, mine] = await Promise.all([
@@ -107,11 +119,11 @@ export default function Report({ id }) {
         restoreAgency().catch(() => null),
       ]);
       setData(found);
-      if (String(mine?.program) === String(id)) setAgency(mine);
+      if (!agency && String(mine?.program) === String(id)) setAgency(mine);
       const { events } = await activity(id, found.created);
       setReport(summarize(found, events));
-    })().catch((e) => setError(e.message));
-  }, [id]);
+    })().catch((e) => data || setError(e.message));
+  }, [id, tick]);
   if (error)
     return (
       <section className="sheet panel">
@@ -218,7 +230,9 @@ export default function Report({ id }) {
           <div>
             <strong>{count(data.claims)}</strong>
             <span>
-              of {plural(count(data.capacity), "household")} received a voucher
+              {data.epoch === "1"
+                ? `of ${plural(count(data.vouchers), "household")} received a voucher`
+                : `of ${plural(count(data.vouchers), "voucher")} claimed in ${data.epoch} rounds`}
             </span>
           </div>
           <div>
@@ -306,7 +320,12 @@ export default function Report({ id }) {
             </li>
             <li>
               <Check size={16} />
-              <span>Each claim card was accepted once at most.</span>
+              <span>
+                Each claim card was accepted at most once
+                {data.epoch === "1" ? "" : " per round"}.
+                {data.cancelled !== "0" &&
+                  ` ${plural(data.cancelled, "card cancellation")} recorded, counting each round.`}
+              </span>
             </li>
             <li className={report.complete ? "" : "warn"}>
               {report.complete ? (
@@ -330,6 +349,8 @@ export default function Report({ id }) {
                   rows checked before the vouchers were created,{" "}
                   {checks.removed} removed, {checks.kept} possible{" "}
                   {checks.kept === 1 ? "match" : "matches"} reviewed and kept.
+                  Spare cards were sealed with the list to replace lost ones.
+                  The pool only pays for the vouchers it was funded for.
                 </span>
               </li>
             )}
@@ -375,6 +396,23 @@ export default function Report({ id }) {
                 ))}
               </tbody>
             </table>
+          </section>
+        )}
+        {!!report.guardian.length && (
+          <section className="guarded">
+            <h3>Guardian actions</h3>
+            <Table
+              label="Guardian actions"
+              head={["Date", "Action", "Signatures", "Proof"]}
+              rows={report.guardian.map((e) => [
+                when(e.time),
+                guardianActions[e.action] || e.action,
+                `${e.approvals} of ${data.guardians}`,
+                <a href={tx(e.hash)} target="_blank" rel="noreferrer">
+                  {e.hash.slice(0, 8)} <ArrowUpRight size={13} />
+                </a>,
+              ])}
+            />
           </section>
         )}
         <section className="reading">

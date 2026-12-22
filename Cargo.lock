@@ -1428,6 +1428,7 @@ dependencies = [
 name = "passkey-account"
 version = "1.0.0"
 dependencies = [
+ "ed25519-dalek",
  "soroban-sdk",
 ]
 

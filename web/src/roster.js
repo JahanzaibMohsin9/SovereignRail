@@ -2,9 +2,10 @@
 // household's browser. Nothing in this file touches the network.
 import { Buffer } from "buffer";
 
-export const MAX_HOUSEHOLDS = 256;
-const MAX_LEVELS = 8;
-const VERSION = 1;
+export const MAX_LEVELS = 12;
+export const MAX_HOUSEHOLDS = 2 ** MAX_LEVELS;
+const VERSION = 2;
+const HEAD = 9;
 
 function splitRows(text) {
   const first = text.split(/\r?\n/, 1)[0];
@@ -193,29 +194,34 @@ export const credential = (seed) => ({
 
 // The part after # is never sent to a server.
 export function claimLink({ program, index, seed, siblings }) {
-  const head = Buffer.alloc(8);
+  const head = Buffer.alloc(HEAD);
   head[0] = VERSION;
   head.writeUIntBE(program, 1, 6);
-  head[7] = index;
+  head.writeUInt16BE(index, 7);
   const data = Buffer.concat([
     head,
     Buffer.from(seed, "hex"),
     ...siblings.map((s) => Buffer.from(s, "hex")),
   ]);
-  const text = data
+  return location.origin + "/?claim#" + url64(data);
+}
+const url64 = (data) =>
+  data
     .toString("base64")
     .replace(/\+/g, "-")
     .replace(/\//g, "_")
     .replace(/=+$/, "");
-  return location.origin + "/?claim#" + text;
-}
-
-export function readClaim(fragment) {
-  const text = fragment.replace(/^#/, "");
-  const data = /^[\w-]+$/.test(text)
+const fromUrl64 = (text) =>
+  /^[\w-]+$/.test(text)
     ? Buffer.from(text.replace(/-/g, "+").replace(/_/g, "/"), "base64")
     : Buffer.alloc(0);
-  const levels = (data.length - 24) / 32;
+
+export function readClaim(fragment) {
+  const data = fromUrl64(fragment.replace(/^#/, ""));
+  const start = HEAD + 16;
+  const levels = (data.length - start) / 32;
+  if (data[0] === 1 && data.length >= 24)
+    throw Error("This card belongs to an earlier version of the demo.");
   if (
     data[0] !== VERSION ||
     !Number.isInteger(levels) ||
@@ -225,12 +231,34 @@ export function readClaim(fragment) {
     throw Error("This claim link is incomplete. Scan the card again.");
   return {
     program: data.readUIntBE(1, 6),
-    index: data[7],
-    seed: data.subarray(8, 24).toString("hex"),
+    index: data.readUInt16BE(7),
+    seed: data.subarray(HEAD, start).toString("hex"),
     siblings: Array.from({ length: levels }, (_, i) =>
-      data.subarray(24 + i * 32, 56 + i * 32).toString("hex"),
+      data.subarray(start + i * 32, start + 32 + i * 32).toString("hex"),
     ),
   };
+}
+
+/** A spending pass: which voucher, and the seed of its own limited key. */
+export const passLink = ({ program, owner, seed }) =>
+  location.origin +
+  "/?pass#" +
+  url64(Buffer.from(JSON.stringify([program, owner, seed])));
+export function readPass(fragment) {
+  try {
+    const [program, owner, seed] = JSON.parse(
+      fromUrl64(fragment.replace(/^#/, "")).toString(),
+    );
+    if (
+      Number.isSafeInteger(program) &&
+      /^C[A-Z2-7]{55}$/.test(owner) &&
+      /^[0-9a-f]{64}$/.test(seed)
+    )
+      return { program, owner, seed };
+  } catch {
+    /* Reported below. */
+  }
+  throw Error("This pass link is incomplete. Ask for it again.");
 }
 
 /** Spreadsheet-safe CSV. A leading = + - @ would run as a formula. */

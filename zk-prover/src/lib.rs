@@ -28,8 +28,9 @@ mod browser;
 mod request;
 pub use request::{handle, Request};
 
-/// Depth of the eligibility Merkle tree (2^8 = 256 leaves per cohort; constant O(1) on-chain verify cost).
-pub const MERKLE_DEPTH: usize = 8;
+/// Depth of the eligibility Merkle tree (2^12 = 4,096 leaves). The on-chain cost
+/// of checking a proof does not depend on it.
+pub const MERKLE_DEPTH: usize = 12;
 
 /// Circomlib Poseidon rounds for two inputs (state width 3, x^5 S-box).
 const FULL_ROUNDS: usize = 8;
@@ -126,24 +127,36 @@ pub fn compute_recipient_hash(recipient_strkey: &str) -> Fr {
     Fr::from_be_bytes_mod_order(&h.finalize())
 }
 
-/// Compute a binary Merkle tree of fixed depth MERKLE_DEPTH and return (root, layers).
+/// Roots of empty subtrees, from a single empty leaf upwards.
+fn empty_subtrees() -> &'static [Fr; MERKLE_DEPTH] {
+    static EMPTY: OnceLock<[Fr; MERKLE_DEPTH]> = OnceLock::new();
+    EMPTY.get_or_init(|| {
+        let mut node = Fr::from(0u64);
+        std::array::from_fn(|_| {
+            let empty = node;
+            node = hash2(empty, empty);
+            empty
+        })
+    })
+}
+
+/// Merkle tree of fixed depth MERKLE_DEPTH as (root, layers). Layers hold only
+/// the occupied nodes, so the cost follows the list and not the tree's capacity.
 pub fn build_merkle_tree(leaves: &[Fr]) -> (Fr, Vec<Vec<Fr>>) {
-    let size = 1usize << MERKLE_DEPTH;
-    let zero_leaf = Fr::from(0u64);
-    let mut layer = vec![zero_leaf; size];
-    for (i, leaf) in leaves.iter().take(size).enumerate() {
-        layer[i] = *leaf;
+    assert!(
+        !leaves.is_empty() && leaves.len() <= 1 << MERKLE_DEPTH,
+        "between 1 and {} households",
+        1 << MERKLE_DEPTH
+    );
+    let mut layers = vec![leaves.to_vec()];
+    for empty in empty_subtrees() {
+        let next = layers[layers.len() - 1]
+            .chunks(2)
+            .map(|pair| hash2(pair[0], *pair.get(1).unwrap_or(empty)))
+            .collect();
+        layers.push(next);
     }
-    let mut layers = vec![layer.clone()];
-    for _ in 0..MERKLE_DEPTH {
-        let mut next = Vec::with_capacity(layer.len() / 2);
-        for chunk in layer.chunks(2) {
-            next.push(hash2(chunk[0], chunk[1]));
-        }
-        layers.push(next.clone());
-        layer = next;
-    }
-    (layer[0], layers)
+    (layers[MERKLE_DEPTH][0], layers)
 }
 
 /// Extract Merkle sibling path & direction bits for leaf `index`.
@@ -151,15 +164,11 @@ pub fn merkle_proof(
     layers: &[Vec<Fr>],
     index: usize,
 ) -> ([Fr; MERKLE_DEPTH], [bool; MERKLE_DEPTH]) {
-    let mut siblings = [Fr::from(0u64); MERKLE_DEPTH];
-    let mut is_right = [false; MERKLE_DEPTH];
-    let mut idx = index;
-    for lvl in 0..MERKLE_DEPTH {
-        let sibling_idx = idx ^ 1;
-        siblings[lvl] = layers[lvl][sibling_idx];
-        is_right[lvl] = (idx & 1) == 1;
-        idx >>= 1;
-    }
+    let siblings = std::array::from_fn(|level| {
+        let sibling = layers[level].get((index >> level) ^ 1);
+        *sibling.unwrap_or(&empty_subtrees()[level])
+    });
+    let is_right = std::array::from_fn(|level| index >> level & 1 == 1);
     (siblings, is_right)
 }
 
@@ -414,6 +423,9 @@ pub fn load_pk(path: &str) -> ProvingKey<Bn254> {
 }
 
 // --- FIPS 204 ML-DSA-87 Post-Quantum Governance Helpers ---
+
+/// Domain separation context. The vault checks signatures under the same one.
+pub const PQC_CONTEXT: &[u8] = b"SovereignRail-v1";
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct MlDsaKeypairJson {

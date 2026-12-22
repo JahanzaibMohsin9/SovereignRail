@@ -66,6 +66,8 @@ const templates = {
     ],
   },
 };
+// Two minutes is long enough to claim once, then watch the rest be returned.
+const period = (days) => (days ? days + " days" : "2 min test");
 const hasShop = (bit) => merchants.some((m) => m.category & bit);
 
 function total(amount, count) {
@@ -192,13 +194,13 @@ function Rules({ form, setForm, onNext }) {
       <div className="field">
         <span id="open-for">Claims stay open for</span>
         <div className="chips" role="group" aria-labelledby="open-for">
-          {[7, 30, 90].map((days) => (
+          {[0, 7, 30, 90].map((days) => (
             <button
               key={days}
               aria-pressed={form.days === days}
               onClick={() => set({ days })}
             >
-              {days} days
+              {period(days)}
             </button>
           ))}
         </div>
@@ -448,7 +450,7 @@ export default function Agency() {
             </div>
             <div className="row">
               <span>Claims open</span>
-              <b>{form.days} days</b>
+              <b>{period(form.days)}</b>
             </div>
             <p className="note">
               This is a practice run. The money is test money and has no value.
@@ -459,9 +461,10 @@ export default function Agency() {
                 faucet, stands in for your treasury and pays the network fees.
               </p>
               <p>
-                An emergency pause needs two of three ML-DSA-87 guardian
-                signatures. In this demo one operator holds all three keys. In
-                real use, separate organizations would.
+                Pausing, cancelling a card, opening a new round and returning
+                money each need two of three ML-DSA-87 guardian signatures. In
+                this demo your browser holds all three keys. In real use,
+                separate organizations would.
               </p>
             </Explain>
             {step === 0 && (

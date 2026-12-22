@@ -21,7 +21,6 @@ import {
   balance,
   merchants,
   explorer,
-  evidence,
 } from "./ledger";
 import {
   Approval,
@@ -37,27 +36,24 @@ import {
   confirmed,
   explain,
   figure,
+  guardianActions,
+  guardianRun,
   recordedRuns,
   short,
 } from "./ui";
 import Agency from "./Agency";
 import Household from "./Household";
 import Assist from "./Assist";
+import Pass from "./Pass";
 import Report from "./Report";
 
 const repo = "https://github.com/JahanzaibMohsin9/SovereignRail";
 const steps = ["Fund program", "Claim voucher", "Pay merchant", "Check totals"];
 function Replay() {
-  const log = Object.entries({
-    fund_program_1001_cap84_muxed: "Pool funded",
-    claim_voucher_zk_cap80_bn254: "Voucher claimed",
-    redeem_voucher_food_merchant: "Grocer paid",
-    pqc_pause_ml_dsa_87_2of3: "Guardian pause",
-    pqc_unpause_ml_dsa_87_2of3: "Guardian resume",
-  }).map(([step, label]) => {
-    const t = evidence.find((t) => t.step === step);
-    return { label, hash: t.txHash, ledger: t.ledger };
-  });
+  const actions = guardianRun.events
+    .filter((e) => e.kind === "guardian")
+    .reverse()
+    .map((e) => ({ ...e, label: guardianActions[e.action] }));
   const agency = agencyRun.receipt;
   return (
     <>
@@ -80,7 +76,7 @@ function Replay() {
         <History log={agencyRun.log} />
       </section>
       <section className="sheet panel">
-        <div className="eyebrow">SAVED EVIDENCE · DEC 21, 2026</div>
+        <div className="eyebrow">SAVED EVIDENCE · DEC 22, 2026</div>
         <h2>Two verified purchases</h2>
         <p>
           These Testnet runs used separate fee sponsors, browser proofs and
@@ -107,14 +103,28 @@ function Replay() {
         ))}
       </section>
       <section className="sheet panel">
-        <div className="eyebrow">DEPLOYMENT RUN · DEC 21, 2026</div>
-        <h2>Guardian approvals</h2>
+        <div className="eyebrow">GUARDIAN RUN · DEC 22, 2026</div>
+        <h2>Signed in the browser, checked by Stellar</h2>
         <p>
-          The deployment run used a native prover and funded classic checkout.
-          Two guardian signatures authorized each pause and resume. One operator
-          controlled the demonstration keys.
+          Each action below carried two ML-DSA-87 guardian signatures made in
+          the browser. A claim was refused while the program was paused, two
+          cancelled cards were refused, and one household claimed again in round
+          2 with its first card. One browser held all three demonstration keys.
         </p>
-        <History log={log} />
+        <Link href={"/?report=" + guardianRun.receipt.program}>
+          Open the donor report
+        </Link>
+        <History log={actions} />
+      </section>
+      <section className="sheet panel">
+        <div className="eyebrow">SPENDING PASS · DEC 22, 2026</div>
+        <h2>A helper paid, then lost access</h2>
+        <p>
+          A household shared a key limited to one shop, 15 XLM and two
+          purchases. The helper paid 10 XLM and was refused a further 6 XLM.
+          After the household cancelled the pass, it stopped working.
+        </p>
+        <History log={guardianRun.pass} />
       </section>
     </>
   );
@@ -476,13 +486,17 @@ function Walkthrough() {
 }
 export default function App() {
   const q = new URLSearchParams(location.search);
-  const pages = "receipt report replay agency claim voucher assist".split(" ");
+  const pages = "receipt report replay agency claim voucher assist pass".split(
+    " ",
+  );
   const page = pages.find((k) => q.has(k));
   const id = q.get("receipt") || q.get("report");
-  const household = page === "claim" || page === "voucher";
+  const household = ["claim", "voucher", "pass"].includes(page);
+  // Shown beside the agency console, which already has the menu.
+  const embedded = window.self !== window.top;
   return (
     <>
-      <header>
+      <header hidden={embedded}>
         <nav>
           <a href="/" className="logo">
             <span>
@@ -531,13 +545,15 @@ export default function App() {
           <Agency />
         ) : page === "assist" ? (
           <Assist />
+        ) : page === "pass" ? (
+          <Pass saved={q.get("pass")} />
         ) : household ? (
           <Household saved={q.get("voucher")} />
         ) : (
           <Walkthrough />
         )}
       </main>
-      <footer>
+      <footer hidden={embedded}>
         <span>
           Synthetic eligibility · Addresses, amounts and timing are public.
         </span>

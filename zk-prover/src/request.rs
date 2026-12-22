@@ -7,6 +7,21 @@ use super::*;
 pub enum Request {
     /// Agency: commit a household list to one root and hand out inclusion paths.
     Tree { credentials: Vec<Credential> },
+    /// Agency: the anonymous markers of several credentials in one round.
+    Markers {
+        credentials: Vec<Credential>,
+        program: u64,
+        epoch: u64,
+        denomination: u64,
+    },
+    /// Guardian: ML-DSA-87 public key of a 32-byte seed.
+    Guardian { seed: String },
+    /// Guardian: approve one vault message.
+    Sign {
+        seed: String,
+        message: String,
+        entropy: [u8; 32],
+    },
     /// Household: which root and claim marker does this credential belong to?
     Inspect(Claim),
     /// Household: prove eligibility for one recipient address.
@@ -57,6 +72,11 @@ pub struct Inspection {
     pub nullifier: String,
 }
 
+fn seed_from_hex(seed: &str) -> [u8; 32] {
+    let seed = hex::decode(seed).expect("seed hex");
+    seed.try_into().expect("a 32-byte seed")
+}
+
 fn to_hex(v: &Fr) -> String {
     hex::encode(fr_to_be_bytes(v))
 }
@@ -72,19 +92,17 @@ impl Claim {
         assert!(self.siblings.len() <= MERKLE_DEPTH, "path too long");
         let (secret, salt) = self.credential.parts();
         let mut siblings = [Fr::from(0u64); MERKLE_DEPTH];
-        let mut empty = Fr::from(0u64);
         let mut node = compute_leaf(secret, salt);
         for (level, slot) in siblings.iter_mut().enumerate() {
             *slot = match self.siblings.get(level) {
                 Some(s) => Fr::from_be_bytes_mod_order(&hex::decode(s).expect("path hex")),
-                None => empty,
+                None => empty_subtrees()[level],
             };
             node = if self.index >> level & 1 == 1 {
                 hash2(*slot, node)
             } else {
                 hash2(node, *slot)
             };
-            empty = hash2(empty, empty);
         }
         let epoch = compute_program_epoch_hash(self.program, self.epoch, self.denomination.into());
         EligibilityCircuit {
@@ -103,10 +121,6 @@ impl Claim {
 pub fn handle(req: Request, params: &[u8]) -> Vec<u8> {
     match req {
         Request::Tree { credentials } => {
-            assert!(
-                !credentials.is_empty() && credentials.len() <= 1 << MERKLE_DEPTH,
-                "between 1 and 256 households"
-            );
             let leaves: Vec<_> = credentials
                 .iter()
                 .map(|c| {
@@ -127,6 +141,35 @@ pub fn handle(req: Request, params: &[u8]) -> Vec<u8> {
                 paths,
             })
         }
+        Request::Markers {
+            credentials,
+            program,
+            epoch,
+            denomination,
+        } => {
+            let round = compute_program_epoch_hash(program, epoch, denomination.into());
+            let markers: Vec<_> = credentials
+                .iter()
+                .map(|c| to_hex(&compute_nullifier(c.parts().0, round)))
+                .collect();
+            serde_json::to_vec(&markers)
+        }
+        Request::Guardian { seed } => {
+            let (public, _) = ml_dsa_87::KG::keygen_from_seed(&seed_from_hex(&seed));
+            serde_json::to_vec(&hex::encode(public.into_bytes()))
+        }
+        Request::Sign {
+            seed,
+            message,
+            entropy,
+        } => {
+            let (_, secret) = ml_dsa_87::KG::keygen_from_seed(&seed_from_hex(&seed));
+            let message = hex::decode(message).expect("message hex");
+            let signature = secret
+                .try_sign_with_seed(&entropy, &message, PQC_CONTEXT)
+                .expect("ML-DSA-87 signature");
+            serde_json::to_vec(&hex::encode(signature))
+        }
         Request::Inspect(claim) => {
             let c = claim.circuit("");
             serde_json::to_vec(&Inspection {
@@ -139,8 +182,10 @@ pub fn handle(req: Request, params: &[u8]) -> Vec<u8> {
             recipient,
             entropy,
         } => {
-            let pk =
-                ProvingKey::<Bn254>::deserialize_uncompressed(params).expect("proving parameters");
+            // Checking every curve point takes longer than the proof itself. The
+            // caller has already matched the file's SHA-256 with the deployment's.
+            let pk = ProvingKey::<Bn254>::deserialize_uncompressed_unchecked(params)
+                .expect("proving parameters");
             let c = claim.circuit(&recipient);
             let proof = prove_eligibility(&pk, c.clone(), entropy);
             serde_json::to_vec(&SorobanProofJson {
@@ -179,7 +224,7 @@ mod test {
 
     #[test]
     fn every_household_reaches_the_published_root() {
-        for (n, levels) in [(1, 0), (2, 1), (5, 3), (12, 4), (256, 8)] {
+        for (n, levels) in [(1, 0), (2, 1), (5, 3), (12, 4), (256, 8), (300, 9)] {
             let t = tree(n);
             assert_eq!(t.paths.len(), n);
             let mut markers = std::collections::BTreeSet::new();
@@ -191,6 +236,38 @@ mod test {
             }
             assert_eq!(markers.len(), n.min(3));
         }
+    }
+
+    #[test]
+    fn markers_match_the_ones_claims_reveal() {
+        let t = tree(5);
+        let req = serde_json::json!({
+            "op": "markers", "program": 7, "epoch": 1, "denomination": 500,
+            "credentials": [{ "secret": "s3", "salt": "t3" }, { "secret": "s1", "salt": "t1" }],
+        });
+        let markers: Vec<String> =
+            serde_json::from_slice(&handle(serde_json::from_value(req).unwrap(), &[])).unwrap();
+        assert_eq!(markers[0], inspect(3, &t.paths[3]).nullifier);
+        assert_eq!(markers[1], inspect(1, &t.paths[1]).nullifier);
+    }
+
+    #[test]
+    fn a_guardian_seed_signs_for_its_public_key() {
+        let ask = |req| -> String {
+            serde_json::from_slice(&handle(serde_json::from_value(req).unwrap(), &[])).unwrap()
+        };
+        let seed = "07".repeat(32);
+        let public = ask(serde_json::json!({ "op": "guardian", "seed": seed }));
+        let sign = |entropy: u8| {
+            ask(serde_json::json!({
+                "op": "sign", "seed": seed, "message": "c0ffee", "entropy": vec![entropy; 32],
+            }))
+        };
+        let signature = sign(1);
+        assert_ne!(signature, sign(2));
+        let check = |m: &[u8]| ml_dsa_87_verify_local(&public, m, &signature, PQC_CONTEXT);
+        assert!(check(&[0xc0, 0xff, 0xee]));
+        assert!(!check(&[0xc0, 0xff, 0xef]));
     }
 
     #[test]

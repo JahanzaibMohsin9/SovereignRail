@@ -33,6 +33,10 @@ import {
 } from "./ui";
 
 const problems = {
+  cancelled: [
+    "This card was cancelled.",
+    "It was reported lost, so it cannot be used. Do not take payment from it. The household needs their new card.",
+  ],
   elsewhere: [
     "This voucher moved to a phone.",
     "The household claimed it on their own phone, so they need to pay from there.",

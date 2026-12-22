@@ -3,10 +3,12 @@ import assert from "node:assert/strict";
 import {
   SAMPLE,
   claimLink,
+  passLink,
   damagedId,
   findRepeats,
   parseRoster,
   readClaim,
+  readPass,
   toCsv,
 } from "../src/roster.js";
 globalThis.location = { origin: "https://demo.example" };
@@ -152,9 +154,9 @@ test("the sample holds one repeat and one shared phone", () => {
 test("claim links round trip and keep the credential after the #", () => {
   const claim = {
     program: 2 ** 48 - 1,
-    index: 255,
+    index: 4095,
     seed: "ab".repeat(16),
-    siblings: Array.from({ length: 8 }, (_, i) => String(i).repeat(64)),
+    siblings: Array.from({ length: 12 }, (_, i) => i.toString(16).repeat(64)),
   };
   const url = new URL(claimLink(claim));
   assert.equal(url.pathname + url.search, "/?claim");
@@ -175,4 +177,16 @@ test("claim links round trip and keep the credential after the #", () => {
 
 test("exports cannot run as spreadsheet formulas", () => {
   assert.match(toCsv([["=HYPERLINK(1)", 'a"b']]), /"'=HYPERLINK\(1\)","a""b"/);
+});
+
+test("spending pass links round trip and claim cards are not passes", () => {
+  const pass = {
+    program: 42,
+    owner: "C" + "A".repeat(55),
+    seed: "ab".repeat(32),
+  };
+  const { hash } = new URL(passLink(pass));
+  assert.deepEqual(readPass(hash), pass);
+  assert.throws(() => readPass(hash.slice(0, -4)));
+  assert.throws(() => readClaim(hash));
 });

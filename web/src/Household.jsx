@@ -5,18 +5,23 @@ import {
   Fingerprint,
   KeyRound,
   LoaderCircle,
+  RotateCw,
   ShieldCheck,
   TicketX,
 } from "lucide-react";
 import {
   acceptClaim,
   balance,
+  claimDue,
   merchants,
+  nextRound,
   openClaim,
   pay,
+  receipt,
   redeemClaim,
   restoreVoucher,
 } from "./ledger";
+import { Passes } from "./Pass";
 import { readClaim } from "./roster";
 import {
   Approval,
@@ -38,6 +43,10 @@ const problems = {
     "This card was already used.",
     "Each card works once. If you did not claim it, contact the agency that gave you the card.",
   ],
+  cancelled: [
+    "This card was cancelled.",
+    "The agency cancelled it because it was reported lost. Ask them for your new card.",
+  ],
   paused: [
     "Claims are paused.",
     "The agency has paused this program. Keep your card and try again later.",
@@ -57,7 +66,7 @@ const stages = [
   ["Proving", "Proving you are eligible"],
   ["Verifying", "Claiming on Stellar"],
 ];
-const hasClaimed = (s) => !!s?.log.some((t) => t.label === "Claim");
+const hasClaimed = (s) => !!s?.log.some((t) => /claim$/i.test(t.label));
 
 export default function Household({ saved }) {
   const [offer, setOffer] = useState(),
@@ -67,11 +76,18 @@ export default function Household({ saved }) {
     [busy, setBusy] = useState(""),
     [msg, setMsg] = useState(null),
     [left, setLeft] = useState(null),
+    [round, setRound] = useState(0),
     [shop, setShop] = useState(0),
     [amount, setAmount] = useState("");
   async function sync(session) {
     setS({ ...session, log: [...session.log] });
-    if (hasClaimed(session)) setLeft(await balance(session));
+    if (!hasClaimed(session)) return;
+    const [money, { epoch }] = await Promise.all([
+      balance(session),
+      receipt(session.program),
+    ]);
+    setLeft(money);
+    setRound(Number(epoch));
   }
   // Once the session is saved, the address no longer needs the credential.
   const settle = (session) =>
@@ -101,8 +117,13 @@ export default function Household({ saved }) {
       const [program, index] = saved
         ? saved.split("-").map(Number)
         : [link.program, link.index];
-      const session = await restoreVoucher(program, index);
+      let session = await restoreVoucher(program, index);
       if (session) {
+        // The same card opens a new round for a voucher that is saved here.
+        const found =
+          link && !session.pending && (await openClaim(link).catch(() => null));
+        if (found && !found.problem && found.session.epoch > session.epoch)
+          session = await nextRound(session, found.session);
         settle(session);
         setPasskey(!!session.identity.id);
         prefill(session);
@@ -156,7 +177,8 @@ export default function Household({ saved }) {
         <p role="status">Reading the program from Stellar Testnet…</p>
       </section>
     );
-  const done = hasClaimed(s);
+  const again = hasClaimed(s) && claimDue(s);
+  const done = hasClaimed(s) && !again;
   const problem = !s && problems[offer.problem];
   const purpose = sentence(policy(v.allowed));
   return (
@@ -182,7 +204,9 @@ export default function Household({ saved }) {
           </>
         ) : !done ? (
           <>
-            <h1>Your voucher is ready.</h1>
+            <h1>
+              {again ? `Round ${s.epoch} is open.` : "Your voucher is ready."}
+            </h1>
             <p>
               Claim it on this device, then pay at any approved shop. Claims
               close {day(v.expires)}.
@@ -198,7 +222,11 @@ export default function Household({ saved }) {
                   </fieldset>
                 )}
                 <button className="primary wide" onClick={() => run("claim")}>
-                  {s ? "Continue claiming" : "Claim privately"}
+                  {again
+                    ? `Claim round ${s.epoch}`
+                    : s
+                      ? "Continue claiming"
+                      : "Claim privately"}
                   <ArrowRight size={18} />
                 </button>
               </>
@@ -226,6 +254,15 @@ export default function Household({ saved }) {
         ) : (
           <>
             <h1>{left === 0 ? "All spent." : "Spend your voucher."}</h1>
+            {round > s.epoch && (
+              <div className="info">
+                <RotateCw />
+                <div>
+                  <b>Round {round} is open</b>
+                  <p>Scan your card again to claim your next voucher.</p>
+                </div>
+              </div>
+            )}
             <p>
               {left === 0
                 ? "Your voucher has been used in full."
@@ -260,6 +297,9 @@ export default function Household({ saved }) {
         )}
         <Notice busy={done ? busy : ""} msg={msg} />
       </section>
+      {done && left !== null && (
+        <Passes s={s} left={left} allowed={v.allowed} onDone={sync} />
+      )}
       {done && (
         <section className="panel context">
           <h3>

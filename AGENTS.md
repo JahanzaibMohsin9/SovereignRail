@@ -3,11 +3,11 @@
 Quick operational reference for developers, hackathon judges, and automated agents inspecting **SovereignRail**.
 
 ## Repository Map
-- `contracts/sovereign-vault/` — Soroban Protocol 30 (`soroban-sdk 30.1.0`) vault implementing CAP-80 BN254 Groth16 verification, CAP-84 `MuxedAddress` (`W...`) program funding, CAP-87 M-of-N FIPS 204 ML-DSA-87 governance, CAP-82 `U256` checked utilization math, fixed-denomination zero-XLM claims, and category-restricted merchant redemptions.
-- `contracts/passkey-account/` — Custom Soroban Smart Account (`CustomAccountInterface`) with WebAuthn `secp256r1` passkey auth and bounded delegated session keys (CAP-71-01/02).
-- `zk-prover/` — Rust BN254 Groth16 Poseidon Merkle eligibility prover (`ark-bn254`, `ark-groth16`) and FIPS 204 ML-DSA-87 guardian signer (`fips204`).
+- `contracts/sovereign-vault/` — Soroban Protocol 30 (`soroban-sdk 30.1.0`) vault implementing CAP-80 BN254 Groth16 verification, CAP-84 `MuxedAddress` (`W...`) program funding, CAP-87 M-of-N FIPS 204 ML-DSA-87 governance, CAP-82 `U256` checked utilization math, fixed-denomination zero-XLM claims, guardian-approved card cancellation (`pqc_revoke_nullifiers`), and category-restricted merchant redemptions.
+- `contracts/passkey-account/` — Custom Soroban Smart Account (`CustomAccountInterface`) with WebAuthn `secp256r1` passkey auth and delegated Ed25519 session keys (CAP-71-01/02) bounded by program, shop, amount, purchase count and deadline.
+- `zk-prover/` — Rust BN254 Groth16 Poseidon Merkle eligibility prover (`ark-bn254`, `ark-groth16`, depth 12 for 4,096 households) and FIPS 204 ML-DSA-87 guardian signer (`fips204`). The browser runs both as WebAssembly, built with the `prover` profile.
 - `relayer/` — Optional read-only loopback API, local governance CLI and Testnet deployment tools.
-- `web/` — Standalone React 19 + Vite judge walkthrough with browser proving, sponsored XLM and USDC checkout, public donor receipts, and an agency console (`/?agency`) that turns a household list into private claim cards with encrypted backups, assisted checkout for printed cards (`/?assist`) and a printable donor report (`/?report=ID`).
+- `web/` — Standalone React 19 + Vite judge walkthrough with browser proving, sponsored XLM and USDC checkout, public donor receipts, and an agency console (`/?agency`) that turns a household list into private claim cards with encrypted backups, assisted checkout for printed cards (`/?assist`) a printable donor report (`/?report=ID`), browser-signed guardian controls, spending passes (`/?pass`) and a side-by-side view of the household, shop and donor pages.
 - `deployment.testnet.json` — Public manifest of live Stellar Testnet Contract IDs, `W...` muxed addresses, and verified transaction hashes.
 
 ## Verification Commands
@@ -31,6 +31,7 @@ npm run dev --prefix web
 # In another terminal, with Chrome installed
 npm run test:live --prefix web
 npm run test:agency --prefix web
+npm run test:guardians --prefix web   # or add -- guardians | expiry | beside | scale
 ```
 
 ## Security & Scope Notes

@@ -4,8 +4,8 @@
 
 The static app talks directly to Stellar Testnet. It implements fee sponsorship using a fresh, disposable sponsor for each browser session. The issuer, sponsor and recipient are simulated roles on one device. No shared server has access to a recipient key, a proving witness or the operator's treasury in this flow.
 
-1. **Enrollment.** The browser creates a random synthetic credential and a fresh program identifier. A 256-leaf tree has one enrolled household in this walkthrough. The [agency console](#agency-console) enrolls a whole list. The [worker](../web/src/proof.worker.js) calls the [Rust prover](../zk-prover/src/browser.rs) with local entropy. The private values are removed from the persisted session once the proof has been built. This is a demonstration of the claim protocol. A real issuer must vet people, prevent duplicate enrollment and securely deliver individual paths.
-2. **Account and sponsor.** Friendbot funds the separate sponsor. The sponsor deploys an [account](../contracts/passkey-account/src/lib.rs) whose constructor sets the P-256 public key, vault, origin and RP ID hash. The recipient smart account needs no XLM. Browser-key mode uses a non-exportable WebCrypto signing key. Passkey mode checks the WebAuthn assertion including the challenge, relying party, origin, user presence and verification flags. It expects the standard limited-verification JSON prefix. These are separate account modes. Delegated keys have expiry, use count and vault checkout restrictions.
+1. **Enrollment.** The browser creates a random synthetic credential and a fresh program identifier. A 4,096-leaf tree has one enrolled household in this walkthrough. The [agency console](#agency-console) enrolls a whole list. The [worker](../web/src/proof.worker.js) calls the [Rust prover](../zk-prover/src/browser.rs) with local entropy. The private values are removed from the persisted session once the proof has been built. This is a demonstration of the claim protocol. A real issuer must vet people, prevent duplicate enrollment and securely deliver individual paths.
+2. **Account and sponsor.** Friendbot funds the separate sponsor. The sponsor deploys an [account](../contracts/passkey-account/src/lib.rs) whose constructor sets the P-256 public key, vault, origin and RP ID hash. The recipient smart account needs no XLM. Browser-key mode uses a non-exportable WebCrypto signing key. Passkey mode checks the WebAuthn assertion including the challenge, relying party, origin, user presence and verification flags. It expects the standard limited-verification JSON prefix. These are separate account modes. Delegated keys are described under [spending passes](#spending-passes).
 3. **Funding.** The [browser client](../web/src/ledger.js) creates a program in the [vault](../contracts/sovereign-vault/src/lib.rs). It uses the CAP-84 muxed contract address with an explicit `fund_program_muxed` invocation. A transfer alone does not credit a program. The USDC path adds a trustline and performs a strict-receive payment for five test dollars at a maximum of 50 test XLM. The [Testnet issuer](https://developers.stellar.org/docs/build/agentic-payments/x402/quickstart-guide) is pinned. Programs use a single asset. Never combine raw XLM and USDC global totals into a monetary amount.
 4. **Claim.** Soroban verifies a BN254 Groth16 proof with the root, nullifier, program/epoch/denomination hash and recipient hash as public inputs. A spent nullifier stops repeat claims per credential and epoch. The vault accepts only the reduced 32-byte encoding of a nullifier, because larger encodings of the same field element would verify too. Merkle nodes and nullifiers use circom-compatible Poseidon. The vault credits a fixed voucher. Proof generation timing is distinct from network confirmation.
 5. **Checkout.** A simulation checks the requested amount and merchant category. A rejection at this stage consumes no fee and has no transaction hash. For an eligible payment the client checks the invocation, obtains recipient authorization, simulates the signed entry in enforcement mode and sends the sponsored transaction. The merchant receives the program asset directly. A ledger confirmation precedes the success message.
@@ -13,7 +13,7 @@ The static app talks directly to Stellar Testnet. It implements fee sponsorship 
 
 ## Agency console
 
-`/?agency` runs the same contract calls for a list of up to 256 households. It needs no contract change, because the vault stores only a Merkle root.
+`/?agency` runs the same contract calls for a list of up to 4,096 households. The vault stores one Merkle root, whatever the size of the list.
 
 1. **Import.** [`roster.js`](../web/src/roster.js) parses the list in the browser and looks for repeats. An equal ID number counts as a repeat however it is punctuated, in Latin, Arabic-Indic or Persian digits. National, refugee, passport and similar ID columns are recognized by heading. Without headings, values with six or more digits are treated as IDs unless they look like a phone number or a date. Shared phones, equal references and similar spellings are hints. Two rows with different ID numbers are never matched on name alone. A person resolves every match, so nobody is dropped automatically. Numbers that Excel has shortened to `1.04E+11` are reported and not compared. ID and phone numbers are not stored.
 2. **Commit.** Each household gets a random 128-bit seed. The [prover](../zk-prover/src/request.rs) derives a secret and salt from it, builds the Poseidon tree and returns one path per household. Only the root is sent to Stellar.
@@ -30,18 +30,59 @@ This trades security for access. When a household claims on its own phone, a new
 
 Each transaction hash is saved before the transaction is sent, so publishing and claiming both resume after a closed tab.
 
+### Guardian controls
+
+Publishing a program creates three ML-DSA-87 (FIPS 204) key pairs in the browser. The vault stores the public keys and a threshold of two. For each action, [`governance.js`](../web/src/governance.js) builds the message locally from the vault address, program, action, arguments and governance counter. The [prover](../zk-prover/src/request.rs) signs it in WebAssembly, and the vault rebuilds the message and checks each signature with the CAP-87 host function. The counter rises after every action, so a signature works once.
+
+| Action | Vault function | Effect |
+| --- | --- | --- |
+| Pause, resume | `pqc_set_paused` | Stops or allows claims and payments |
+| New round | `pqc_update_root` | Raises the epoch, so each credential has one new nullifier |
+| Cancel cards | `pqc_revoke_nullifiers` | Marks up to 20 nullifiers as cancelled per call |
+| Return money | `pqc_clawback_expired` | Sends unclaimed money to the treasury after expiry |
+
+In this demo one browser holds all three keys. That shows the cryptography and the contract rules. It does not show independent custody, which needs three organizations with a key each.
+
+### Cancelled cards and spares
+
+Changing a leaf would change the path of other households and spoil their printed cards. Each program therefore commits a few sealed spare cards with the list: one per 20 households, at least three, as long as the tree has room. A full list of 4,096 has none.
+
+Replacing a card has two parts. The guardians cancel the lost card's nullifier, and the agency hands out a spare. The root stays the same, and a replacement looks like any other claim. The pool pays only for the vouchers it was funded for, so a spare adds no money. A donor sees every cancellation in the report but has to trust the agency's count of spares.
+
+A nullifier belongs to one round. Before the next round opens, the console cancels lost cards for that round too. If the vault records cancellations that this browser does not know about, for example after restoring an old backup, it refuses to open the round.
+
+Cancelling works until a card is claimed. It cannot recover money already claimed by a finder.
+
+### Spending passes
+
+A household can share a bounded Ed25519 key with someone who shops for them. [`grant_session_key`](../contracts/passkey-account/src/lib.rs) stores the program, one shop, a total amount, a purchase count and a deadline in the household's own account contract. `__check_auth` enforces all five on each payment and refuses any other call. `revoke_session_key` ends the pass at once. The key travels after the `#` in a link, so anyone holding that link can use the pass within its limits.
+
+### Side-by-side view
+
+The console can show the household, shop and donor pages in frames beside the dashboard. They are the same pages at the same addresses, with the same Testnet transactions. The hosting policy allows framing by the site itself only.
+
+### Tree size
+
+A deeper tree makes proving slower and the public parameters larger. On-chain verification costs the same at every depth. Measured in desktop Chrome, median of several runs:
+
+| Depth | Households | Proof | Parameters (compressed) |
+| --- | --- | --- | --- |
+| 12 | 4,096 | 1.2 s | 1,143 KB |
+| 16 | 65,536 | 1.7 s | 1,657 KB |
+
+Depth 12 was chosen because each phone downloads the parameters before its first claim, and 65,536 names would strain one browser tab. A larger program can be split. With the processor slowed four times, depth 12 took 4.7 s. The previous 256-leaf circuit took 2.3 s. The faster time comes from a speed-optimized `prover` build profile and from skipping point checks on a parameter file whose SHA-256 is verified first.
+
 ## Privacy and limitations
 
 - In the agency console, donors and the public see that some enrolled household claimed. They do not see which one. The agency is different: it creates the private voucher codes, so it can compute each household's marker until it clears them, and so can anyone holding a copy of a card, the CSV or an opened backup. A design where households create their own secrets at enrollment would remove this.
 - Small lists, claim timing and a known wallet address can still identify a household. The console's privacy meter only reflects the size of the list: weak below ten households, good from ten, strong from fifty. It is a prompt to think and not a guarantee.
-- A claim card is a bearer credential. The agency can print it again until it clears the private codes, but the lost copy keeps working and the first to use it wins. Cancelling a lost card would need a new vault function. The household list and cards live in one browser profile, unencrypted. **Save backup** exports them, with the disposable sponsor key, as a file encrypted with AES-256-GCM under a password (PBKDF2-SHA-256, 600,000 rounds). A forgotten password cannot be recovered. Anyone with the file and password can spend unclaimed cards.
-
+- A claim card is a bearer credential. The agency can print it again until it clears the private codes. A lost card keeps working until two guardians [cancel it](#cancelled-cards-and-spares), and whoever claims first gets the voucher. The household list and cards live in one browser profile, unencrypted. **Save backup** exports them, with the disposable sponsor and guardian keys, as a file encrypted with AES-256-GCM under a password (PBKDF2-SHA-256, 600,000 rounds). A forgotten password cannot be recovered. Anyone with the file and password can spend unclaimed cards and sign as the guardians.
 - The public ledger exposes addresses, amounts, timestamps, program identifiers and claim markers. A single household in a demonstration pool is readily linkable. The protocol avoids submitting the underlying household registry. It does not hide payment metadata or guarantee anonymity.
 - The browser stores one Testnet session in IndexedDB, including the disposable sponsor key. A reload can recover it. Clearing browser data or starting another session can permanently lose access. Other tabs on the same origin share that session. Use separate browser profiles for independent demos.
 - One operator generates the Groth16 parameters from system randomness that is never saved. Anyone holding that randomness could forge proofs, so this still trusts the operator. It cannot be reproduced, so the public parameters are committed with each deployment. Before real use, run a multi-party ceremony and use independently audited contracts, enrollment, key custody and setup before considering a real deployment.
-- The first Testnet vault (`CCAAII6G…NBEH`) accepted altered nullifiers and forgeable eligibility proofs. It is superseded. The current vault rejects altered nullifiers, and its circuit replaces the reversible hash and published setup seed.
-- Shelter, education and wellness are valid categories in the vault, but this deployment has registered shops only for food, medicine, software and travel. The app shows the first shop as "Fresh Grocer". Its registered name in the vault is longer, as the deployment manifest records.
-- This implementation tracks ledger time in seconds. Only unclaimed funds are eligible for the expiry clawback. The operator demonstrates the 2-of-3 ML-DSA-87 policy with locally held keys. Independent organizational custody remains future work.
+- The first Testnet vault (`CCAAII6G…NBEH`) accepted altered nullifiers and forgeable eligibility proofs. It is superseded. Later vaults reject altered nullifiers, and their circuit replaces the reversible hash and published setup seed. The current vault adds card cancellation and the deeper tree.
+- Shelter, education and wellness are valid categories in the vault, but this deployment has registered shops only for food, medicine, software and travel.
+- This implementation tracks ledger time in seconds. Only unclaimed funds are eligible for the expiry clawback. The guardian keys of a demo program sit in one browser. Independent organizational custody remains future work.
 - The program creator and merchant registry are distinct roles. Any Testnet user can make a demo program. A receipt confirms recorded contract activity and does not authenticate the organizer or certify that goods changed hands.
 - The current Testnet can reset and persistent data can expire. The static evidence tab includes dated results and the recording. A real rollout needs lifecycle management, issuer authentication, audits and field testing.
 

@@ -16,12 +16,26 @@ const session = {
   log: [{ label: "Funding", hash: "ab", ledger: 1, ms: 5 }],
   households: [
     {
+      index: 3,
       name: "Okafor family",
       ref: "HH-1",
       seed: "ab".repeat(16),
       siblings: ["cd".repeat(32)],
     },
   ],
+  spares: [{ index: 9, seed: "ef".repeat(16), siblings: [] }],
+  cancelled: [{ name: "Okafor family", seed: "12".repeat(16) }],
+  cancelCount: 1,
+  epoch: 2,
+  guardians: [
+    "Relief agency",
+    "Independent auditor",
+    "Donor representative",
+  ].map((role, i) => ({
+    role,
+    seed: String(i).repeat(64),
+    key: String(i).repeat(5184),
+  })),
 };
 const password = "correct horse";
 
@@ -33,7 +47,14 @@ test("a backup restores the same program", async () => {
 
 test("the file shows no names, codes or keys", async () => {
   const file = await sealBackup(session, vault, password);
-  for (const word of ["Okafor", "HH-1", "Riverside", "SPONSOR", "abababab"])
+  for (const word of [
+    "Okafor",
+    "HH-1",
+    "Riverside",
+    "SPONSOR",
+    "abababab",
+    "auditor",
+  ])
     assert(!file.includes(word), word);
 });
 
@@ -53,10 +74,13 @@ test("wrong passwords, altered files and other vaults are refused", async () => 
     /Wrong password/,
   );
   await assert.rejects(sealBackup(session, vault, "short"), /at least 8/);
-  const broken = await sealBackup(
-    { ...session, program: "x" },
-    vault,
-    password,
-  );
-  await assert.rejects(openBackup(broken, vault, password), /incomplete/);
+  for (const change of [
+    { program: "x" },
+    { spares: undefined },
+    { guardians: session.guardians.slice(1) },
+    { households: [{ ...session.households[0], index: 4096 }] },
+  ]) {
+    const broken = await sealBackup({ ...session, ...change }, vault, password);
+    await assert.rejects(openBackup(broken, vault, password), /incomplete/);
+  }
 });

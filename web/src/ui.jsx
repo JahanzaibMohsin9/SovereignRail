@@ -21,6 +21,7 @@ import {
 import xlmRun from "./xlm-run.json";
 import usdcRun from "./usdc-run.json";
 import agencyRun from "./agency-run.json";
+import guardianRun from "./guardian-run.json";
 import {
   Refusal,
   activity,
@@ -31,7 +32,7 @@ import {
 } from "./ledger";
 
 export const recordedRuns = [xlmRun, usdcRun];
-export { agencyRun };
+export { agencyRun, guardianRun };
 export const short = (s) => s.slice(0, 6) + "…" + s.slice(-5);
 export function show(n) {
   if (!/^\d+(\.\d*)?$/.test(String(n))) return "—";
@@ -50,7 +51,7 @@ export function figure(n, asset) {
 }
 export const cash = (n, asset) => figure(n, asset) + " " + asset;
 export const plural = (n, word) =>
-  `${n} ${word}${String(n) === "1" ? "" : "s"}`;
+  `${n.toLocaleString("en-US")} ${word}${String(n) === "1" ? "" : "s"}`;
 export const tx = (hash) => explorer + "/tx/" + hash;
 const categories = [
   "Food",
@@ -71,6 +72,14 @@ export function sentence(words) {
     .replace(/, (?=[^,]*$)/, " & ");
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
+/** What the vault records when guardians act. */
+export const guardianActions = {
+  PAUSE: "Program paused",
+  UNPAUSE: "Program resumed",
+  UPDATE_ROOT: "New round opened",
+  REVOKE_CARDS: "Card cancelled",
+  CLAWBACK_EXPIRED: "Unclaimed money returned",
+};
 export const day = (seconds) =>
   new Date(seconds * 1000).toLocaleDateString("en-GB", {
     day: "numeric",
@@ -80,7 +89,7 @@ export const day = (seconds) =>
 
 /** Turn an error into a message for the notice line. */
 export function explain(e) {
-  const rejected = e instanceof Refusal && [9, 13, 16, 17].includes(e.code);
+  const rejected = e instanceof Refusal && [9, 13, 16, 17, 25].includes(e.code);
   return {
     kind: rejected ? "blocked" : "error",
     text: rejected
@@ -441,15 +450,25 @@ export function Activity({ id, created, asset, refresh }) {
               <i className={e.kind}>
                 {e.kind === "claim" ? (
                   <Fingerprint size={16} />
+                ) : e.kind === "guardian" ? (
+                  <ShieldCheck size={16} />
                 ) : (
                   <ShoppingBasket size={16} />
                 )}
               </i>
               <div>
-                <b>{e.kind === "claim" ? "A household claimed" : e.merchant}</b>
+                <b>
+                  {e.kind === "claim"
+                    ? "A household claimed"
+                    : e.kind === "guardian"
+                      ? guardianActions[e.action] || e.action
+                      : e.merchant}
+                </b>
                 <small>
                   {e.kind === "claim" ? (
                     <code>code {e.marker.slice(0, 6)}…</code>
+                  ) : e.kind === "guardian" ? (
+                    `${e.approvals} guardians signed`
                   ) : (
                     "Paid from a voucher"
                   )}
@@ -458,7 +477,8 @@ export function Activity({ id, created, asset, refresh }) {
                 </small>
               </div>
               <a href={tx(e.hash)} target="_blank" rel="noreferrer">
-                {cash(e.amount, asset)} <ArrowUpRight size={14} />
+                {e.kind === "guardian" ? "View" : cash(e.amount, asset)}{" "}
+                <ArrowUpRight size={14} />
               </a>
             </div>
           ))}
@@ -563,6 +583,8 @@ export function Sheet({ id, log = [] }) {
           <p>
             {plural(data.claims, "claim")} · {plural(data.payments, "payment")}{" "}
             · {data.threshold} of {data.guardians} guardians
+            {data.epoch !== "1" && " · Round " + data.epoch}
+            {data.cancelled !== "0" && " · " + data.cancelled + " cancelled"}
             <br />
             Pool covers {plural(data.capacity, "voucher")} of{" "}
             {cash(data.voucher, data.asset)}

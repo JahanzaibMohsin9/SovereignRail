@@ -89,7 +89,7 @@ async function main() {
   const guardians = [
     {
       index: 0,
-      role: "UN Relief Comptroller",
+      role: "Relief Comptroller",
       ...runPqcKeygen(crypto.randomBytes(32).toString("hex")),
     },
     {

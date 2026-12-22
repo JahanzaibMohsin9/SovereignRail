@@ -19,23 +19,15 @@ import config from "./judge.json";
 import manifest from "../../deployment.testnet.json";
 import { enroll, signWith, token, hex } from "./identity";
 import { ask } from "./prover";
-import { credential, newSeed } from "./roster";
+import { MAX_HOUSEHOLDS, credential, newSeed } from "./roster";
 import { cardKeys } from "./card";
 import { openBackup, sealBackup } from "./backup-file";
 import agencyRun from "./agency-run.json";
+import guardianRun from "./guardian-run.json";
 export const vault = config.vault;
-// The first shop was registered in the vault under a longer name.
-const shopNames = { 1: "Fresh Grocer" };
-export const merchants = manifest.merchants.map((m) => ({
-  ...m,
-  name: shopNames[m.category] || m.name,
-  registered: m.name,
-}));
-const shopName = (name) =>
-  merchants.find((m) => m.registered === name)?.name || name;
-export const evidence = manifest.verifiedTransactions;
+export const merchants = manifest.merchants;
 export const explorer = "https://stellar.expert/explorer/testnet";
-const net = Networks.TESTNET;
+export const net = Networks.TESTNET;
 const server = new rpc.Server("https://soroban-testnet.stellar.org", {
   timeout: 20000,
 });
@@ -44,14 +36,15 @@ const sac = usdc.contractId(net);
 const xlm = Asset.native().contractId(net);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const sc = (n, type) => nativeToScVal(n, { type });
-const u64 = (n) => sc(BigInt(n), "u64");
-const i128 = (n) => sc(BigInt(n), "i128");
-const u32 = (n) => sc(n, "u32");
-const address = (a) => new Address(a).toScVal();
-const bytes = (b) => xdr.ScVal.scvBytes(b);
-const raw = (h) => Buffer.from(h, "hex");
-const bhex = (h) => bytes(raw(h));
-const call = (method, ...args) => new Contract(vault).call(method, ...args);
+export const u64 = (n) => sc(BigInt(n), "u64");
+export const i128 = (n) => sc(BigInt(n), "i128");
+export const u32 = (n) => sc(n, "u32");
+export const address = (a) => new Address(a).toScVal();
+export const bytes = (b) => xdr.ScVal.scvBytes(b);
+export const raw = (h) => Buffer.from(h, "hex");
+export const bhex = (h) => bytes(raw(h));
+export const call = (method, ...args) =>
+  new Contract(vault).call(method, ...args);
 const storage = "demo-" + vault;
 const agencyStorage = "agency-" + vault;
 const voucherStorage = (program, index) =>
@@ -66,17 +59,20 @@ const messages = {
   6: "Invalid amount",
   9: "Program paused",
   10: "Claim period ended",
+  11: "Claims are still open",
   12: "Pool exhausted",
   13: "Already claimed this round",
   14: "Eligibility proof rejected",
   15: "Unknown merchant",
   16: "Merchant category is outside this program",
   17: "Insufficient voucher balance",
+  23: "Nothing is left to return",
+  25: "This card was cancelled",
 };
 export class Refusal extends Error {
-  constructor(reason) {
+  constructor(reason, meanings = messages) {
     const code = Number(reason.match(/Error\(Contract, #(\d+)\)/)?.[1]);
-    super(messages[code] || String(reason).slice(0, 220));
+    super(meanings[code] || String(reason).slice(0, 220));
     this.code = code;
   }
 }
@@ -123,19 +119,32 @@ async function build(source, ops) {
   ops.forEach((op) => tx.addOperation(op));
   return tx.setTimeout(150).build();
 }
-async function simulate(tx, mode) {
+async function simulate(tx, mode, meanings) {
   const sim = await retryTransport(() =>
     server.simulateTransaction(tx, undefined, mode, true),
   );
-  if (rpc.Api.isSimulationError(sim)) throw new Refusal(sim.error);
+  if (rpc.Api.isSimulationError(sim))
+    throw new Refusal(accountError(sim) || sim.error, meanings);
   if (!sim.result) throw Error("No simulation result. Try again shortly.");
   return sim;
 }
-async function read(op) {
+/**
+ * When an account contract refuses a signature, the host reports only that
+ * authorization failed. The account's own reason is in the diagnostic events.
+ */
+function accountError(sim) {
+  if (!/^HostError: Error\(Auth/.test(sim.error)) return "";
+  const events = JSON.stringify(sim.events, (_, v) =>
+    typeof v === "bigint" ? String(v) : v,
+  );
+  const code = events?.match(/"error":\{"contract":(\d+)\}/)?.[1];
+  return code && `Error(Contract, #${code})`;
+}
+export async function read(op) {
   const sim = await simulate(await build(merchants[0].address, [op]));
   return { result: scValToNative(sim.result.retval), ledger: sim.latestLedger };
 }
-const units = (n) =>
+export const units = (n) =>
   String(n / 10000000n) + "." + String(n % 10000000n).padStart(7, "0");
 export function stroops(amount) {
   if (!/^\d{1,5}(\.\d{1,7})?$/.test(amount) || Number(amount) <= 0)
@@ -143,7 +152,7 @@ export function stroops(amount) {
   const [whole, fraction = ""] = amount.split(".");
   return BigInt(whole) * 10000000n + BigInt(fraction.padEnd(7, "0"));
 }
-async function getProgram(id) {
+export async function getProgram(id) {
   const { result, ledger } = await read(call("get_program", u64(id)));
   const asset =
     result.token === xlm ? "XLM" : result.token === sac ? "USDC" : null;
@@ -171,6 +180,7 @@ export async function receipt(id) {
     voucher: units(p.denomination),
     // The pool can never pay out more vouchers than this.
     capacity: String((funded - returned) / p.denomination),
+    vouchers: String(funded / p.denomination),
     created: Number(p.created_at),
     paused: p.paused,
     expires: Number(p.expires_at),
@@ -182,6 +192,7 @@ export async function receipt(id) {
     claims: String(p.claims_count),
     payments: String(p.redemptions_count),
     epoch: String(p.epoch),
+    cancelled: String(p.cancelled_count),
     threshold: p.pqc_threshold,
     guardians: p.pqc_signers.length,
   };
@@ -233,6 +244,14 @@ export async function activity(id, created) {
           time: Number(value.timestamp),
         });
       }
+      if (kind === "pqc_governance_event")
+        events.push({
+          ...base,
+          kind: "guardian",
+          action: value.action,
+          approvals: value.approvals_verified,
+          time: Number(value.timestamp),
+        });
     }
     if (!res.cursor || res.cursor === page.cursor) break;
     if (Number(BigInt(res.cursor.split("-")[0]) >> 32n) >= res.latestLedger - 1)
@@ -242,9 +261,10 @@ export async function activity(id, created) {
   const memory = "events-" + vault + "-" + id;
   const known = new Map();
   const saved =
-    agencyRun.receipt.program === String(id) ? agencyRun.events : [];
+    [agencyRun, guardianRun].find((run) => run.receipt.program === String(id))
+      ?.events || [];
   for (const e of [...saved, ...((await get(memory)) || []), ...events])
-    known.set(e.id, e.merchant ? { ...e, merchant: shopName(e.merchant) } : e);
+    known.set(e.id, e);
   const all = [...known.values()].sort((a, b) => (a.id < b.id ? 1 : -1));
   if (all.length) await set(memory, all);
   return {
@@ -259,7 +279,7 @@ export async function balance(s) {
   );
   return Number(result) / 1e7;
 }
-const save = async (s) => {
+export const save = async (s) => {
   await set(s.store || storage, s);
   return s;
 };
@@ -285,7 +305,14 @@ async function confirm(hash, started) {
   }
   throw Error("Confirmation pending. Resume to check this transaction.");
 }
-async function finish(s) {
+// Other tabs and the split view refresh as soon as a transaction lands.
+const channel = new BroadcastChannel("sovereignrail-" + vault);
+export function onActivity(program, listener) {
+  const hear = ({ data }) => String(data) === String(program) && listener();
+  channel.addEventListener("message", hear);
+  return () => channel.removeEventListener("message", hear);
+}
+export async function finish(s) {
   const { hash, label, started } = s.pending;
   const result = await confirm(hash, started).catch(async (e) => {
     if (e.failed) {
@@ -298,8 +325,13 @@ async function finish(s) {
   s.log.push({ label, hash, ledger: result.ledger, ms: Date.now() - started });
   delete s.pending;
   await save(s);
+  channel.postMessage(s.program);
 }
-async function send(s, label, ops, { classic = false, approve = false } = {}) {
+/**
+ * Sign and send as the session's fee sponsor. `approve` is the signer for the
+ * one contract call that needs the voucher owner's own authorization.
+ */
+export async function send(s, label, ops, { classic, approve, meanings } = {}) {
   if (s.pending) {
     await finish(s);
     return;
@@ -307,7 +339,7 @@ async function send(s, label, ops, { classic = false, approve = false } = {}) {
   const sponsor = Keypair.fromSecret(s.sponsor);
   let tx = await build(sponsor.publicKey(), ops);
   if (!classic) {
-    let sim = await simulate(tx);
+    let sim = await simulate(tx, undefined, meanings);
     if (approve) {
       const entries = sim.result.auth;
       if (
@@ -324,7 +356,7 @@ async function send(s, label, ops, { classic = false, approve = false } = {}) {
         throw Error("Purchase details do not match");
       const signed = await authorizeEntry(
         entries[0],
-        signWith(s.identity, s.owner),
+        approve,
         sim.latestLedger + 40,
         net,
         s.owner,
@@ -334,7 +366,7 @@ async function send(s, label, ops, { classic = false, approve = false } = {}) {
         auth: [signed],
       });
       tx = await build(sponsor.publicKey(), [op]);
-      sim = await simulate(tx, "enforce");
+      sim = await simulate(tx, "enforce", meanings);
     }
     tx = rpc.assembleTransaction(tx, sim).build();
   }
@@ -353,7 +385,7 @@ async function send(s, label, ops, { classic = false, approve = false } = {}) {
   }
   await finish(s);
 }
-function sponsorAccount() {
+export function sponsorAccount() {
   const sponsor = Keypair.random();
   return { sponsor: sponsor.secret(), source: sponsor.publicKey() };
 }
@@ -375,10 +407,10 @@ export async function begin(asset, passkey, stipend = false) {
     log: [],
   });
 }
-const done = (s, label) => s.log.some((t) => t.label === label);
+export const done = (s, label) => s.log.some((t) => t.label === label);
 
 // Setup steps. Each one is skipped when the saved session already has it.
-async function readySponsor(s, update) {
+export async function readySponsor(s, update) {
   if (s.ready) return;
   update("Funding a separate fee sponsor");
   await fundSponsor(s.source);
@@ -423,8 +455,8 @@ async function proveEligibility(s, update) {
   delete s.salt;
   await save(s);
 }
-async function buyUsdc(s, amount, update) {
-  if (s.asset !== "USDC" || done(s, "Exchange")) return;
+export async function buyUsdc(s, amount, update) {
+  if (s.asset !== "USDC") return;
   update("Exchanging test XLM for test USDC");
   await send(
     s,
@@ -444,7 +476,11 @@ async function buyUsdc(s, amount, update) {
     { classic: true },
   );
 }
-async function openProgram(s, { name, mode, allowed, root, days }, update) {
+async function openProgram(
+  s,
+  { name, mode, allowed, root, days, guardians },
+  update,
+) {
   if (done(s, "Program")) return;
   update("Registering the eligibility root");
   await send(s, "Program", [
@@ -459,28 +495,33 @@ async function openProgram(s, { name, mode, allowed, root, days }, update) {
       u32(allowed),
       bhex(root),
       u64(1),
-      u64(Math.floor(Date.now() / 1000) + 86400 * days),
-      xdr.ScVal.scvVec(config.guardians.map(bhex)),
+      // Zero days is the two-minute test of returning unclaimed money.
+      u64(Math.floor(Date.now() / 1000) + (86400 * days || 120)),
+      xdr.ScVal.scvVec((guardians || config.guardians).map(bhex)),
       u32(2),
     ),
   ]);
 }
-async function fundProgram(s, vouchers, update) {
-  if (done(s, "Funding")) return;
+export async function fundProgram(s, vouchers, update) {
   update("Funding the dedicated program");
   const id = Buffer.alloc(8);
   id.writeBigUInt64BE(BigInt(s.program));
   s.mux = StrKey.encodeMuxedContract(
     Buffer.concat([Buffer.from(StrKey.decodeContract(vault)), id]),
   );
-  await send(s, "Funding", [
-    call(
-      "fund_program_muxed",
-      address(s.source),
-      address(s.mux),
-      i128(BigInt(s.denomination) * BigInt(vouchers)),
-    ),
-  ]);
+  await send(
+    s,
+    "Funding",
+    [
+      call(
+        "fund_program_muxed",
+        address(s.source),
+        address(s.mux),
+        i128(BigInt(s.denomination) * BigInt(vouchers)),
+      ),
+    ],
+    { meanings: { 10: "The test treasury has run out. Start a new program" } },
+  );
 }
 
 /** Guided demo: one browser plays the agency and its only household. */
@@ -489,7 +530,7 @@ export async function prepare(s, update) {
   await readySponsor(s, update);
   await deployAccount(s, update);
   await proveEligibility(s, update);
-  await buyUsdc(s, "5", update);
+  if (!done(s, "Exchange")) await buyUsdc(s, "5", update);
   await openProgram(
     s,
     {
@@ -501,7 +542,7 @@ export async function prepare(s, update) {
     },
     update,
   );
-  await fundProgram(s, 10, update);
+  if (!done(s, "Funding")) await fundProgram(s, 10, update);
   return s;
 }
 
@@ -529,32 +570,68 @@ export function beginAgency({
     days,
     checks,
     // ID and phone numbers were only needed to find repeats. They stop here.
-    households: households.map(({ name, ref }) => ({
+    households: households.map(({ name, ref }, index) => ({
       name,
       ref,
+      index,
       seed: newSeed(),
     })),
+    // Sealed cards, committed with the list, that can replace a lost one later
+    // without changing the root that every other card depends on.
+    spares: Array.from({ length: spareCount(households.length) }, (_, i) => ({
+      index: households.length + i,
+      seed: newSeed(),
+    })),
+    cancelled: [],
+    cancelCount: 0,
+    epoch: 1,
     log: [],
   });
 }
+const spareCount = (n) =>
+  Math.min(Math.max(3, Math.ceil(n / 20)), MAX_HOUSEHOLDS - n);
 export async function publish(s, update) {
   if (s.pending) await finish(s);
   if (!s.root) {
     update("Committing households to one root");
-    const { result } = await ask({
-      op: "tree",
-      credentials: s.households.map((h) => credential(h.seed)),
-    });
-    s.households.forEach((h, i) => (h.siblings = result.paths[i]));
+    const cards = [...s.households, ...s.spares];
+    const [{ result }, guardians] = await Promise.all([
+      ask({ op: "tree", credentials: cards.map((c) => credential(c.seed)) }),
+      newGuardians(),
+    ]);
+    cards.forEach((c) => (c.siblings = result.paths[c.index]));
+    s.guardians = guardians;
     s.root = result.root;
     await save(s);
   }
   await readySponsor(s, update);
   const total = BigInt(s.denomination) * BigInt(s.households.length);
-  await buyUsdc(s, units(total), update);
-  await openProgram(s, { ...s, mode: s.mode || 0 }, update);
-  await fundProgram(s, s.households.length, update);
+  if (!done(s, "Exchange")) await buyUsdc(s, units(total), update);
+  await openProgram(
+    s,
+    { ...s, guardians: s.guardians.map((g) => g.key) },
+    update,
+  );
+  if (!done(s, "Funding")) await fundProgram(s, s.households.length, update);
   return s;
+}
+const roles = ["Relief agency", "Independent auditor", "Donor representative"];
+/** Three ML-DSA-87 keys. In real use each belongs to a different organization. */
+const newGuardians = () =>
+  Promise.all(
+    roles.map(async (role) => {
+      const seed = token();
+      const { result: key } = await ask({ op: "guardian", seed });
+      return { role, seed, key };
+    }),
+  );
+/** Give a sealed spare card to a new household, and fund its voucher. */
+export async function enrollHousehold(s, { name, ref }, update) {
+  if (s.pending) await finish(s);
+  await buyUsdc(s, units(BigInt(s.denomination)), update);
+  await fundProgram(s, 1, update);
+  s.households.push({ name, ref, ...s.spares.shift() });
+  return save(s);
 }
 /** The faucet always has XLM, so it can stand in when no USDC is on sale. */
 export const canSwitchToXlm = (s) =>
@@ -582,6 +659,9 @@ export async function seal(s) {
     delete h.seed;
     delete h.siblings;
   }
+  s.spares = [];
+  // A new round must cancel these cards again, so their codes stay. The names go.
+  s.cancelled = s.cancelled.map(({ seed }) => ({ seed }));
   s.sealed = true;
   return save(s);
 }
@@ -614,30 +694,43 @@ export async function openClaim({ program, index, seed, siblings }) {
   });
   if (result.root !== hex(p.merkle_root))
     throw Error("This claim link does not belong to the published list.");
-  const { result: used } = await read(
-    call("is_nullifier_spent", u64(program), bhex(result.nullifier)),
+  const [{ result: used }, { result: cancelled }] = await Promise.all(
+    ["is_nullifier_spent", "is_card_cancelled"].map((method) =>
+      read(call(method, u64(program), bhex(result.nullifier))),
+    ),
   );
   const available = p.total_funded - p.total_claimed - p.total_clawed_back;
   return {
     session: { ...session, marker: result.nullifier },
     problem: used
       ? "used"
-      : p.paused
-        ? "paused"
-        : session.expires * 1000 < Date.now()
-          ? "closed"
-          : available < p.denomination
-            ? "empty"
-            : null,
+      : cancelled
+        ? "cancelled"
+        : p.paused
+          ? "paused"
+          : session.expires * 1000 < Date.now()
+            ? "closed"
+            : available < p.denomination
+              ? "empty"
+              : null,
   };
 }
 export async function acceptClaim(session, passkey) {
   const identity = await enroll(passkey);
   return save({ ...session, ...sponsorAccount(), identity });
 }
+/** Each round is its own claim, made with the same card. */
+export const claimLabel = (s) =>
+  s.epoch > 1 ? `Round ${s.epoch} claim` : "Claim";
+export const claimDue = (s) => !done(s, claimLabel(s));
+/** Move a saved voucher to the round its card has just been checked against. */
+export function nextRound(s, { epoch, secret, salt, siblings, marker }) {
+  const { proof, provingMs, ...kept } = s;
+  return save({ ...kept, epoch, secret, salt, siblings, marker });
+}
 export async function redeemClaim(s, update) {
   if (s.pending) await finish(s);
-  if (done(s, "Claim")) return s;
+  if (!claimDue(s)) return s;
   await readySponsor(s, update);
   await deployAccount(s, update);
   await proveEligibility(s, update);
@@ -666,10 +759,16 @@ export async function openCard(link) {
     log: saved?.log || [],
   };
   // A payment that has just been settled above may have used the card.
-  const claimed =
-    found.problem === "used" || s.log.some((t) => t.label === "Claim");
-  if (!claimed)
-    return { s, problem: found.problem, left: s.denomination / 1e7 };
+  const claimed = found.problem === "used" || !claimDue(s);
+  // Money from an earlier round stays on the card and outlives the claim period.
+  const kept = opened && !claimed ? await balance(s) : 0;
+  const closed = ["closed", "empty"].includes(found.problem);
+  if (!claimed && !(closed && kept))
+    return {
+      s,
+      problem: found.problem,
+      left: kept + (found.problem ? 0 : s.denomination / 1e7),
+    };
   // Claimed on somebody's own phone, whose key never leaves that phone.
   if (!opened) return { s, problem: "elsewhere", left: 0 };
   s.claimed = true;
@@ -725,7 +824,7 @@ export async function claim(s) {
         new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(k[0]), val: bhex(p[k]) }),
     ),
   );
-  await send(s, "Claim", [
+  await send(s, claimLabel(s), [
     call(
       "claim_voucher_zk",
       u64(s.program),
@@ -748,6 +847,6 @@ export async function pay(s, merchant, amount) {
         i128(stroops(amount)),
       ),
     ],
-    { approve: true },
+    { approve: signWith(s.identity, s.owner) },
   );
 }

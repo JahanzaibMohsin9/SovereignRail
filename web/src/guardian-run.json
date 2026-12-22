@@ -1,0 +1,138 @@
+{
+  "receipt": {
+    "network": "Stellar Testnet",
+    "vault": "CCVYSSU57SM4NLUPZGIBA7AAUWWVNHN52Y2TS3C47I5BFNH56NE6MD5O",
+    "program": "132646630581921",
+    "ledger": 6377195,
+    "asset": "XLM",
+    "token": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+    "name": "Riverside flood relief",
+    "allowed": 3,
+    "voucher": "50.0000000",
+    "capacity": "6",
+    "vouchers": "6",
+    "created": 1797909477,
+    "paused": false,
+    "expires": 1800501470,
+    "funded": "300.0000000",
+    "unclaimed": "100.0000000",
+    "outstanding": "200.0000000",
+    "settled": "0.0000000",
+    "returned": "0.0000000",
+    "claims": "4",
+    "payments": "0",
+    "epoch": "2",
+    "cancelled": "4",
+    "threshold": 2,
+    "guardians": 3
+  },
+  "events": [
+    {
+      "id": "0027389826785402880-0000000000",
+      "hash": "3c37517992d4354d7b351d01d0d0530c89893a2934aaac9a94169c57c4239cc5",
+      "ledger": 6377191,
+      "kind": "claim",
+      "marker": "0a35717b726f979a8d88b6b927dcd62fd950f6af2099d1de1dd99e25ee49d952",
+      "amount": "50.0000000",
+      "time": 1797909612
+    },
+    {
+      "id": "0027389818195496960-0000000000",
+      "hash": "acf47e5f7600519b59cad314b4f3d6f2aaeabcf6c0a6e787876a5e8f9439bc58",
+      "ledger": 6377189,
+      "kind": "claim",
+      "marker": "08223632530f779407676f27b56f892bdf5fdcc3035d455d3a26cd68b52f7219",
+      "amount": "50.0000000",
+      "time": 1797909602
+    },
+    {
+      "id": "0027389809605607424-0000000000",
+      "hash": "577a38ff4465f20fd8caae67bdefc6b7d659de3cb7c6a7bd497402b3569f825a",
+      "ledger": 6377187,
+      "kind": "guardian",
+      "action": "UPDATE_ROOT",
+      "approvals": 2,
+      "time": 1797909592
+    },
+    {
+      "id": "0027389801015623680-0000000000",
+      "hash": "0ea37d6193066f52d9d6308597bbb40db62d8b3f700c91cb3e07394d408f86e2",
+      "ledger": 6377185,
+      "kind": "guardian",
+      "action": "REVOKE_CARDS",
+      "approvals": 2,
+      "time": 1797909582
+    },
+    {
+      "id": "0027389788130676736-0000000000",
+      "hash": "04027427f9cbbf5df6053a95f3a0942ffb71c6a00dbe7ad731feba5844bbb0c3",
+      "ledger": 6377182,
+      "kind": "guardian",
+      "action": "REVOKE_CARDS",
+      "approvals": 2,
+      "time": 1797909567
+    },
+    {
+      "id": "0027389779540746240-0000000000",
+      "hash": "f087d395a5cc9acb396a76a168a62f5edde1e9fd23c4c3eefaa30cfb235b11fe",
+      "ledger": 6377180,
+      "kind": "claim",
+      "marker": "215628909503e3ebd18cfb1e17b31c8f300182d3f6d8dd261c47fc8cf613165b",
+      "amount": "50.0000000",
+      "time": 1797909557
+    },
+    {
+      "id": "0027389753770975232-0000000000",
+      "hash": "9d95b4bd670ab2d63224783712e544a05b247a51e607e6eabbc66e10c72d8ee3",
+      "ledger": 6377174,
+      "kind": "guardian",
+      "action": "REVOKE_CARDS",
+      "approvals": 2,
+      "time": 1797909527
+    },
+    {
+      "id": "0027389745181032448-0000000000",
+      "hash": "16aa97e4ca813601d12dd08f493c547c0dd123eca4c1d1f4837d5b0caeaa0ee7",
+      "ledger": 6377172,
+      "kind": "claim",
+      "marker": "047c4215a1384af457029d9443355305e6832091bd5e6867f5a2c0f139f8001a",
+      "amount": "50.0000000",
+      "time": 1797909517
+    },
+    {
+      "id": "0027389740886044672-0000000000",
+      "hash": "06af9fdcceb1710f673aa6f3a0d8347f4cb31cfcda28b1c3c80a7ddf52a1c602",
+      "ledger": 6377171,
+      "kind": "guardian",
+      "action": "UNPAUSE",
+      "approvals": 2,
+      "time": 1797909512
+    },
+    {
+      "id": "0027389723706208256-0000000000",
+      "hash": "4ce80aab71802f0386b1c7fbfd50b3c30740b8c000b7ee2649e3042241927cd0",
+      "ledger": 6377167,
+      "kind": "guardian",
+      "action": "PAUSE",
+      "approvals": 2,
+      "time": 1797909492
+    }
+  ],
+  "pass": [
+    {
+      "label": "Pass shared",
+      "hash": "f780da995bc1a52d2c63d140f2b5cbaa460a794a0bc119218bac051cd46db1c3",
+      "ledger": 6377176
+    },
+    {
+      "label": "Payment",
+      "hash": "9d9f686160346522ec5897862eca1e7685b7db93552414d86796ae3db7838a21",
+      "ledger": 6377180
+    },
+    {
+      "label": "Pass cancelled",
+      "hash": "7d57ba81c9cade83b20851101d462514a03ec2aa214e5624682a14a78439bdb0",
+      "ledger": 6377182
+    }
+  ]
+}
