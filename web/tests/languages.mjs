@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readClaim } from "../src/roster.js";
 import es from "../src/lang/es.js";
 import { button, kit, phone } from "./kit.mjs";
+import { amountsReadLeftToRight } from "./health.mjs";
 import { usedPhrases } from "./phrases.mjs";
 
 const { open, sizes, agency, links, run } = await kit("languages");
@@ -26,6 +27,7 @@ async function check(p, lang, name) {
   );
   assert.deepEqual(left, [], `${name} still has English`);
   await sizes(p, `${lang}-${name}`);
+  await amountsReadLeftToRight(p, `${name} in ${lang}`);
   // Translations run longer than English, so no word may be cut off by its box.
   const before = p.viewportSize();
   for (const width of [320, 390, 945, 1280]) {
@@ -100,6 +102,7 @@ async function voucher() {
       await expect(p.locator(".notice.success")).toBeVisible({
         timeout: 90000,
       });
+      assert.equal(await p.locator(".amount:visible").count(), 1);
       await check(p, lang, "voucher");
       await p.locator(".passes > .outline").click();
       await check(p, lang, "pass-form");
@@ -116,15 +119,8 @@ async function voucher() {
         `/?merchant=${program}&lang=${lang}`,
       );
       await till.locator(".picks button").first().click({ timeout: 60000 });
-      // The amount reads 3 XLM in this order, also in a right-to-left page.
-      const field = till.locator(".amount");
-      assert.equal(await field.getAttribute("dir"), "ltr");
-      const [number, whole] = await Promise.all([
-        till.locator("#charge").boundingBox(),
-        field.boundingBox(),
-      ]);
-      assert(number.x - whole.x < 40, lang + " amount is reversed");
       await till.locator("#charge").fill("3");
+      assert.equal(await amountsReadLeftToRight(till, lang + " till"), 1);
       await till.locator("form .primary").click();
       await expect(till.locator(".asking .qr")).toBeVisible();
       await expect(till.locator(".tillcode strong")).toHaveText(

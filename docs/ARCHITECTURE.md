@@ -74,7 +74,7 @@ A payment can carry a bill number, which the vault accepts once a day at most. `
 
 ### Working offline
 
-A production build registers a [service worker](../web/src/sw.js) that stores the app, the prover, its parameters and the icons. After one visit with a connection, an officer can import a list, resolve repeats, build the tree, save a backup and print cards with no connection. The cards work once the program has been created and funded online. Hosting must use HTTPS or localhost. `npm run dev` does not register the worker.
+A production build registers a [service worker](../web/src/sw.js) that stores the app, the prover, its parameters and the icons. After one visit with a connection, an officer can import a list, resolve repeats, build the tree, save a backup and print cards with no connection. The cards work once the program has been created and funded online. A page is only ever read from the current build's own cache. The previous cache stays for one more build, and only its content-named files under `/assets/` are used, by tabs opened before the update. [`update.mjs`](../web/tests/update.mjs) serves two builds in turn to check this. Hosting must use HTTPS or localhost. `npm run dev` does not register the worker.
 
 ### Payments without a connection
 

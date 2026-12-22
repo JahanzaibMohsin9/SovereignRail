@@ -596,7 +596,11 @@ export default function App() {
     );
   const page = pages.find((k) => q.has(k));
   const id =
-    q.get("receipt") || q.get("report") || poolProgram(q.get("fund") || "");
+    q.get("receipt") ||
+    q.get("report") ||
+    // The bare page opens the same recorded report as the menu.
+    (page === "report" && agencyRun.receipt.program) ||
+    poolProgram(q.get("fund") || "");
   const household = ["claim", "voucher", "pass", "pay"].includes(page);
   // Pages that one person opens for one job.
   const alone =
@@ -620,7 +624,7 @@ export default function App() {
       <header hidden={embedded}>
         <nav>
           <a href="/" className="logo">
-            <span>
+            <span dir="ltr">
               <i />
               <i />
             </span>

@@ -62,3 +62,26 @@ export async function nothingCovered(p, what) {
   });
   assert.deepEqual(covered, [], what);
 }
+
+/** Every amount to type reads left to right, $ 12.50 USDC, in any language. */
+export async function amountsReadLeftToRight(p, what) {
+  const fields = await p.locator(".amount:visible").evaluateAll((all) =>
+    all.map((e) => ({
+      dir: e.getAttribute("dir"),
+      parts: [...e.childNodes].map((node) => {
+        const range = document.createRange();
+        range.selectNode(node);
+        return range.getBoundingClientRect().left;
+      }),
+    })),
+  );
+  for (const { dir, parts } of fields) {
+    assert.equal(dir, "ltr", what);
+    assert.deepEqual(
+      parts,
+      parts.toSorted((a, b) => a - b),
+      `${what}: the amount is reversed`,
+    );
+  }
+  return fields.length;
+}

@@ -26,15 +26,33 @@ self.addEventListener("activate", (e) => {
   );
 });
 
-/** The newest copy if the network answers in time, or else the stored one. */
-async function fresh(request, stored) {
-  const kept = await caches.match(stored, { ignoreSearch: true });
-  if (!kept) return fetch(request);
+/**
+ * Keep the newest page, for the next visit without a connection. Its files have
+ * to be stored too. If one is missing, the page belongs to a newer build, which
+ * brings a worker and a complete cache of its own.
+ */
+async function renew(cache, page) {
+  const files = (await page.clone().text()).match(/\/assets\/[\w.-]+/g) || [];
+  const kept = await Promise.all(files.map((f) => cache.match(f)));
+  if (kept.length && kept.every(Boolean)) await cache.put("/", page);
+}
+/**
+ * The newest copy if the network answers in time, or else the stored one. Only
+ * this build's cache will do: the previous one still holds an older page.
+ */
+async function fresh(e, stored) {
+  const cache = await caches.open(CACHE);
+  const kept = await cache.match(stored, { ignoreSearch: true });
+  const answer = fetch(e.request);
+  e.waitUntil(
+    answer
+      .then((res) => stored === "/" && res.ok && renew(cache, res.clone()))
+      .catch(() => {}),
+  );
+  if (!kept) return answer;
   const late = new Promise((resolve) => setTimeout(resolve, PATIENCE, kept));
   return Promise.race([
-    fetch(request)
-      .then((res) => (res.ok ? res : kept))
-      .catch(() => kept),
+    answer.then((res) => (res.ok ? res : kept)).catch(() => kept),
     late,
   ]);
 }
@@ -42,11 +60,11 @@ self.addEventListener("fetch", (e) => {
   const { request } = e;
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== location.origin) return;
-  // Names under /assets/ change with their content, so a stored one is current.
+  // Names under /assets/ change with their content, so any stored copy is right,
+  // also one from the previous build for a page that was opened before.
   if (url.pathname.startsWith("/assets/"))
     e.respondWith(caches.match(request).then((kept) => kept || fetch(request)));
   else if (request.mode === "navigate" && url.pathname === "/")
-    e.respondWith(fresh(request, "/"));
-  else if (FILES.includes(url.pathname))
-    e.respondWith(fresh(request, url.pathname));
+    e.respondWith(fresh(e, "/"));
+  else if (FILES.includes(url.pathname)) e.respondWith(fresh(e, url.pathname));
 });

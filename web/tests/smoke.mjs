@@ -5,7 +5,9 @@ import { cardsPrint, everyPair } from "./print.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { enrollCode } from "../src/packet.js";
-import { nothingCovered, watch } from "./health.mjs";
+import agencyRun from "../src/agency-run.json" with { type: "json" };
+import { amountsReadLeftToRight, nothingCovered, watch } from "./health.mjs";
+import { updates } from "./update.mjs";
 const base = "http://127.0.0.1:4199";
 const sizes = [
   [1280, 800],
@@ -233,6 +235,22 @@ async function language() {
       assert(menu.height <= 38, `menu is ${menu.height}px at ${width}px`);
       assert(globe.width >= 14 && globe.x > menu.x, `no globe at ${width}px`);
       assert(globe.x + globe.width < menu.x + menu.width);
+      const middle = (box) => box.y + box.height / 2;
+      assert(
+        Math.abs(middle(globe) - middle(menu)) <= 1,
+        "globe is off centre",
+      );
+      // The page draws the arrow, so the browser must not add a second one.
+      const look = await p.locator(".language select").evaluate((e) => {
+        const style = getComputedStyle(e);
+        return [
+          style.appearance,
+          style.webkitAppearance,
+          style.backgroundImage,
+          e.parentElement.querySelectorAll("svg").length,
+        ];
+      });
+      assert.deepEqual(look, ["none", "none", "none", 2]);
       assert(
         await p.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,
@@ -241,6 +259,36 @@ async function language() {
       );
     }
   }
+}
+
+async function amounts() {
+  // A dollar till in Arabic, opened for the recorded program. It only reads.
+  const program = agencyRun.receipt.program;
+  const { p } = await open(`/?merchant=${program}&lang=ar`);
+  await p.locator(".picks button").first().click({ timeout: 60000 });
+  await expect(p.locator(".amount b")).toHaveText("$");
+  await p.locator("#charge").fill("12.50");
+  for (const [width, height] of sizes) {
+    await p.setViewportSize({ width, height });
+    assert.equal(await amountsReadLeftToRight(p, `till at ${width}px`), 1);
+  }
+  fs.mkdirSync("../target/smoke", { recursive: true });
+  await p.screenshot({ path: "../target/smoke/till-ar.png" });
+}
+
+async function report() {
+  // Without a number, the page opens the same report as the menu.
+  const { p, fits, uncovered } = await open("/?report");
+  await expect(p.locator("h1")).toHaveText("Riverside flood relief", {
+    timeout: 60000,
+  });
+  await expect(p.locator(".report")).toContainText(
+    "Program #" + agencyRun.receipt.program,
+  );
+  await fits("report");
+  await uncovered("report");
+  await p.goto(base + "/?report=abc");
+  await expect(p.locator("main")).toHaveText("Invalid program number.");
 }
 
 async function broken() {
@@ -259,8 +307,18 @@ const server = await preview({
 });
 try {
   browser = await chromium.launch({ channel: process.env.CHROME || "chrome" });
-  // All of it, or name one part: home, agency, cards, tools, language, broken.
-  const parts = { home, agency, cards, tools, language, broken };
+  // All of it, or name one part, such as: node tests/smoke.mjs update
+  const parts = {
+    home,
+    agency,
+    cards,
+    tools,
+    language,
+    amounts,
+    report,
+    broken,
+    update: () => updates(browser),
+  };
   const chosen = process.argv[2] ? [process.argv[2]] : Object.keys(parts);
   await Promise.all(chosen.map((name) => parts[name]()));
   assert.deepEqual(errors, []);

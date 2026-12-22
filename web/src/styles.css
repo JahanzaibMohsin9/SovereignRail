@@ -2909,11 +2909,11 @@ form.paste input {
 }
 @media (max-width: 720px) {
   .cofund {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 22px;
   }
   .give {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .pool {
     grid-template-columns: 116px minmax(0, 1fr);
@@ -2944,6 +2944,7 @@ form.paste input {
 }
 /* One line, centred, in every browser: no built-in arrow or line height. */
 .language select {
+  -webkit-appearance: none;
   appearance: none;
   height: 36px;
   padding: 0;
