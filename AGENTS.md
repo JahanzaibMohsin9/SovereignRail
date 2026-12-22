@@ -3,7 +3,7 @@
 Quick operational reference for developers, hackathon judges, and automated agents inspecting **SovereignRail**.
 
 ## Repository Map
-- `contracts/sovereign-vault/` — Soroban Protocol 30 (`soroban-sdk 30.1.0`) vault implementing CAP-80 BN254 Groth16 verification, CAP-84 `MuxedAddress` (`W...`) program funding, CAP-87 M-of-N FIPS 204 ML-DSA-87 governance, CAP-82 `U256` checked utilization math, fixed-denomination zero-XLM claims, guardian-approved card cancellation (`pqc_revoke_nullifiers`), and category-restricted merchant redemptions.
+- `contracts/sovereign-vault/` — Soroban Protocol 30 (`soroban-sdk 30.1.0`) vault implementing CAP-80 BN254 Groth16 verification, CAP-84 `MuxedAddress` (`W...`) program funding, CAP-87 M-of-N FIPS 204 ML-DSA-87 governance, CAP-82 `U256` checked utilization math, fixed-denomination zero-XLM claims, guardian-approved card cancellation (`pqc_revoke_nullifiers`), category-restricted merchant redemptions, guardian-approved shops per program, one-time bills, and exact proportional refunds to every donor (`refund_expired`).
 - `contracts/passkey-account/` — Custom Soroban Smart Account (`CustomAccountInterface`) with WebAuthn `secp256r1` passkey auth and delegated Ed25519 session keys (CAP-71-01/02) bounded by program, shop, amount, purchase count and deadline.
 - `zk-prover/` — Rust BN254 Groth16 Poseidon Merkle eligibility prover (`ark-bn254`, `ark-groth16`, depth 12 for 4,096 households) and FIPS 204 ML-DSA-87 guardian signer (`fips204`). The browser runs both as WebAssembly, built with the `prover` profile.
 - `relayer/` — Optional read-only loopback API, local governance CLI and Testnet deployment tools.
@@ -31,7 +31,9 @@ npm run dev --prefix web
 # In another terminal, with Chrome installed
 npm run test:live --prefix web
 npm run test:agency --prefix web
-npm run test:guardians --prefix web   # or add -- guardians | expiry | beside | scale
+npm run test:guardians --prefix web   # or add -- guardians | expiry | early | beside | scale
+# Shops, bills, three donors and refunds on Testnet, with fresh accounts
+npm run check:vault --prefix relayer
 ```
 
 ## Security & Scope Notes

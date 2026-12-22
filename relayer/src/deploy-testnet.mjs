@@ -113,20 +113,35 @@ async function main() {
   );
   const adminKp = Keypair.random();
   const donorKp = Keypair.random();
-  const foodMerchantKp = Keypair.random();
-  const medMerchantKp = Keypair.random();
-  const cloudMerchantKp = Keypair.random();
-  const travelMerchantKp = Keypair.random();
+  const secondDonorKp = Keypair.random();
+  // One default shop for every category an agency can offer.
+  const merchants = [
+    ["Fresh Grocer", "FOOD", "Food & Groceries"],
+    ["MedCare Field Pharmacy", "MEDICINE", "Medicine & Clinics"],
+    ["SafeHaven Lodging", "SHELTER", "Shelter & Housing"],
+    ["OpenBook Learning Center", "EDUCATION", "Education & Training"],
+    ["CloudStack Pro (Dev Infra)", "CLOUD_SAAS", "Cloud & SaaS"],
+    ["SkyJet Airlines", "TRAVEL", "Travel & Transit"],
+    ["Wellspring Wellness", "WELLNESS", "Wellness & Care"],
+  ].map(([name, category, categoryName]) => {
+    const kp = Keypair.random();
+    return {
+      name,
+      category: CATEGORIES[category],
+      categoryName,
+      address: kp.publicKey(),
+      secret: kp.secret(),
+    };
+  });
+  const grocer = merchants[0];
   // Demo beneficiary #0 (starts with ZERO XLM — sponsored claim!)
   const beneficiary0Kp = Keypair.random();
 
   await Promise.all([
     fundWithFriendbot(adminKp.publicKey()),
     fundWithFriendbot(donorKp.publicKey()),
-    fundWithFriendbot(foodMerchantKp.publicKey()),
-    fundWithFriendbot(medMerchantKp.publicKey()),
-    fundWithFriendbot(cloudMerchantKp.publicKey()),
-    fundWithFriendbot(travelMerchantKp.publicKey()),
+    fundWithFriendbot(secondDonorKp.publicKey()),
+    ...merchants.map((m) => fundWithFriendbot(m.address)),
   ]);
   console.log(`       Admin/Relayer: ${adminKp.publicKey()}`);
   console.log(`       Donor/CFO:     ${donorKp.publicKey()}`);
@@ -213,7 +228,7 @@ async function main() {
     payrollCohort.map((c) => c.salt),
   );
 
-  // 7. Create Program #1001 (Humanitarian Aid) & Program #2001 (Global Payroll) + Register 4 Merchants
+  // 7. Create Program #1001 (Humanitarian Aid) & Program #2001 (Global Payroll) + register the default shops
   console.log(
     "[7/10] Creating Aid (#1001) & Payroll (#2001) programs + registering merchants...",
   );
@@ -280,36 +295,6 @@ async function main() {
   });
   recordTx("create_program_2001_payroll", createPayRes);
 
-  const merchants = [
-    {
-      name: "Fresh Grocer",
-      category: CATEGORIES.FOOD,
-      categoryName: "Food & Groceries",
-      address: foodMerchantKp.publicKey(),
-      secret: foodMerchantKp.secret(),
-    },
-    {
-      name: "MedCare Field Pharmacy",
-      category: CATEGORIES.MEDICINE,
-      categoryName: "Medicine & Clinics",
-      address: medMerchantKp.publicKey(),
-      secret: medMerchantKp.secret(),
-    },
-    {
-      name: "CloudStack Pro (Dev Infra)",
-      category: CATEGORIES.CLOUD_SAAS,
-      categoryName: "Cloud & SaaS",
-      address: cloudMerchantKp.publicKey(),
-      secret: cloudMerchantKp.secret(),
-    },
-    {
-      name: "SkyJet Airlines",
-      category: CATEGORIES.TRAVEL,
-      categoryName: "Travel & Transit",
-      address: travelMerchantKp.publicKey(),
-      secret: travelMerchantKp.secret(),
-    },
-  ];
   for (const m of merchants) {
     const r = await invokeContract({
       contractId: vaultId,
@@ -343,6 +328,20 @@ async function main() {
     signerKeypair: donorKp,
   });
   recordTx("fund_program_1001_cap84_muxed", fundAidRes, {
+    wAddress: mux1001.wAddress,
+  });
+
+  const coFundRes = await invokeContract({
+    contractId: vaultId,
+    method: "fund_program_muxed",
+    args: [
+      new Address(secondDonorKp.publicKey()).toScVal(),
+      mux1001.scVal,
+      nativeToScVal(2_500_000_000n, { type: "i128" }), // 250 XLM
+    ],
+    signerKeypair: secondDonorKp,
+  });
+  recordTx("co_fund_program_1001_second_donor", coFundRes, {
     wAddress: mux1001.wAddress,
   });
 
@@ -404,13 +403,14 @@ async function main() {
     args: [
       nativeToScVal(1001n, { type: "u64" }),
       new Address(beneficiary0Kp.publicKey()).toScVal(),
-      new Address(foodMerchantKp.publicKey()).toScVal(),
+      new Address(grocer.address).toScVal(),
       nativeToScVal(200_000_000n, { type: "i128" }), // 20 XLM groceries
+      nativeToScVal(0n, { type: "u64" }), // no bill number
     ],
     signerKeypair: beneficiary0Kp,
   });
   recordTx("redeem_voucher_food_merchant", redeemRes, {
-    merchant: "Fresh Grocer",
+    merchant: grocer.name,
     amountXlm: 20,
   });
 
@@ -527,6 +527,7 @@ async function main() {
   const privateRuntime = {
     adminSecret: adminKp.secret(),
     donorSecret: donorKp.secret(),
+    secondDonorSecret: secondDonorKp.secret(),
     beneficiary0Secret: beneficiary0Kp.secret(),
 
     merchants,

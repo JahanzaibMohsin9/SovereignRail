@@ -31,6 +31,7 @@ import {
   policy,
   saveFile,
   sentence,
+  short,
   show,
   tx,
 } from "./ui";
@@ -266,7 +267,7 @@ export default function Report({ id }) {
               ["Paid to approved shops", money(data.settled)],
               ["Held in claimed vouchers", money(data.outstanding)],
               ["Not claimed yet", money(data.unclaimed)],
-              ["Returned to the funder", money(data.returned)],
+              ["Returned to donors", money(data.returned)],
               [<b>Total received</b>, <b>{money(data.funded)}</b>],
             ]}
           />
@@ -408,6 +409,23 @@ export default function Report({ id }) {
                 when(e.time),
                 guardianActions[e.action] || e.action,
                 `${e.approvals} of ${data.guardians}`,
+                <a href={tx(e.hash)} target="_blank" rel="noreferrer">
+                  {e.hash.slice(0, 8)} <ArrowUpRight size={13} />
+                </a>,
+              ])}
+            />
+          </section>
+        )}
+        {!!report.refunds.length && (
+          <section className="guarded">
+            <h3>Returned to donors</h3>
+            <Table
+              label="Returned to donors"
+              head={["Date", "Donor account", "Amount", "Proof"]}
+              rows={report.refunds.map((e) => [
+                when(e.time),
+                <code>{short(e.donor)}</code>,
+                money(e.amount),
                 <a href={tx(e.hash)} target="_blank" rel="noreferrer">
                   {e.hash.slice(0, 8)} <ArrowUpRight size={13} />
                 </a>,

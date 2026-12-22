@@ -20,6 +20,7 @@ import {
   receipt,
   redeemClaim,
   restoreVoucher,
+  snapshot,
 } from "./ledger";
 import { Passes } from "./Pass";
 import { readClaim } from "./roster";
@@ -34,6 +35,7 @@ import {
   confirmed,
   day,
   explain,
+  firstShop,
   policy,
   sentence,
 } from "./ui";
@@ -80,14 +82,16 @@ export default function Household({ saved }) {
     [shop, setShop] = useState(0),
     [amount, setAmount] = useState("");
   async function sync(session) {
-    setS({ ...session, log: [...session.log] });
-    if (!hasClaimed(session)) return;
-    const [money, { epoch }] = await Promise.all([
-      balance(session),
-      receipt(session.program),
-    ]);
-    setLeft(money);
-    setRound(Number(epoch));
+    // The balance is read first, so a new step never appears without its amount.
+    const [money, found] = hasClaimed(session)
+      ? await Promise.all([
+          balance(session).catch(() => null),
+          receipt(session.program).catch(() => null),
+        ])
+      : [];
+    setS(snapshot(session));
+    setLeft(money ?? null);
+    if (found) setRound(Number(found.epoch));
   }
   // Once the session is saved, the address no longer needs the credential.
   const settle = (session) =>
@@ -97,12 +101,7 @@ export default function Household({ saved }) {
       `/?voucher=${session.program}-${session.index}`,
     );
   function prefill(session) {
-    setShop(
-      Math.max(
-        0,
-        merchants.findIndex((m) => m.category & session.allowed),
-      ),
-    );
+    setShop(firstShop(session.allowed));
     setAmount(String(Math.round(session.denomination * 0.4) / 1e7));
   }
   // A second card opened in this tab changes only the part after #.
@@ -140,18 +139,19 @@ export default function Household({ saved }) {
     if (busy) return;
     setMsg(null);
     setBusy(action === "pay" ? "Checking the rules and paying" : "Preparing");
-    let current = s;
+    // Work on a copy. The screen changes once Stellar has confirmed the step.
+    let current = snapshot(s);
     try {
       if (action === "claim") {
         current ||= await acceptClaim(offer.session, passkey);
         settle(current);
-        setS({ ...current });
+        setS(snapshot(current));
         await redeemClaim(current, setBusy);
       } else await pay(current, merchants[shop].address, amount);
       await sync(current);
       setMsg(confirmed(current.log.at(-1)));
     } catch (e) {
-      if (current) await sync(current).catch(() => setLeft(null));
+      if (current) await sync(current);
       setMsg(explain(e));
     } finally {
       setBusy("");

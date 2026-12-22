@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -168,6 +168,14 @@ function ImportList({ onLoad }) {
 function Repeats({ list, repeats, onRemove, onKeep }) {
   const certain = repeats.filter((r) => r.certain);
   const hints = repeats.filter((r) => !r.certain);
+  const first = useRef();
+  // Its buttons would otherwise open behind the bar at the bottom.
+  useEffect(() => {
+    const box = first.current.getBoundingClientRect();
+    const bar = document.querySelector(".task > .pager").offsetHeight;
+    const hidden = box.bottom + bar + 12 - window.innerHeight;
+    if (hidden > 0) window.scrollBy({ top: hidden });
+  }, []);
   return (
     <section className="repeats" role="alert">
       <div className="between">
@@ -192,8 +200,8 @@ function Repeats({ list, repeats, onRemove, onKeep }) {
           </button>
         )}
       </div>
-      {repeats.slice(0, 4).map((r) => (
-        <article key={r.index}>
+      {repeats.slice(0, 4).map((r, at) => (
+        <article key={r.index} ref={at ? null : first}>
           <span className={"reason" + (r.certain ? " certain" : "")}>
             {r.reasons.join(" · ")}
           </span>

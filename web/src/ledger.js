@@ -58,7 +58,7 @@ const messages = {
   5: "Program not found",
   6: "Invalid amount",
   9: "Program paused",
-  10: "Claim period ended",
+  10: "Claims have closed",
   11: "Claims are still open",
   12: "Pool exhausted",
   13: "Already claimed this round",
@@ -68,6 +68,8 @@ const messages = {
   17: "Insufficient voucher balance",
   23: "Nothing is left to return",
   25: "This card was cancelled",
+  27: "This shop cannot be added",
+  28: "This bill was already paid",
 };
 export class Refusal extends Error {
   constructor(reason, meanings = messages) {
@@ -163,7 +165,7 @@ export async function receipt(id) {
   const { p, ledger, asset } = await getProgram(id);
   const funded = p.total_funded,
     paid = p.total_redeemed,
-    returned = p.total_clawed_back;
+    returned = p.total_refunded;
   const unspent = p.total_claimed - paid,
     available = funded - p.total_claimed - returned;
   if ([available, unspent, paid, returned].some((n) => n < 0n))
@@ -194,7 +196,7 @@ export async function receipt(id) {
     epoch: String(p.epoch),
     cancelled: String(p.cancelled_count),
     threshold: p.pqc_threshold,
-    guardians: p.pqc_signers.length,
+    guardians: p.guardians_count,
   };
 }
 /**
@@ -244,6 +246,14 @@ export async function activity(id, created) {
           time: Number(value.timestamp),
         });
       }
+      if (kind === "donor_refunded_event")
+        events.push({
+          ...base,
+          kind: "refund",
+          donor: value.donor,
+          amount: units(value.amount),
+          time: Number(value.timestamp),
+        });
       if (kind === "pqc_governance_event")
         events.push({
           ...base,
@@ -279,6 +289,8 @@ export async function balance(s) {
   );
   return Number(result) / 1e7;
 }
+/** A copy that later steps cannot change, so the screen shows confirmed facts. */
+export const snapshot = (s) => s && { ...s, log: [...s.log] };
 export const save = async (s) => {
   await set(s.store || storage, s);
   return s;
@@ -520,7 +532,12 @@ export async function fundProgram(s, vouchers, update) {
         i128(BigInt(s.denomination) * BigInt(vouchers)),
       ),
     ],
-    { meanings: { 10: "The test treasury has run out. Start a new program" } },
+    {
+      meanings: {
+        // The token contract and the vault both use this number.
+        10: "The test treasury has run out, or claims have closed. Start a new program",
+      },
+    },
   );
 }
 
@@ -699,7 +716,7 @@ export async function openClaim({ program, index, seed, siblings }) {
       read(call(method, u64(program), bhex(result.nullifier))),
     ),
   );
-  const available = p.total_funded - p.total_claimed - p.total_clawed_back;
+  const available = p.total_funded - p.total_claimed;
   return {
     session: { ...session, marker: result.nullifier },
     problem: used
@@ -845,6 +862,7 @@ export async function pay(s, merchant, amount) {
         address(s.owner),
         address(merchant),
         i128(stroops(amount)),
+        u64(0),
       ),
     ],
     { approve: signWith(s.identity, s.owner) },

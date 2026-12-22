@@ -13,7 +13,6 @@ import {
   beginAgency,
   canSwitchToXlm,
   forgetAgency,
-  merchants,
   publish,
   restoreAgency,
   stroops,
@@ -68,7 +67,6 @@ const templates = {
 };
 // Two minutes is long enough to claim once, then watch the rest be returned.
 const period = (days) => (days ? days + " days" : "2 min test");
-const hasShop = (bit) => merchants.some((m) => m.category & bit);
 
 function total(amount, count) {
   try {
@@ -83,16 +81,13 @@ function Rules({ form, setForm, onNext }) {
   const { covers } = templates[form.template];
   const each = total(form.amount, 1);
   const amountOk = !!each && each <= ceiling[form.asset];
-  const waiting = covers.filter(([bit]) => form.allowed & bit && !hasShop(bit));
   const missing = !form.name.trim()
     ? "Name the program to continue."
     : !amountOk
       ? `Enter an amount up to ${cash(ceiling[form.asset], form.asset)}.`
       : !form.allowed
         ? "Choose at least one kind of shop."
-        : !hasShop(form.allowed)
-          ? "Add a category that has a shop in this demo."
-          : "";
+        : "";
   function choose(template) {
     const known = Object.values(templates).some((t) => t.name === form.name);
     set({
@@ -184,13 +179,6 @@ function Rules({ form, setForm, onNext }) {
           ))}
         </div>
       </div>
-      {waiting.length > 0 && (
-        <p className="note under">
-          No {sentence(waiting.map(([, label]) => label)).toLowerCase()} shop is
-          registered in this demo yet, so that part of a voucher cannot be
-          spent.
-        </p>
-      )}
       <div className="field">
         <span id="open-for">Claims stay open for</span>
         <div className="chips" role="group" aria-labelledby="open-for">
@@ -461,10 +449,11 @@ export default function Agency() {
                 faucet, stands in for your treasury and pays the network fees.
               </p>
               <p>
-                Pausing, cancelling a card, opening a new round and returning
-                money each need two of three ML-DSA-87 guardian signatures. In
+                Pausing, cancelling a card, opening a new round and closing
+                early each need two of three ML-DSA-87 guardian signatures. In
                 this demo your browser holds all three keys. In real use,
-                separate organizations would.
+                separate organizations would. Unclaimed money can only go back
+                to the donors who gave it.
               </p>
             </Explain>
             {step === 0 && (

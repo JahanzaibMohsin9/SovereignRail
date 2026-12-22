@@ -20,6 +20,7 @@ import {
   pay,
   balance,
   merchants,
+  snapshot,
   explorer,
 } from "./ledger";
 import {
@@ -36,6 +37,7 @@ import {
   confirmed,
   explain,
   figure,
+  firstShop,
   guardianActions,
   guardianRun,
   recordedRuns,
@@ -57,6 +59,13 @@ function Replay() {
   const agency = agencyRun.receipt;
   return (
     <>
+      <div className="lead">
+        <h1>Recorded on Stellar. Check it yourself.</h1>
+        <p>
+          Every line below links to a public Testnet transaction. The saved copy
+          works even if Testnet is slow.
+        </p>
+      </div>
       <section className="sheet panel">
         <div className="eyebrow">AGENCY RUN · DEC 22, 2026</div>
         <h2>{agencyRun.households} households, one private list</h2>
@@ -132,12 +141,13 @@ function Replay() {
 function Walkthrough() {
   const [s, setS] = useState(),
     [ready, setReady] = useState(false),
-    [asset, setAsset] = useState("XLM"),
+    [asset, setAsset] = useState("USDC"),
     [method, setMethod] = useState(false),
     [stipend, setStipend] = useState(false),
     [busy, setBusy] = useState(""),
     [msg, setMsg] = useState(),
-    [amount, setAmount] = useState("20"),
+    [amount, setAmount] = useState("0.20"),
+    [paying, setPaying] = useState(false),
     [shop, setShop] = useState(0),
     [available, setAvailable] = useState(null),
     [fresh, setFresh] = useState(false),
@@ -154,20 +164,24 @@ function Walkthrough() {
   const step = view ? 3 : claimed ? 2 : applied("Funding") ? 1 : 0;
   const denomination = asset === "XLM" ? 50 : 0.5;
   const limit = asset === "XLM" ? "20" : "0.20";
+  const allowed = stipend ? 48 : 3;
+  // The balance is read first, so a new step never appears without its amount.
   const sync = async (session) => {
-    setS({ ...session, log: [...session.log] });
+    const left = session.log.some((t) => t.label === "Claim")
+      ? await balance(session).catch(() => null)
+      : null;
+    setS(snapshot(session));
     setAsset(session.asset);
     setStipend(session.stipend);
     setMethod(!!session.identity.id);
-    if (session.log.some((t) => t.label === "Claim"))
-      setAvailable(await balance(session));
+    setAvailable(left);
   };
   useEffect(() => {
     restore()
       .then(async (session) => {
         if (session) {
           setAmount(session.asset === "USDC" ? "0.20" : "20");
-          setShop(session.stipend ? 2 : 0);
+          setShop(firstShop(session.stipend ? 48 : 3));
           await sync(session);
         }
       })
@@ -185,15 +199,17 @@ function Walkthrough() {
     }
     setMsg(null);
     setBusy("Preparing your session");
-    let current = s;
+    setPaying(action === "pay");
+    // Work on a copy. The screen changes once Stellar has confirmed the step.
+    let current = snapshot(s);
     try {
       if (action === "start") {
-        current = s || (await begin(asset, method, stipend));
+        current ||= await begin(asset, method, stipend);
         setFresh(false);
-        setS({ ...current });
+        setS(snapshot(current));
         await prepare(current, setBusy);
         setAmount(limit);
-        setShop(stipend ? 2 : 0);
+        setShop(firstShop(allowed));
       } else if (action === "claim") {
         setBusy("Verifying the proof on Stellar");
         await claim(current);
@@ -207,10 +223,11 @@ function Walkthrough() {
       await sync(current);
       setMsg(confirmed(current.log.at(-1)));
     } catch (e) {
-      if (current) await sync(current).catch(() => setAvailable(null));
+      if (current) await sync(current);
       setMsg(explain(e));
     } finally {
       setBusy("");
+      setPaying(false);
     }
   }
   return (
@@ -257,7 +274,7 @@ function Walkthrough() {
                   <span className="note">Test assets only</span>
                 </div>
                 <div className="choice">
-                  {["XLM", "USDC"].map((t) => (
+                  {["USDC", "XLM"].map((t) => (
                     <button
                       key={t}
                       aria-pressed={asset === t}
@@ -333,9 +350,15 @@ function Walkthrough() {
           ) : (
             <>
               <div className="eyebrow">03 / MERCHANT CHECKOUT</div>
-              <h1>{paid ? "Payment settled." : "Choose a merchant."}</h1>
+              <h1>
+                {paying
+                  ? "Settling payment…"
+                  : paid
+                    ? "Payment settled."
+                    : "Choose a merchant."}
+              </h1>
               <p>
-                {paid
+                {paid && !paying
                   ? "Your voucher balance reflects the confirmed payment. Open the live totals to check the entire pool."
                   : stipend
                     ? "Try the grocer to test the restriction, then pay for software."
@@ -350,6 +373,8 @@ function Walkthrough() {
               </button>
               <fieldset disabled={!!busy}>
                 <Checkout
+                  allowed={allowed}
+                  quiet
                   shop={shop}
                   onShop={(i) => {
                     setShop(i);
@@ -361,14 +386,14 @@ function Walkthrough() {
                 />
               </fieldset>
               <button
-                className={paid ? "outline wide" : "primary wide"}
+                className={paid && !paying ? "outline wide" : "primary wide"}
                 disabled={!!busy || available === 0}
                 onClick={() => run("pay")}
               >
                 {method ? <Fingerprint size={18} /> : <KeyRound size={17} />}{" "}
                 Approve {cash(amount, asset)}
               </button>
-              {paid && (
+              {paid && !paying && (
                 <button
                   className="primary wide"
                   disabled={!!busy}
@@ -410,7 +435,7 @@ function Walkthrough() {
           )}
         </section>
         {view ? (
-          <Sheet id={s.program} log={s.log} />
+          <Sheet id={s.program} log={s.log} heading="h2" />
         ) : (
           <aside>
             <Ticket
@@ -424,7 +449,9 @@ function Walkthrough() {
               purpose={stipend ? "Travel & software" : "Food & medicine"}
             />
             <section className="panel context">
-              <h3>{s ? "Program #" + s.program : "How the demo works"}</h3>
+              <h3 className="number">
+                {s ? "Program #" + s.program : "How the demo works"}
+              </h3>
               {s ? (
                 <>
                   <div className="row">

@@ -48,7 +48,7 @@ app.get("/api/state", async (req, res) => {
           funded: p.total_funded,
           claimed: p.total_claimed,
           settled: p.total_redeemed,
-          returned: p.total_clawed_back,
+          returned: p.total_refunded,
           paused: p.paused,
           utilization,
         };

@@ -52,16 +52,33 @@ async function run(asset) {
       });
     }
     await p.goto(base, { waitUntil: "networkidle" });
-    if (passkey) {
-      await button("$5.00 USDC").click();
-      await button("Passkey").click();
-    }
+    if (passkey) await button("Passkey").click();
+    else await button("500 XLM").click();
     await pause(3500);
     await button("Start live demo").click();
     await status("Funding confirmed");
     await pause();
+    // A step may only change once its transaction is confirmed.
+    await p.evaluate(() => {
+      window.early = [];
+      const check = () => {
+        const text = document.body.innerText;
+        if (/— (XLM|USDC)/.test(text)) window.early.push("empty amount");
+        const busy = document.querySelector(".notice .spin");
+        if (busy && /Payment settled\.|Check live totals/.test(text))
+          window.early.push("settled while " + busy.parentElement.innerText);
+      };
+      new MutationObserver(check).observe(document.body, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+      });
+    });
+    const steady = async () =>
+      assert.deepEqual(await p.evaluate(() => window.early), []);
     await button(passkey ? "Claim $0.50 USDC" : "Claim 50 XLM").click();
     await status("Claim confirmed");
+    await steady();
     await pause();
     if (!recording) {
       await p.reload();
@@ -88,7 +105,9 @@ async function run(asset) {
     await button("Grocer").click();
     await pause(1400);
     await approve.click();
+    await expect(p.locator("h1")).toHaveText("Settling payment…");
     await status("Payment confirmed");
+    await expect(p.locator("h1")).toHaveText("Payment settled.");
     await expect(p.locator(".value")).toContainText(passkey ? "0.3" : "30");
     await pause(3500);
     await button("Check live totals").click();

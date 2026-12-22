@@ -6,7 +6,7 @@ The static app talks directly to Stellar Testnet. It implements fee sponsorship 
 
 1. **Enrollment.** The browser creates a random synthetic credential and a fresh program identifier. A 4,096-leaf tree has one enrolled household in this walkthrough. The [agency console](#agency-console) enrolls a whole list. The [worker](../web/src/proof.worker.js) calls the [Rust prover](../zk-prover/src/browser.rs) with local entropy. The private values are removed from the persisted session once the proof has been built. This is a demonstration of the claim protocol. A real issuer must vet people, prevent duplicate enrollment and securely deliver individual paths.
 2. **Account and sponsor.** Friendbot funds the separate sponsor. The sponsor deploys an [account](../contracts/passkey-account/src/lib.rs) whose constructor sets the P-256 public key, vault, origin and RP ID hash. The recipient smart account needs no XLM. Browser-key mode uses a non-exportable WebCrypto signing key. Passkey mode checks the WebAuthn assertion including the challenge, relying party, origin, user presence and verification flags. It expects the standard limited-verification JSON prefix. These are separate account modes. Delegated keys are described under [spending passes](#spending-passes).
-3. **Funding.** The [browser client](../web/src/ledger.js) creates a program in the [vault](../contracts/sovereign-vault/src/lib.rs). It uses the CAP-84 muxed contract address with an explicit `fund_program_muxed` invocation. A transfer alone does not credit a program. The USDC path adds a trustline and performs a strict-receive payment for five test dollars at a maximum of 50 test XLM. The [Testnet issuer](https://developers.stellar.org/docs/build/agentic-payments/x402/quickstart-guide) is pinned. Programs use a single asset. Never combine raw XLM and USDC global totals into a monetary amount.
+3. **Funding.** The [browser client](../web/src/ledger.js) creates a program in the [vault](../contracts/sovereign-vault/src/lib.rs). It uses the CAP-84 muxed contract address with an explicit `fund_program_muxed` invocation. A transfer alone does not credit a program. Any account can fund any open program, and the vault [records each donor's part](#donors-and-refunds). The USDC path adds a trustline and performs a strict-receive payment for five test dollars at a maximum of 50 test XLM. The [Testnet issuer](https://developers.stellar.org/docs/build/agentic-payments/x402/quickstart-guide) is pinned. Programs use a single asset. Never combine raw XLM and USDC global totals into a monetary amount.
 4. **Claim.** Soroban verifies a BN254 Groth16 proof with the root, nullifier, program/epoch/denomination hash and recipient hash as public inputs. A spent nullifier stops repeat claims per credential and epoch. The vault accepts only the reduced 32-byte encoding of a nullifier, because larger encodings of the same field element would verify too. Merkle nodes and nullifiers use circom-compatible Poseidon. The vault credits a fixed voucher. Proof generation timing is distinct from network confirmation.
 5. **Checkout.** A simulation checks the requested amount and merchant category. A rejection at this stage consumes no fee and has no transaction hash. For an eligible payment the client checks the invocation, obtains recipient authorization, simulates the signed entry in enforcement mode and sends the sponsored transaction. The merchant receives the program asset directly. A ledger confirmation precedes the success message.
 6. **Evidence.** `/?receipt=PROGRAM_ID` reads `get_program` from Stellar RPC using a public simulation source. Program state supplies the token, policy, expiry, governance threshold and totals. Unclaimed = funded − claimed − returned. Outstanding = claimed − settled. The check is an accounting identity over the contract state. Transaction links in the live session and saved runs offer additional evidence. Exported JSON omits recipient records.
@@ -39,9 +39,37 @@ Publishing a program creates three ML-DSA-87 (FIPS 204) key pairs in the browser
 | Pause, resume | `pqc_set_paused` | Stops or allows claims and payments |
 | New round | `pqc_update_root` | Raises the epoch, so each credential has one new nullifier |
 | Cancel cards | `pqc_revoke_nullifiers` | Marks up to 20 nullifiers as cancelled per call |
-| Return money | `pqc_clawback_expired` | Sends unclaimed money to the treasury after expiry |
+| Approve, rename or stop a shop | `pqc_set_merchant` | Changes which shops this program pays. The console does not offer it yet |
+| Close early | `pqc_close_program` | Ends claims now, so unclaimed money can be returned |
 
 In this demo one browser holds all three keys. That shows the cryptography and the contract rules. It does not show independent custody, which needs three organizations with a key each.
+
+### Donors and refunds
+
+The vault keeps what each donor gave a program. After claims close, anyone can call `refund_expired`. It needs no signature because it can pay only the donors on record, and it still works while a program is paused. Guardians can bring the closing date forward, but they cannot send the money anywhere else.
+
+A donor's share is unclaimed × given ÷ funded. Rounding every share down would strand a few units, so the vault places all gifts end to end on a line and rounds the two ends of each gift instead. Neighbours share an end, so the shares add up to exactly the unclaimed total. The products use CAP-82 256-bit checked arithmetic. A donor whose account cannot receive the asset is skipped and can be tried again.
+
+Entries are keyed by donor and not by position, so several donors can fund one program in the same ledger. Each entry names the donor before it, which lets `get_donors` list them all without relying on events.
+
+### Shops and bills
+
+Seven default shops cover every category an agency can choose. The operator registers those. Guardians can add a local shop to one program, or stop a default shop there, without affecting other programs. `MerchantRegisteredEvent` records each change.
+
+A payment can carry a bill number, which the vault accepts once a day at most. `open_bill` posts a payment request for ten minutes under a six-digit code. The live check below exercises both. The app does not use them yet.
+
+### Storage
+
+Measured on Testnet with a three-guardian program. An entry may hold 64 KB, a contract 128 KB, and a transaction may write 129 KB.
+
+| Item | Size |
+| --- | --- |
+| Vault contract | 43 KB |
+| Guardian public keys, three | 7.9 KB |
+| Program totals | 1.0 KB |
+| One donor with one gift | 0.4 KB |
+
+The guardian keys have their own entry, so claims and payments do not rewrite them. Testnet archives an unused entry after a week by default. The vault extends each entry to 90 days whenever it writes one, and Stellar restores an archived entry when a transaction needs it.
 
 ### Cancelled cards and spares
 
@@ -80,9 +108,8 @@ Depth 12 was chosen because each phone downloads the parameters before its first
 - The public ledger exposes addresses, amounts, timestamps, program identifiers and claim markers. A single household in a demonstration pool is readily linkable. The protocol avoids submitting the underlying household registry. It does not hide payment metadata or guarantee anonymity.
 - The browser stores one Testnet session in IndexedDB, including the disposable sponsor key. A reload can recover it. Clearing browser data or starting another session can permanently lose access. Other tabs on the same origin share that session. Use separate browser profiles for independent demos.
 - One operator generates the Groth16 parameters from system randomness that is never saved. Anyone holding that randomness could forge proofs, so this still trusts the operator. It cannot be reproduced, so the public parameters are committed with each deployment. Before real use, run a multi-party ceremony and use independently audited contracts, enrollment, key custody and setup before considering a real deployment.
-- The first Testnet vault (`CCAAII6G…NBEH`) accepted altered nullifiers and forgeable eligibility proofs. It is superseded. Later vaults reject altered nullifiers, and their circuit replaces the reversible hash and published setup seed. The current vault adds card cancellation and the deeper tree.
-- Shelter, education and wellness are valid categories in the vault, but this deployment has registered shops only for food, medicine, software and travel.
-- This implementation tracks ledger time in seconds. Only unclaimed funds are eligible for the expiry clawback. The guardian keys of a demo program sit in one browser. Independent organizational custody remains future work.
+- The first Testnet vault (`CCAAII6G…NBEH`) accepted altered nullifiers and forgeable eligibility proofs. It is superseded. Later vaults reject altered nullifiers, and their circuit replaces the reversible hash and published setup seed. Later versions added card cancellation, the deeper tree, donor records and guardian-approved shops.
+- This implementation tracks ledger time in seconds. Only unclaimed funds are returned after claims close. Money in a claimed voucher stays with its household, even if it is never spent. The guardian keys of a demo program sit in one browser. Independent organizational custody remains future work.
 - The program creator and merchant registry are distinct roles. Any Testnet user can make a demo program. A receipt confirms recorded contract activity and does not authenticate the organizer or certify that goods changed hands.
 - The current Testnet can reset and persistent data can expire. The static evidence tab includes dated results and the recording. A real rollout needs lifecycle management, issuer authentication, audits and field testing.
 
@@ -104,6 +131,8 @@ npm run operator --prefix relayer -- fund 1001 10000000
 npm run operator --prefix relayer -- pause 1001
 npm run operator --prefix relayer -- resume 1001
 ```
+
+`npm run check:vault --prefix relayer` needs no operator keys. It makes its own accounts and runs one program from start to finish on Testnet in about two minutes: three donors fund it at the same moment, two guardians approve a shop, a household pays a bill once, and every unclaimed unit returns to the donors. Build the prover first with `cargo build --release -p zk-prover`.
 
 To create a separate Testnet fixture in a clean checkout, install Stellar CLI 30, Rust and Node 24. These commands create Testnet accounts, deploy contracts, exercise a baseline classic-account flow, upload the new account code and provision merchant trustlines. They replace the local deployment manifest and browser configuration. The browser tests then create fresh smart-account flows. Saved evidence refers to the original public deployment.
 

@@ -13,7 +13,7 @@ const dayOf = (time) => {
 
 export function summarize(data, events) {
   const byTime = [...events].sort((a, b) => a.time - b.time);
-  const ordered = byTime.filter((e) => e.kind !== "guardian");
+  const ordered = byTime.filter((e) => ["claim", "payment"].includes(e.kind));
   const shops = new Map(),
     days = new Map();
   let listed = 0n;
@@ -39,6 +39,7 @@ export function summarize(data, events) {
   return {
     events: ordered,
     guardian: byTime.filter((e) => e.kind === "guardian"),
+    refunds: byTime.filter((e) => e.kind === "refund"),
     shops: list(shops, "name").sort((a, b) => b.paid - a.paid),
     days: list(days, "date"),
     first: ordered[0]?.time,

@@ -66,11 +66,18 @@ const copy = {
     after:
       "Households scan the same card again. It proves they are on the list and leaves a new anonymous code, so nobody can link the two rounds by code.",
   }),
-  reclaim: (s, data) => ({
-    title: "Return unclaimed money?",
-    text: `${cash(data.unclaimed, s.asset)} goes back to the treasury that funded it. Vouchers already claimed stay with their households.`,
+  close: (s, data) => ({
+    title: "Close claims now?",
+    text: `No more vouchers can be claimed, and this cannot be undone. ${cash(data.unclaimed, s.asset)} can then be returned to its donors. Vouchers already claimed can still be spent.`,
+    button: "Close claims",
+    done: "Claims are closed.",
+    after: "Next, return the unclaimed money to its donors.",
+  }),
+  refund: (s, data) => ({
+    title: "Return money to donors?",
+    text: `${cash(data.unclaimed, s.asset)} was never claimed. Each donor gets back an exact share of it. The vault cannot send it anywhere else, so no signature is needed.`,
     button: `Return ${cash(data.unclaimed, s.asset)}`,
-    done: "The unclaimed money is back in the treasury.",
+    done: "The unclaimed money is back with its donors.",
     after: "Claimed vouchers can still be spent.",
   }),
   replace: (s, data, name) => ({
@@ -112,7 +119,9 @@ export function GuardianDialog({ s, data, action, onChange, onClose, onShow }) {
     load();
   }, []);
   const count = Object.keys(signed).length;
-  const free = work && !work.steps.length;
+  // A refund, or a card that is already cancelled, needs no signature.
+  const free =
+    action.kind === "refund" || (work && !work.steps.some((x) => x.signed));
   async function sign(i) {
     setSigning(i);
     setMsg(null);
@@ -127,7 +136,7 @@ export function GuardianDialog({ s, data, action, onChange, onClose, onShow }) {
   }
   async function send() {
     setMsg(null);
-    setBusy("Checking the signatures on Stellar");
+    setBusy("Sending to Stellar");
     try {
       const sent = s.log.length;
       const next = await submit(s, work, signed, setBusy);
@@ -157,12 +166,14 @@ export function GuardianDialog({ s, data, action, onChange, onClose, onShow }) {
           <Notice
             msg={{
               ...confirmed(result.log.at(-1)),
-              text: `Stellar checked ${count} ML-DSA-87 signatures in ${(result.log.at(-1).ms / 1000).toFixed(1)} s`,
+              ...(count && {
+                text: `Stellar checked ${count} ML-DSA-87 signatures in ${(result.log.at(-1).ms / 1000).toFixed(1)} s`,
+              }),
             }}
           />
         )}
         <div className="actions">
-          {onShow && !["remove", "reclaim"].includes(action.kind) && (
+          {onShow && !["remove", "close", "refund"].includes(action.kind) && (
             <button
               className="outline"
               onClick={() => onShow(action.kind === "replace" ? name : null)}
@@ -179,7 +190,8 @@ export function GuardianDialog({ s, data, action, onChange, onClose, onShow }) {
   return (
     <Dialog label={words.title} onClose={onClose}>
       <span className="eyebrow">
-        <ShieldCheck size={16} /> GUARDIAN APPROVAL
+        <ShieldCheck size={16} />{" "}
+        {action.kind === "refund" ? "RETURN TO DONORS" : "GUARDIAN APPROVAL"}
       </span>
       <h2>{words.title}</h2>
       <p>{words.text}</p>
@@ -236,25 +248,27 @@ export function GuardianDialog({ s, data, action, onChange, onClose, onShow }) {
             ? `${THRESHOLD - count} more ${THRESHOLD - count === 1 ? "signature" : "signatures"} needed`
             : words.button}
       </button>
-      <Explain title="What are they signing?">
-        <p>
-          A message that names this vault, this program, the exact action and a
-          counter. The vault rebuilds it and checks each signature, so a
-          signature cannot be reused for anything else.
-        </p>
-        {work?.steps[0] && (
-          <code className="bytes">{work.steps[0].message}</code>
-        )}
-        <p>
-          For developers: FIPS 204 ML-DSA-87, signed by WebAssembly in this
-          browser and verified by Stellar’s native CAP-87 function. It is
-          designed to resist quantum computers.
-        </p>
-        <p>
-          In this demo your browser holds all three keys. In real use, three
-          separate organizations would each hold one.
-        </p>
-      </Explain>
+      {!free && (
+        <Explain title="What are they signing?">
+          <p>
+            A message that names this vault, this program, the exact action and
+            a counter. The vault rebuilds it and checks each signature, so a
+            signature cannot be reused for anything else.
+          </p>
+          {work?.steps[0] && (
+            <code className="bytes">{work.steps[0].message}</code>
+          )}
+          <p>
+            For developers: FIPS 204 ML-DSA-87, signed by WebAssembly in this
+            browser and verified by Stellar’s native CAP-87 function. It is
+            designed to resist quantum computers.
+          </p>
+          <p>
+            In this demo your browser holds all three keys. In real use, three
+            separate organizations would each hold one.
+          </p>
+        </Explain>
+      )}
     </Dialog>
   );
 }
@@ -298,11 +312,11 @@ export function Controls({ s, data, onAction }) {
       text: none
         ? "Nothing is waiting to be returned."
         : over
-          ? `${cash(data.unclaimed, s.asset)} can go back to the treasury.`
-          : `Can be returned when claims close, in ${left}.`,
-      button: "Return to treasury",
-      kind: "reclaim",
-      off: !over || none,
+          ? `${cash(data.unclaimed, s.asset)} can go back to its donors.`
+          : `Returns only to its donors, once claims close in ${left}.`,
+      button: over ? "Return to donors" : "Close claims early",
+      kind: over ? "refund" : "close",
+      off: none,
       strong: over && !none,
     },
   ];
@@ -313,7 +327,7 @@ export function Controls({ s, data, onAction }) {
           <ShieldCheck size={18} /> Guardian controls
         </h3>
         <p className="note">
-          Two of three guardians must sign each action with a quantum-resistant
+          Two of three guardians must sign each change with a quantum-resistant
           key. The agency cannot act alone.
         </p>
       </div>

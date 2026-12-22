@@ -200,34 +200,64 @@ async function guardians() {
   await donor.screenshot({ path: out + "/report.png", fullPage: true });
 }
 
+/** Return what nobody claimed. The vault only pays donors, so nobody signs. */
+async function giveBack(p, total) {
+  await button(p, "Return to donors").click({ timeout: 40000 });
+  const box = p.locator("dialog");
+  await expect(box.locator(".signers")).toHaveCount(0);
+  await button(box, "Return 50 XLM").click({ timeout: 40000 });
+  await expect(box.locator(".donemark")).toBeVisible({ timeout: 100000 });
+  await done(p);
+  await expect(p.locator(".dash .success")).toContainText(total, {
+    timeout: 30000,
+  });
+}
 /** Two minutes to claim, then the rest goes back. */
 async function expiry() {
   const p = await agency("quick agency", "Name\nFay\nGus", {
     days: "2 min test",
   });
   const cards = await links(p);
-  await expect(button(p, "Return to treasury")).toBeDisabled();
   const fay = await open("fay", phone, cards[0]);
   await button(fay, "Claim privately").click({ timeout: 45000 });
   await claimed(fay);
-  await expect(button(p, "Return to treasury")).toBeEnabled({
-    timeout: 140000,
-  });
+  await expect(button(p, "Return to donors")).toBeEnabled({ timeout: 140000 });
   // The ledger clock may trail this computer's by a few seconds.
   await p.waitForTimeout(8000);
   const gus = await open("gus", phone, cards[1]);
   await heading(gus, "Claims have closed.");
-  await button(p, "Return to treasury").click();
-  await approve(p, "Return 50 XLM");
+  await giveBack(p, "0 + 50 + 0 + 50 = 100 XLM");
   await shot(p, "returned");
-  await done(p);
-  await expect(p.locator(".dash .success")).toContainText(
-    "0 + 50 + 0 + 50 = 100 XLM",
-    { timeout: 30000 },
-  );
   await button(fay, "Pay 20 XLM").click();
   await notice(fay, "Payment confirmed");
   console.log("unclaimed money returned, the claimed voucher still pays");
+}
+
+/** Guardians close a 30-day program early. */
+async function early() {
+  const p = await agency("early agency", "Name\nKim\nLou");
+  const cards = await links(p);
+  const kim = await open("kim", phone, cards[0]);
+  await button(kim, "Claim privately").click({ timeout: 45000 });
+  await claimed(kim);
+  const lou = await open("lou", phone, cards[1]);
+  await heading(lou, "Your voucher is ready.");
+  await button(p, "Close claims early").click({ timeout: 30000 });
+  await approve(p, "Close claims");
+  await done(p);
+  await button(lou, "Claim privately").click();
+  await notice(lou, "Claims have closed");
+  await giveBack(p, "0 + 50 + 0 + 50 = 100 XLM");
+  const { program } = readClaim(new URL(cards[0]).hash);
+  const donor = await open("early donor", phone, base + "/?report=" + program);
+  await expect(
+    donor.locator('[aria-label="Returned to donors"]'),
+  ).toContainText("50 XLM", { timeout: 45000 });
+  await expect(donor.locator(".guarded").first()).toContainText(
+    "Claims closed early",
+  );
+  await donor.screenshot({ path: out + "/early.png", fullPage: true });
+  console.log("guardians closed a program early and its donor was repaid");
 }
 
 /** One screen for a judge, then a spending pass. */
@@ -357,7 +387,7 @@ async function scale() {
   console.log(`4,096 cards issued in ${seconds} s, and the last one claimed`);
 }
 
-const parts = { guardians, expiry, beside, scale };
+const parts = { guardians, expiry, early, beside, scale };
 try {
   const chosen = process.argv[2] ? [process.argv[2]] : Object.keys(parts);
   const results = await Promise.allSettled(chosen.map((name) => parts[name]()));

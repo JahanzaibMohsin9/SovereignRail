@@ -3,6 +3,10 @@ import qrcode from "qrcode-generator";
 import {
   ArrowUpRight,
   BriefcaseBusiness,
+  GraduationCap,
+  HeartPulse,
+  House,
+  Pill,
   Check,
   Copy,
   Download,
@@ -16,6 +20,7 @@ import {
   ScanLine,
   ShieldCheck,
   ShoppingBasket,
+  Undo2,
   X,
 } from "lucide-react";
 import xlmRun from "./xlm-run.json";
@@ -78,7 +83,9 @@ export const guardianActions = {
   UNPAUSE: "Program resumed",
   UPDATE_ROOT: "New round opened",
   REVOKE_CARDS: "Card cancelled",
-  CLAWBACK_EXPIRED: "Unclaimed money returned",
+  CLOSE_PROGRAM: "Claims closed early",
+  SET_MERCHANT: "Shop approved",
+  STOP_MERCHANT: "Shop stopped",
 };
 export const day = (seconds) =>
   new Date(seconds * 1000).toLocaleDateString("en-GB", {
@@ -89,7 +96,8 @@ export const day = (seconds) =>
 
 /** Turn an error into a message for the notice line. */
 export function explain(e) {
-  const rejected = e instanceof Refusal && [9, 13, 16, 17, 25].includes(e.code);
+  const rejected =
+    e instanceof Refusal && [9, 10, 13, 16, 17, 25, 28].includes(e.code);
   return {
     kind: rejected ? "blocked" : "error",
     text: rejected
@@ -161,7 +169,7 @@ export const LedgerNumber = () => (
     </p>
   </Explain>
 );
-export function Dialog({ label, onClose, children }) {
+export function Dialog({ label, onClose, className = "", children }) {
   const ref = useRef();
   useEffect(() => ref.current.showModal(), []);
   return (
@@ -170,6 +178,7 @@ export function Dialog({ label, onClose, children }) {
       onClose={onClose}
       onClick={(e) => e.target === ref.current && ref.current.close()}
       aria-label={label}
+      className={className}
     >
       <div className="cardview">
         <button
@@ -328,23 +337,40 @@ export function Ticket({ title, status, amount, asset, caption, purpose }) {
     </div>
   );
 }
+const kinds = {
+  1: ["Grocer", ShoppingBasket],
+  2: ["Pharmacy", Pill],
+  4: ["Lodging", House],
+  8: ["Learning", GraduationCap],
+  16: ["Software", BriefcaseBusiness],
+  32: ["Airline", Plane],
+  64: ["Wellness", HeartPulse],
+};
+/** The first shop a program covers, as a position in the list of shops. */
+export const firstShop = (allowed) =>
+  Math.max(
+    0,
+    merchants.findIndex((m) => m.category & allowed),
+  );
+/** Covered shops, and one that is not, to try the restriction. */
 export function Checkout({
   allowed,
   coveredOnly,
+  quiet,
   shop,
   onShop,
   amount,
   onAmount,
   asset,
 }) {
+  const refused = allowed & 32 ? 1 : 32;
   return (
     <>
       <div className="shops">
         {merchants.map((m, i) => {
-          const Icon = [ShoppingBasket, ShieldCheck, BriefcaseBusiness, Plane][
-            i
-          ];
-          if (coveredOnly && !(allowed & m.category)) return null;
+          const covered = !!(allowed & m.category);
+          if (!covered && (coveredOnly || m.category !== refused)) return null;
+          const [label, Icon] = kinds[m.category];
           return (
             <button
               key={m.address}
@@ -352,10 +378,8 @@ export function Checkout({
               onClick={() => onShop(i)}
             >
               <Icon size={17} />
-              {["Grocer", "Pharmacy", "Software", "Airline"][i]}
-              {allowed != null && !(allowed & m.category) && (
-                <small>Not covered</small>
-              )}
+              {label}
+              {!covered && !quiet && <small>Not covered</small>}
             </button>
           );
         })}
@@ -452,6 +476,8 @@ export function Activity({ id, created, asset, refresh }) {
                   <Fingerprint size={16} />
                 ) : e.kind === "guardian" ? (
                   <ShieldCheck size={16} />
+                ) : e.kind === "refund" ? (
+                  <Undo2 size={16} />
                 ) : (
                   <ShoppingBasket size={16} />
                 )}
@@ -462,13 +488,17 @@ export function Activity({ id, created, asset, refresh }) {
                     ? "A household claimed"
                     : e.kind === "guardian"
                       ? guardianActions[e.action] || e.action
-                      : e.merchant}
+                      : e.kind === "refund"
+                        ? "Returned to a donor"
+                        : e.merchant}
                 </b>
                 <small>
                   {e.kind === "claim" ? (
                     <code>code {e.marker.slice(0, 6)}…</code>
                   ) : e.kind === "guardian" ? (
                     `${e.approvals} guardians signed`
+                  ) : e.kind === "refund" ? (
+                    <code>{short(e.donor)}</code>
                   ) : (
                     "Paid from a voucher"
                   )}
@@ -526,7 +556,7 @@ export function Totals({ data }) {
     </>
   );
 }
-export function Sheet({ id, log = [] }) {
+export function Sheet({ id, log = [], heading: Heading = "h1" }) {
   const recorded = recordedRuns.find((r) => r.receipt.program === String(id));
   if (!log.length && recorded) log = recorded.log;
   const [data, setData] = useState(),
@@ -557,7 +587,7 @@ export function Sheet({ id, log = [] }) {
           <RefreshCw size={15} /> Refresh
         </button>
       </div>
-      <h2>Program #{id}</h2>
+      <Heading className="number">Program #{id}</Heading>
       {error ? (
         <p role="alert">
           {error} · Live data unavailable.{" "}

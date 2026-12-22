@@ -54,55 +54,63 @@ import {
 function CardDialog({ s, household, closed, onClose, onBeside, onAction }) {
   const link = claimLink({ ...s, ...household });
   return (
-    <Dialog label={"Claim card for " + household.name} onClose={onClose}>
-      <span className="eyebrow">CLAIM CARD</span>
-      <h2>{household.name}</h2>
-      <p>
-        {household.ref && household.ref + " · "}
-        {cash(s.denomination / 1e7, s.asset)}
-      </p>
-      <Qr text={link} label={"QR code for " + household.name} />
-      <p className="note">
-        Scan with a phone camera. Whoever holds this card can claim, so hand it
-        over in person.
-      </p>
-      <button className="primary wide" onClick={() => onBeside(household)}>
-        <Columns2 size={16} /> Try it beside this console
-      </button>
-      <div className="actions">
-        <CopyButton
-          className="outline"
-          text={link}
-          label="Copy claim link"
-          done="Link copied"
-        />
-        <a className="outline" href={link} target="_blank" rel="noreferrer">
-          <Smartphone size={16} /> Open as household
-        </a>
+    <Dialog
+      label={"Claim card for " + household.name}
+      onClose={onClose}
+      className="claimcard"
+    >
+      <div>
+        <span className="eyebrow">CLAIM CARD</span>
+        <h2>{household.name}</h2>
+        <p>
+          {household.ref && household.ref + " · "}
+          {cash(s.denomination / 1e7, s.asset)}
+        </p>
       </div>
-      {!closed && (
-        <div className="lost">
-          <span>
-            <b>Lost or stolen?</b> Two guardians can cancel this card until it
-            is claimed.
-          </span>
-          <div className="actions">
-            <button
-              className="outline"
-              disabled={!s.spares.length}
-              onClick={() => onAction("replace", household)}
-            >
-              Cancel and replace
-            </button>
-            <button
-              className="outline"
-              onClick={() => onAction("remove", household)}
-            >
-              Remove household
-            </button>
-          </div>
+      <Qr text={link} label={"QR code for " + household.name} />
+      <div>
+        <p className="note">
+          Scan with a phone camera. Whoever holds this card can claim, so hand
+          it over in person.
+        </p>
+        <button className="primary wide" onClick={() => onBeside(household)}>
+          <Columns2 size={16} /> Try it beside this console
+        </button>
+        <div className="actions">
+          <CopyButton
+            className="outline"
+            text={link}
+            label="Copy claim link"
+            done="Link copied"
+          />
+          <a className="outline" href={link} target="_blank" rel="noreferrer">
+            <Smartphone size={16} /> Open as household
+          </a>
         </div>
-      )}
+        {!closed && (
+          <div className="lost">
+            <span>
+              <b>Lost or stolen?</b> Two guardians can cancel this card until it
+              is claimed.
+            </span>
+            <div className="actions">
+              <button
+                className="outline"
+                disabled={!s.spares.length}
+                onClick={() => onAction("replace", household)}
+              >
+                Cancel and replace
+              </button>
+              <button
+                className="outline"
+                onClick={() => onAction("remove", household)}
+              >
+                Remove household
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
     </Dialog>
   );
 }
@@ -203,7 +211,7 @@ function Dashboard({ s, data, stale, onBeside }) {
                   ? "CLAIMS CLOSED"
                   : "PROGRAM LIVE"}
             </div>
-            <h2>{s.name}</h2>
+            <h1>{s.name}</h1>
             <p className="note">
               #{s.program} · {cash(s.denomination / 1e7, s.asset)} each ·{" "}
               {sentence(policy(s.allowed))}

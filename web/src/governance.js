@@ -1,4 +1,4 @@
-// Guardian actions. The vault accepts each one only with two of three ML-DSA-87
+// Guardian actions and refunds. The vault accepts each guardian action only with two of three ML-DSA-87
 // signatures over a message that names the vault, the program and the exact
 // action. The message is built here, so nobody signs bytes a server supplied.
 import { Buffer } from "buffer";
@@ -27,6 +27,8 @@ import { credential } from "./roster";
 export const THRESHOLD = 2;
 // The most cards the vault cancels in one call.
 const BATCH = 20;
+// The most donors the vault lists or repays in one call.
+const PAGE = 20;
 
 const big = (n) => {
   const b = Buffer.alloc(8);
@@ -55,11 +57,17 @@ const steps = {
     args: [bhex(root), u64(epoch)],
     signed: ["UPDATE_ROOT", raw(root), big(epoch)],
   }),
-  reclaim: (to) => ({
+  close: () => ({
+    label: "Claims closed",
+    method: "pqc_close_program",
+    args: [],
+    signed: ["CLOSE_PROGRAM"],
+  }),
+  // Needs no signature, because the vault only pays donors their own share.
+  refund: (donors) => ({
     label: "Money returned",
-    method: "pqc_clawback_expired",
-    args: [address(to)],
-    signed: ["CLAWBACK", Buffer.from(to)],
+    method: "refund_expired",
+    args: [vec(donors.map(address))],
   }),
 };
 const message = (s, nonce, [tag, ...rest]) =>
@@ -93,6 +101,19 @@ function catchUp(s, p) {
   }
 }
 
+/** Everyone who funded a program, newest first. */
+export async function donors(program) {
+  const all = [];
+  for (;;) {
+    const after = all.length ? address(all.at(-1).donor) : xdr.ScVal.scvVoid();
+    const { result } = await read(
+      call("get_donors", u64(program), after, u32(PAGE)),
+    );
+    all.push(...result);
+    if (result.length < PAGE) return all;
+  }
+}
+
 /** Work out the vault calls an action needs, ready for guardians to sign. */
 export async function plan(s, action) {
   if (s.pending) await finish(s);
@@ -102,7 +123,12 @@ export async function plan(s, action) {
   let missing = 0n;
   if (action.kind === "pause") list.push(steps.pause(true));
   if (action.kind === "resume") list.push(steps.pause(false));
-  if (action.kind === "reclaim") list.push(steps.reclaim(s.source));
+  if (action.kind === "close") list.push(steps.close());
+  if (action.kind === "refund") {
+    const due = (await donors(s.program)).filter((d) => d.share && !d.refunded);
+    for (let i = 0; i < due.length; i += PAGE)
+      list.push(steps.refund(due.slice(i, i + PAGE).map((d) => d.donor)));
+  }
   if (action.kind === "replace" || action.kind === "remove") {
     const card = s.households.find((h) => h.index === action.index);
     if (action.kind === "replace" && !s.spares.length)
@@ -132,7 +158,7 @@ export async function plan(s, action) {
     for (let i = 0; i < left.length; i += BATCH)
       list.push(steps.cancel(left.slice(i, i + BATCH)));
     list.push(steps.round(s.root, next));
-    const pool = p.total_funded - p.total_claimed - p.total_clawed_back;
+    const pool = p.total_funded - p.total_claimed;
     const need = BigInt(s.households.length) * p.denomination;
     if (need > pool)
       missing = (need - pool + p.denomination - 1n) / p.denomination;
@@ -142,7 +168,7 @@ export async function plan(s, action) {
     vouchers: Number(missing),
     steps: list.map((step, i) => ({
       ...step,
-      message: message(s, p.gov_nonce + BigInt(i), step.signed),
+      message: step.signed && message(s, p.gov_nonce + BigInt(i), step.signed),
     })),
   };
 }
@@ -192,17 +218,25 @@ export async function submit(
       );
       await fundProgram(s, vouchers, update);
     }
-    update("Checking the signatures on Stellar");
+    update(
+      step.signed
+        ? "Checking the signatures on Stellar"
+        : "Returning the money on Stellar",
+    );
     await send(s, step.label, [
       call(
         step.method,
         u64(s.program),
         ...step.args,
-        vec(
-          Object.entries(approvals).map(([index, { signatures }]) =>
-            approvalMap(signatures[i], Number(index)),
-          ),
-        ),
+        ...(step.signed
+          ? [
+              vec(
+                Object.entries(approvals).map(([index, { signatures }]) =>
+                  approvalMap(signatures[i], Number(index)),
+                ),
+              ),
+            ]
+          : []),
       ),
     ]);
   }

@@ -152,6 +152,7 @@ export async function payWithPass(s, shop, amount, update) {
         address(s.owner),
         address(merchants[shop].address),
         i128(stroops(amount)),
+        u64(0),
       ),
     ],
     {

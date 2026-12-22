@@ -1,9 +1,9 @@
 {
   "receipt": {
     "network": "Stellar Testnet",
-    "vault": "CCVYSSU57SM4NLUPZGIBA7AAUWWVNHN52Y2TS3C47I5BFNH56NE6MD5O",
-    "program": "188004426458774",
-    "ledger": 6377102,
+    "vault": "CDC5S5PLRQQPVNCTJEUTQH75WOY6UWUNDLHKRAUGBCID34TNUJ6RYK3M",
+    "program": "68226059524774",
+    "ledger": 6378121,
     "asset": "USDC",
     "token": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
     "name": "Grocery relief",
@@ -11,9 +11,9 @@
     "voucher": "0.5000000",
     "capacity": "10",
     "vouchers": "10",
-    "created": 1797909147,
+    "created": 1797914232,
     "paused": false,
-    "expires": 1800501139,
+    "expires": 1800506224,
     "funded": "5.0000000",
     "unclaimed": "4.5000000",
     "outstanding": "0.3000000",
@@ -28,33 +28,33 @@
   },
   "log": [
     {
-      "hash": "8b7dc3914f5de6781b6cce3015a8195315bf166856c37e128707bf98d1ec6a7e",
-      "ledger": 6377096,
+      "hash": "0c0242aed1f8d0a966681604d1081f18db71967e73a5a76f5a23ea815a748323",
+      "ledger": 6378113,
       "label": "Account"
     },
     {
-      "hash": "24020dd36162891c9b2ec64247e94ac73173331561e8e2bb69113771399e1b57",
-      "ledger": 6377097,
+      "hash": "90612bf88ae6e03619caadffcfb6029af32b3a40b40812c7cda92d13fb4804ed",
+      "ledger": 6378114,
       "label": "Exchange"
     },
     {
-      "hash": "d245ffbcdf731d0dba0b9735e124437b3a58532e5c9722cb7ebd954130173d84",
-      "ledger": 6377098,
+      "hash": "6127d19497eae6e27cdf052f32760a9c6098a68c992f214275bc5091cbab8a8c",
+      "ledger": 6378115,
       "label": "Program"
     },
     {
-      "hash": "f7ef53ed7b0d55deddc712c6ab9b8b7c0a1665b13a854c2c04ef7d7e73f8c506",
-      "ledger": 6377099,
+      "hash": "92e511593f9f83c379642062f617a58d15129b39fdeaf355aae3236e9dc9a785",
+      "ledger": 6378116,
       "label": "Funding"
     },
     {
-      "hash": "8a325be8b0e3b996a03d1bed300486ba906e56f924f098a95dce84f8633c9c16",
-      "ledger": 6377100,
+      "hash": "3628fd2dde82a22a4e017921426c48740a517cd607546e7a72c1d91680c6c522",
+      "ledger": 6378117,
       "label": "Claim"
     },
     {
-      "hash": "a908cce1573e7ef7e309834bd2219b5cb0cbed98e663ac382db736b8da5a7a54",
-      "ledger": 6377102,
+      "hash": "32162fc02cf0ba1074b6a236df5261b66de1bfadebd5d24b25c3a9567414d1ed",
+      "ledger": 6378120,
       "label": "Payment"
     }
   ]

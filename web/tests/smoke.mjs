@@ -16,8 +16,10 @@ try {
   await expect(
     p.getByRole("button", { name: "Start live demo" }),
   ).toBeEnabled();
-  await p.getByRole("button", { name: "$5.00 USDC" }).click();
   await expect(p.locator(".value")).toContainText("$0.50 USDC");
+  await expect(p.locator(".choice button").first()).toHaveText("$5.00 USDC");
+  await p.getByRole("button", { name: "500 XLM" }).click();
+  await expect(p.locator(".value")).toContainText("50 XLM");
   await p.getByText("Program options").click();
   await p.getByRole("checkbox").check();
   await expect(p.locator(".ticket")).toContainText("Travel & software");
@@ -26,6 +28,7 @@ try {
     await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   );
   await p.getByText("Evidence", { exact: true }).click();
+  await expect(p.getByRole("heading", { level: 1 })).toHaveCount(1);
   await expect(p.locator(".sheet").nth(0)).toContainText(
     "$45.00 paid = $600.00 USDC",
   );
@@ -74,7 +77,7 @@ try {
   await button("Pharmacy").click();
   await expect(p.locator(".why")).toContainText("Choose at least one");
   await button("Shelter").click();
-  await expect(p.locator(".why")).toContainText("has a shop in this demo");
+  await expect(p.locator(".why")).toHaveCount(0);
   await button("Groceries").click();
   await button("Pharmacy").click();
   await button("Shelter").click();
@@ -91,6 +94,23 @@ try {
   await expect(p.locator(".why")).toHaveText(
     "Resolve 2 possible repeats above to continue.",
   );
+  for (const [width, height] of [
+    [1280, 800],
+    [945, 818],
+    [390, 844],
+  ]) {
+    await p.setViewportSize({ width, height });
+    await button("Replace list").click();
+    await button("Use a sample list").click();
+    const clear = await p.evaluate(() => {
+      const box = document
+        .querySelector(".repeats article .decide")
+        .getBoundingClientRect();
+      const bar = document.querySelector(".task > .pager");
+      return box.top > 0 && box.bottom <= bar.getBoundingClientRect().top;
+    });
+    assert(clear, `repeat buttons are covered at ${width}px`);
+  }
   await fits("repeats");
   await button("Remove row 13").click();
   await expect(p.locator(".crowd")).toContainText("1 of 24 households");
