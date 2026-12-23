@@ -353,11 +353,19 @@ export const checks = [
         attempt(nullifier),
         attempt(alias),
       ]);
-      assert(replay === 13, "The vault accepts a second claim");
-      assert(aliased === 24, "The vault accepts a non-canonical nullifier");
+      // Once a program has ended, the vault refuses every claim for that reason.
+      const ended = replay === 10 && aliased === 10;
+      assert(ended || replay === 13, "The vault accepts a second claim");
+      assert(
+        ended || aliased === 24,
+        "The vault accepts a non-canonical nullifier",
+      );
       return {
         detail:
-          "The recorded Groth16 proof verifies with an independent BN254 library and fails for any other recipient. The vault refuses a repeat (13) and a non-canonical nullifier (24).",
+          "The recorded Groth16 proof verifies with an independent BN254 library and fails for any other recipient. " +
+          (ended
+            ? "This program has ended, so the vault refuses any new claim (10)."
+            : "The vault refuses a repeat (13) and a non-canonical nullifier (24)."),
         links: [txLink(recorded.hash)],
       };
     },

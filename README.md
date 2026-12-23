@@ -19,7 +19,9 @@
   <a href="docs/ARCHITECTURE.md">Architecture</a>
 </p>
 
-A relief agency has to show donors where a food grant went. Publishing the list of households that received it would put those people at risk.
+**Prove where aid went. Not who received it.**
+
+A relief agency has to show donors where a food grant went. Publishing the list of households that received it can put those people in danger. So today, donors take the agency's word or families lose their privacy.
 
 **SovereignRail does both jobs.** A household proves it is on the agency's list without saying which name is theirs. It gets a voucher that only approved shops can redeem. Donors reconcile every unit from the public ledger, and money nobody claims goes back to each of them in exact proportion.
 
@@ -36,6 +38,7 @@ The video was filmed on the public site during one Testnet run. That program's [
 
 | Time | Start here | What you will see |
 | --- | --- | --- |
+| **30 seconds** | [Try to cheat](https://sovereignrail.vercel.app/) | On the first page, click to claim a voucher twice, claim without being on the list, buy a flight with grocery money or overspend. The live vault refuses each one. Each click is a simulation, so nothing is sent. |
 | **3 minutes** | [Start the live demo](https://sovereignrail.vercel.app/) | Fund a program, claim a voucher, watch a second claim and an airline payment get refused, pay a grocer, then reconcile the total. |
 | **5 minutes** | [Run a program as an agency](https://sovereignrail.vercel.app/?agency) | Import 24 sample households, resolve a repeated ID and issue cards. Open **Live split view** to see the household, shop and donor pages update together. |
 | **Under a minute** | [`npm run judge`](#how-to-run) | Check the live deployment from your own terminal with separate cryptography libraries. |

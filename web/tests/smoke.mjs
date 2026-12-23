@@ -59,7 +59,7 @@ async function open(path) {
 }
 
 async function home() {
-  const { p } = await open("/");
+  const { p, fits, uncovered } = await open("/");
   await expect(
     p.getByRole("button", { name: "Start live demo" }),
   ).toBeEnabled();
@@ -67,9 +67,23 @@ async function home() {
   await expect(p.locator(".choice button").first()).toHaveText("$5.00 USDC");
   await p.getByRole("button", { name: "500 XLM" }).click();
   await expect(p.locator(".value")).toContainText("50 XLM");
-  await p.getByText("Program options").click();
-  await p.getByRole("checkbox").check();
-  await expect(p.locator(".ticket")).toContainText("Travel & software");
+  // Each attempt is put to the live vault, which has to refuse it.
+  for (const [cheat, reason] of [
+    ["Claim the same voucher twice", "Already claimed this round"],
+    ["Claim without being on the list", "Eligibility proof rejected"],
+    ["Buy a flight with grocery money", "outside this program"],
+    ["Spend more than the voucher holds", "Insufficient voucher balance"],
+  ]) {
+    const row = p.locator(".cheats li", { hasText: cheat });
+    await expect(async () => {
+      await row.getByRole("button").click();
+      await expect(row.locator(".refused")).toContainText(reason, {
+        timeout: 15000,
+      });
+    }).toPass({ timeout: 60000 });
+  }
+  await fits("home");
+  await uncovered("home");
   await p.setViewportSize({ width: 375, height: 820 });
   assert(
     await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),

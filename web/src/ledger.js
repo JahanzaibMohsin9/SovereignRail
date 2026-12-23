@@ -575,13 +575,12 @@ export function sponsorAccount() {
   return { sponsor: sponsor.secret(), source: sponsor.publicKey() };
 }
 const programId = () => parseInt(token().slice(0, 12), 16);
-export async function begin(asset, passkey, stipend = false) {
+export async function begin(asset, passkey) {
   const identity = await enroll(passkey);
   return save({
     ...sponsorAccount(),
     program: programId(),
     asset,
-    stipend,
     identity,
     secret: token(),
     salt: token(),
@@ -755,9 +754,9 @@ export async function prepare(s, update) {
   await openProgram(
     s,
     {
-      name: s.stipend ? "Employee benefit" : "Grocery relief",
-      mode: s.stipend ? 1 : 0,
-      allowed: s.stipend ? 48 : 3,
+      name: "Grocery relief",
+      mode: 0,
+      allowed: 3,
       root: s.proof.merkle_root,
       days: 30,
     },

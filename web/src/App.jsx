@@ -7,14 +7,12 @@ import {
   Fingerprint,
   Globe2,
   KeyRound,
-  LockKeyhole,
   Play,
   RotateCcw,
   ScanLine,
   ShieldCheck,
   Smartphone,
   Store,
-  Wallet,
   WifiOff,
 } from "lucide-react";
 import {
@@ -58,6 +56,7 @@ import {
   setLanguage,
 } from "./i18n";
 import Agency from "./Agency";
+import Cheats from "./Cheats";
 import Cosign from "./Cosign";
 import Enroll from "./Enroll";
 import Household from "./Household";
@@ -213,12 +212,13 @@ const Tools = () => (
     </div>
   </section>
 );
+/** Food and medicine, as the vault counts categories. */
+const allowed = 3;
 function Walkthrough() {
   const [s, setS] = useState(),
     [ready, setReady] = useState(false),
     [asset, setAsset] = useState("USDC"),
     [method, setMethod] = useState(false),
-    [stipend, setStipend] = useState(false),
     [busy, setBusy] = useState(""),
     [msg, setMsg] = useState(),
     [amount, setAmount] = useState("0.20"),
@@ -239,7 +239,6 @@ function Walkthrough() {
   const step = view ? 3 : claimed ? 2 : applied("Funding") ? 1 : 0;
   const denomination = asset === "XLM" ? 50 : 0.5;
   const limit = asset === "XLM" ? "20" : "0.20";
-  const allowed = stipend ? 48 : 3;
   // The balance is read first, so a new step never appears without its amount.
   const sync = async (session) => {
     const left = session.log.some((t) => t.label === "Claim")
@@ -247,7 +246,6 @@ function Walkthrough() {
       : null;
     setS(snapshot(session));
     setAsset(session.asset);
-    setStipend(session.stipend);
     setMethod(!!session.identity.id);
     setAvailable(left);
   };
@@ -256,7 +254,7 @@ function Walkthrough() {
       .then(async (session) => {
         if (session) {
           setAmount(session.asset === "USDC" ? "0.20" : "20");
-          setShop(firstShop(session.stipend ? 48 : 3));
+          setShop(firstShop(allowed));
           await sync(session);
         }
       })
@@ -279,7 +277,7 @@ function Walkthrough() {
     let current = snapshot(s);
     try {
       if (action === "start") {
-        current ||= await begin(asset, method, stipend);
+        current ||= await begin(asset, method);
         setFresh(false);
         setS(snapshot(current));
         await prepare(current, setBusy);
@@ -328,20 +326,15 @@ function Walkthrough() {
                 <Globe2 size={16} /> STELLAR TESTNET · GUIDED DEMO
               </div>
               <h1>
-                {stipend ? (
-                  "Benefits with clear limits."
-                ) : (
-                  <>
-                    Verifiable aid.
-                    <br />
-                    <em>Private eligibility.</em>
-                  </>
-                )}
+                Prove where aid went.
+                <br />
+                <em>Not who received it.</em>
               </h1>
               <p>
-                {stipend ? "Fund an employee stipend" : "Fund a relief program"}
-                , prove eligibility in your browser and pay an approved
-                merchant. No wallet or XLM required from the recipient.
+                Donors need proof. Publishing the list of families who got help
+                can put them in danger. Here a household proves it is on the
+                list without saying which name is theirs, and only approved
+                shops get paid.
               </p>
               <fieldset disabled={!!busy || !!s || !ready}>
                 <div className="between">
@@ -361,17 +354,6 @@ function Walkthrough() {
                 </div>
                 <b>Purchase approval</b>
                 <Approval passkey={method} onChange={setMethod} />
-                <details>
-                  <summary>Program options</summary>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={stipend}
-                      onChange={(e) => setStipend(e.target.checked)}
-                    />{" "}
-                    Run employee benefits instead of relief
-                  </label>
-                </details>
               </fieldset>
               <button
                 className="primary wide"
@@ -381,6 +363,10 @@ function Walkthrough() {
                 {s ? "Resume setup" : "Start live demo"}
                 <ArrowRight size={18} />
               </button>
+              <p className="note started">
+                No wallet or signup.{" "}
+                <Link href="/demo.mp4">Watch the 2-minute video</Link>
+              </p>
               <a className="handoff" href="/?agency">
                 <Building2 size={20} />
                 <span>
@@ -435,9 +421,7 @@ function Walkthrough() {
               <p>
                 {paid && !paying
                   ? "Your voucher balance reflects the confirmed payment. Open the live totals to check the entire pool."
-                  : stipend
-                    ? "Try the grocer to test the restriction, then pay for software."
-                    : "Try the airline to test the restriction, then pay the grocer."}
+                  : "Try the airline to test the restriction, then pay the grocer."}
               </p>
               <button
                 className="plain"
@@ -514,72 +498,41 @@ function Walkthrough() {
         ) : (
           <aside>
             <Ticket
-              title={stipend ? "WORK BENEFIT" : "RELIEF VOUCHER"}
+              title="RELIEF VOUCHER"
               status={
                 claimed ? "Issued" : s?.owner ? "Ready to claim" : "Preview"
               }
               amount={claimed ? (available ?? "—") : denomination}
               asset={asset}
               caption={claimed ? "Available to spend" : "Voucher value"}
-              purpose={stipend ? "Travel & software" : "Food & medicine"}
+              purpose="Food & medicine"
             />
-            <section className="panel context">
-              <h3 className="number">
-                {s ? "Program #" + s.program : "How the demo works"}
-              </h3>
-              {s ? (
-                <>
+            {s ? (
+              <section className="panel context">
+                <h3 className="number">Program #{s.program}</h3>
+                <div className="row">
+                  <span>Proof generation</span>
+                  <b>{s.provingMs ? s.provingMs + " ms" : "Pending"}</b>
+                </div>
+                <div className="row">
+                  <span>Fee payer</span>
+                  <Link href={explorer + "/account/" + s.source}>
+                    Sponsor {short(s.source)}
+                  </Link>
+                </div>
+                {s.owner && (
                   <div className="row">
-                    <span>Proof generation</span>
-                    <b>{s.provingMs ? s.provingMs + " ms" : "Pending"}</b>
-                  </div>
-                  <div className="row">
-                    <span>Fee payer</span>
-                    <Link href={explorer + "/account/" + s.source}>
-                      Sponsor {short(s.source)}
+                    <span>Recipient</span>
+                    <Link href={explorer + "/contract/" + s.owner}>
+                      {short(s.owner)}
                     </Link>
                   </div>
-                  {s.owner && (
-                    <div className="row">
-                      <span>Recipient</span>
-                      <Link href={explorer + "/contract/" + s.owner}>
-                        {short(s.owner)}
-                      </Link>
-                    </div>
-                  )}
-                  {s.log.length > 0 && <History log={s.log} />}
-                </>
-              ) : (
-                <>
-                  {[
-                    [
-                      Wallet,
-                      "An isolated test pool",
-                      "A separate faucet-funded sponsor pays every fee.",
-                    ],
-                    [
-                      LockKeyhole,
-                      "Local proof generation",
-                      "Your eligibility secret stays in this browser.",
-                    ],
-                    [
-                      FileCheck2,
-                      "Totals anyone can check",
-                      "Compare every balance with the Stellar vault.",
-                    ],
-                  ].map(([Icon, title, detail]) => (
-                    <div key={title} className="feature">
-                      <Icon size={20} />
-                      <div>
-                        <b>{title}</b>
-                        <small>{detail}</small>
-                      </div>
-                    </div>
-                  ))}
-                  <Link href="/demo.mp4">Watch the 2-minute video</Link>
-                </>
-              )}
-            </section>
+                )}
+                {s.log.length > 0 && <History log={s.log} />}
+              </section>
+            ) : (
+              <Cheats />
+            )}
           </aside>
         )}
       </div>
