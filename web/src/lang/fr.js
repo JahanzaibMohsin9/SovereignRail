@@ -44,6 +44,7 @@ export default {
   "Charge voucher": "Encaisser le bon",
   "Charge vouchers from any phone or tablet. There is nothing to install, and the money arrives in seconds.":
     "Encaissez des bons depuis n’importe quel téléphone ou tablette. Rien à installer, et l’argent arrive en quelques secondes.",
+  "Charge {amount}": "Encaisser {amount}",
   "Check payment": "Vérifier le paiement",
   "Checking the card": "Vérification de la carte",
   "Checking the pass": "Vérification du pass",
@@ -90,6 +91,8 @@ export default {
   "Details copied": "Informations copiées",
   "Did staff scan it for you? Check its balance":
     "Le personnel l’a scannée pour vous ? Vérifiez son solde",
+  "Do not hand over the goods yet. Charge the rest as a new bill.":
+    "Ne remettez pas encore les produits. Encaissez le reste sur une nouvelle facture.",
   "Does the shop show a bill?": "Le magasin affiche une facture ?",
   Done: "Terminé",
   "Each card works once. If you did not claim it, contact the agency that gave you the card.":
@@ -407,6 +410,7 @@ export default {
     "Cette facture a expiré. Rien n’a été débité.",
   "This bill is for a different program.":
     "Cette facture est pour un autre programme.",
+  "This bill is not fully paid.": "Cette facture n’est pas entièrement payée.",
   "This bill was already paid": "Cette facture a déjà été payée",
   "This bill was already paid.": "Cette facture a déjà été payée.",
   "This browser holds the key to the shop’s test account. The agency never sees it.":
@@ -546,6 +550,8 @@ export default {
     "{amount} attendent d’être encaissés par les magasins. Ils reviennent sur votre bon s’ils ne le sont pas sous 24 heures.",
   "{amount} paid": "{amount} payés",
   "{list} & {last}": "{list} et {last}",
+  "{paid} of {total} arrived. {due} is missing.":
+    "{paid} reçus sur {total}. Il manque {due}.",
   "{reason}. Simulation rejected. No funds moved.":
     "{reason}. Refusé par la simulation. Aucun argent n’a bougé.",
   "{spent} of {limit} spent · purchases: {used} of {total}":

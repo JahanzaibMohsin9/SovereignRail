@@ -13,6 +13,7 @@ import {
   readKey,
   readRequest,
   readShop,
+  stillDue,
   toFrames,
 } from "../src/packet.js";
 
@@ -129,4 +130,14 @@ test("bills and shop details are checked", () => {
   const details = { name: "Corner Bakery", category: 1, address: shop };
   assert.deepEqual(readShop(packShop(details)), details);
   assert.throws(() => readShop("srs1.abc"), /incomplete/);
+});
+
+test("a bill that was lowered before it was paid is never settled", () => {
+  const bill = { amount: "900000000" };
+  assert.equal(stillDue(bill, 0.0001), 89.9999);
+  assert.equal(stillDue(bill, 89.9999999), 0.0000001);
+  assert.equal(stillDue(bill, 90), null);
+  // Sums that binary fractions cannot hold exactly.
+  assert.equal(stillDue({ amount: 3000000n }, 0.1 + 0.2), null);
+  assert.equal(stillDue({ amount: 1n }, 1e-7), null);
 });

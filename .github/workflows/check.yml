@@ -23,7 +23,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - run: rustup target add wasm32-unknown-unknown
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: cargo test --locked
+      - name: Build the browser prover and check it against the deployed key
+        run: npm run proof --prefix web
   browser:
     runs-on: ubuntu-latest
     steps:
@@ -31,8 +36,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: rustup target add wasm32-unknown-unknown
       - run: npm ci --prefix relayer && npm test --prefix relayer
-      - run: npm ci --prefix web && npm run build --prefix web
+      - run: npm ci --prefix web && npm run lint --prefix web
+      - name: Build without Rust, as a first-time visitor would
+        run: |
+          mkdir "$RUNNER_TEMP/no-rust"
+          printf '#!/bin/sh\nexit 1\n' > "$RUNNER_TEMP/no-rust/cargo"
+          chmod +x "$RUNNER_TEMP/no-rust/cargo"
+          PATH="$RUNNER_TEMP/no-rust:$PATH" npm run build --prefix web
       - run: npm run test:unit --prefix web
       - run: npm run test:smoke --prefix web

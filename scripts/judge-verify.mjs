@@ -54,4 +54,5 @@ const count = (state) => results.filter((r) => r.state === state).length;
 console.log(
   `${count("pass")} of ${checks.length} passed, ${count("fail")} failed, ${count("skip")} skipped in ${((Date.now() - started) / 1000).toFixed(1)} s\n`,
 );
-process.exitCode = count("fail") ? 1 : 0;
+// Only a full answer counts as success.
+process.exitCode = count("fail") || results.some((r) => r.offline) ? 1 : 0;

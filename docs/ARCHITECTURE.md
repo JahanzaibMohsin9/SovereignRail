@@ -188,4 +188,4 @@ npm ci --prefix web
 npm run dev --prefix web
 ```
 
-Keep `.env.relayer.json`, `.env.judge-guardians.json` and `relayer/data/pk.bin` out of version control. Publish only the reviewed static output of `npm run build --prefix web`. Deployment writes the public proving parameters to `web/public/parameters.bin`. Commit that file with `web/src/judge.json`, `relayer/data/vk.json` and `deployment.testnet.json`. The browser build fails if they do not match the circuit. No treasury keys or operator endpoints belong in the hosting project.
+Keep `.env.relayer.json`, `.env.judge-guardians.json` and `relayer/data/pk.bin` out of version control. Publish only the reviewed static output of `npm run build --prefix web`. Deployment writes the public proving parameters to `web/public/parameters.bin`. Commit that file with `web/src/judge.json`, `relayer/data/vk.json` and `deployment.testnet.json`. Run `npm run proof --prefix web` to rebuild the browser prover. It fails if the parameters do not match the circuit. No treasury keys or operator endpoints belong in the hosting project.

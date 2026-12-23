@@ -48,6 +48,19 @@ function assert(ok, message) {
   if (!ok) throw Error(message);
 }
 
+/** True when no answer came back, which says nothing about the evidence. */
+export function unreachable(e) {
+  const status = e.status ?? e.response?.status;
+  if (status) return status === 429 || status >= 500;
+  // The SDK's client marks its own errors, and fetch throws a TypeError.
+  return (
+    Boolean(e.isAxiosError) ||
+    (e instanceof TypeError &&
+      /^(fetch failed|Failed to fetch|Load failed|NetworkError)/.test(
+        e.message,
+      ))
+  );
+}
 /** A public server can drop one request, so every read gets three tries. */
 async function retry(operation) {
   for (let n = 0; ; n++) {
@@ -63,7 +76,10 @@ async function retry(operation) {
 async function transaction(id) {
   const found = await retry(async () => {
     const res = await fetch(`${HORIZON}/transactions/${id}`);
-    if (!res.ok) throw Error(`Horizon answered ${res.status} for ${id}`);
+    if (!res.ok)
+      throw Object.assign(Error(`Horizon answered ${res.status} for ${id}`), {
+        status: res.status,
+      });
     return res.json();
   });
   assert(found.successful, "The transaction failed on the ledger");
@@ -602,7 +618,15 @@ export function audit(context, report) {
         result = { state: "pass", ...(await run(context)) };
         if (result.skipped) result.state = "skip";
       } catch (e) {
-        result = { state: "fail", detail: e.message, links: [] };
+        result = unreachable(e)
+          ? {
+              state: "skip",
+              offline: true,
+              detail:
+                "Stellar’s public server did not answer, so this was not checked. Try again in a moment.",
+              links: [],
+            }
+          : { state: "fail", detail: e.message, links: [] };
       }
       report?.(i, { name, ...result });
       return { name, ...result };

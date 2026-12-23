@@ -44,6 +44,7 @@ export default {
   "Charge voucher": "خصم من القسيمة",
   "Charge vouchers from any phone or tablet. There is nothing to install, and the money arrives in seconds.":
     "اقبل القسائم من أي هاتف أو جهاز لوحي. لا حاجة إلى تثبيت شيء، ويصل المال خلال ثوانٍ.",
+  "Charge {amount}": "اطلب {amount}",
   "Check payment": "تحقق من الدفعة",
   "Checking the card": "جارٍ فحص البطاقة",
   "Checking the pass": "جارٍ فحص التصريح",
@@ -90,6 +91,8 @@ export default {
   "Details copied": "نُسخت البيانات",
   "Did staff scan it for you? Check its balance":
     "هل مسحها الموظفون نيابة عنك؟ تحقق من رصيدها",
+  "Do not hand over the goods yet. Charge the rest as a new bill.":
+    "لا تسلّم البضاعة بعد. اطلب المبلغ المتبقي في فاتورة جديدة.",
   "Does the shop show a bill?": "هل يعرض المتجر فاتورة؟",
   Done: "تم",
   "Each card works once. If you did not claim it, contact the agency that gave you the card.":
@@ -397,6 +400,7 @@ export default {
   "This bill has expired. Nothing was charged.":
     "انتهت صلاحية هذه الفاتورة. لم يُخصم شيء.",
   "This bill is for a different program.": "هذه الفاتورة لبرنامج آخر.",
+  "This bill is not fully paid.": "لم تُدفع هذه الفاتورة بالكامل.",
   "This bill was already paid": "سبق دفع هذه الفاتورة",
   "This bill was already paid.": "سبق دفع هذه الفاتورة.",
   "This browser holds the key to the shop’s test account. The agency never sees it.":
@@ -534,6 +538,8 @@ export default {
     "ينتظر {amount} أن تحصّله المتاجر. يعود إلى قسيمتك إذا لم تفعل خلال 24 ساعة.",
   "{amount} paid": "دُفع {amount}",
   "{list} & {last}": "{list} و{last}",
+  "{paid} of {total} arrived. {due} is missing.":
+    "وصل {paid} من {total}. المتبقي {due}.",
   "{reason}. Simulation rejected. No funds moved.":
     "{reason}. رفضته المحاكاة. لم يُنقل أي مال.",
   "{spent} of {limit} spent · purchases: {used} of {total}":

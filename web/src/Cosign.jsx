@@ -386,7 +386,7 @@ function Watch({ g, busy, run, onRequest, onReturned }) {
   );
 }
 
-function Review({ g, request, busy, onSign, onSend, onClose }) {
+function Review({ request, busy, onSign, onSend, onClose }) {
   const { data, facts, mine, names, approvals, threshold, state } = request;
   const signed = Object.keys(approvals).map(Number);
   const done = signed.includes(mine);

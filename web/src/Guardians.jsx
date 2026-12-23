@@ -40,7 +40,7 @@ import {
 const closed = (data) => data.expires * 1000 <= Date.now();
 
 const copy = {
-  pause: (s) => ({
+  pause: () => ({
     title: "Pause this program?",
     text: "No card can be claimed and no shop can be paid until two guardians resume it. Every balance stays as it is.",
     button: "Pause program",

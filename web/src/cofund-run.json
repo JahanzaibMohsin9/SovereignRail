@@ -7,5 +7,44 @@
     "3a533e2892b3d00e7a461befb9058481c05d42b59968196c04ae5be9ed1048b2",
     "6b05c05738eaca0a69973051eb0bd4da5f17da10a22edb237d6274231995c862"
   ],
-  "refund": "93792b1a39e3b6669799141dfa287caaeaf44d84e1b9a406f55a62bd06326af8"
+  "refund": "93792b1a39e3b6669799141dfa287caaeaf44d84e1b9a406f55a62bd06326af8",
+  "events": [
+    {
+      "id": "0027412800565587968-0000000005",
+      "hash": "93792b1a39e3b6669799141dfa287caaeaf44d84e1b9a406f55a62bd06326af8",
+      "ledger": 6382540,
+      "kind": "refund",
+      "donor": "GBRDWOCFOJRIKB4S3ZKC5GG6HXVAKJEYZG6BD3LDB3QKOSN5NTW37AIC",
+      "amount": "117.8571428",
+      "time": 1797936357
+    },
+    {
+      "id": "0027412800565587968-0000000003",
+      "hash": "93792b1a39e3b6669799141dfa287caaeaf44d84e1b9a406f55a62bd06326af8",
+      "ledger": 6382540,
+      "kind": "refund",
+      "donor": "GBLSZER7CL4DEJ37YISFV53UDEGRD2IM6PFTNR3QGUHXXKOF3DOYD2BQ",
+      "amount": "26.1904762",
+      "time": 1797936357
+    },
+    {
+      "id": "0027412800565587968-0000000001",
+      "hash": "93792b1a39e3b6669799141dfa287caaeaf44d84e1b9a406f55a62bd06326af8",
+      "ledger": 6382540,
+      "kind": "refund",
+      "donor": "GCHMAGSW7G4UICZ5RE75ZV36V5D53TDQLPBV6LWCAUXJJSYNAHVISEFU",
+      "amount": "39.2857143",
+      "time": 1797936357
+    },
+    {
+      "id": "0027412710371262464-0000000000",
+      "hash": "a3060ae2bbd4023666a536402d82ea1ccc7ac15e7aa2a750263c094e8357e1b8",
+      "ledger": 6382519,
+      "kind": "claim",
+      "marker": "17b3df3fc540c40e3401af237696a4d4fd0a7f75ad6c2ee4090c866650f71eb0",
+      "owner": "CAA2LMPW4DIO6XHDKHVI2JLUYMLWXJ3QNFX42MZMPGPNL3ZD4GEVKOV3",
+      "amount": "50.0000000",
+      "time": 1797936252
+    }
+  ]
 }

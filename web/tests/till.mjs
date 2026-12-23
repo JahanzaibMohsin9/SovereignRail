@@ -286,4 +286,44 @@ async function unfinished() {
   console.log("a printed card did the same, and the day's total adds up");
 }
 
-await run({ shop, join, demo, unfinished });
+/** A customer lowers the amount in the bill's link before paying it. */
+async function short() {
+  const p = await agency("short-agency", { list: "Name\nAda\nBen" });
+  const cards = await links(p);
+  const { program } = readClaim(new URL(cards[0]).hash);
+  const [ada, till] = await Promise.all([
+    open("short-ada", phone, cards[0]),
+    open("short-till", tablet, "/?merchant=" + program),
+  ]);
+  await heading(till, "Which shop is this?");
+  await till.locator(".picks button").first().click();
+  await heading(till, "Enter the bill.");
+  await button(ada, "Claim privately").click();
+  await claimed(ada);
+  await charge(till, "12.5");
+  const [page, data] = (await billOf(till)).split("#");
+  const bill = JSON.parse(Buffer.from(data, "base64url"));
+  bill[2] = "1000";
+  await ada.goto(
+    page + "#" + Buffer.from(JSON.stringify(bill)).toString("base64url"),
+  );
+  await heading(ada, "Pay this bill?");
+  await button(ada, "Approve 0.0001 XLM").click();
+  await heading(till, "This bill is not fully paid.");
+  await expect(till.locator(".short")).toContainText(
+    "0.0001 XLM of 12.5 XLM arrived. 12.4999 XLM is missing.",
+  );
+  await expect(till.locator(".settled")).toHaveCount(0);
+  await sizes(till, "short");
+  await button(till, "Charge 12.4999 XLM").click();
+  await expect(till.locator(".asking .qr")).toBeVisible();
+  await ada.goto(await billOf(till));
+  await button(ada, "Approve 12.4999 XLM").click();
+  await settled(till);
+  await expect(till.locator(".takings strong")).toHaveText("12.5 XLM", {
+    timeout: 40000,
+  });
+  console.log("a lowered bill warned the shop, and the rest was charged");
+}
+
+await run({ shop, join, demo, unfinished, short });

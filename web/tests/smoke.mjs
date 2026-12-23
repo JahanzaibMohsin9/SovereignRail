@@ -8,6 +8,12 @@ import { enrollCode } from "../src/packet.js";
 import agencyRun from "../src/agency-run.json" with { type: "json" };
 import { amountsReadLeftToRight, nothingCovered, watch } from "./health.mjs";
 import { updates } from "./update.mjs";
+const recorded = ["agency", "guardian", "cofund", "video"].map(
+  (run) =>
+    JSON.parse(
+      fs.readFileSync(new URL(`../src/${run}-run.json`, import.meta.url)),
+    ).receipt.program,
+);
 const base = "http://127.0.0.1:4199";
 const sizes = [
   [1280, 800],
@@ -48,7 +54,7 @@ async function open(path) {
       assert.equal(problem, undefined, `${what} at ${width}px`);
     }
   }
-  await p.goto(base + path);
+  await p.goto(path === "about:blank" ? path : base + path);
   return { p, button, fits, uncovered };
 }
 
@@ -291,6 +297,27 @@ async function report() {
   await expect(p.locator("main")).toHaveText("Invalid program number.");
 }
 
+/** Stellar's free service keeps events for a week. The reports must outlive it. */
+async function expired() {
+  for (const program of recorded) {
+    const { p } = await open("about:blank");
+    await p.route("https://soroban-testnet.stellar.org/**", async (route) => {
+      const answer = await route.fetch().catch(() => null);
+      // The app tries again after a dropped connection, so let it.
+      if (!answer) return route.abort().catch(() => {});
+      const body = await answer.json();
+      if (body.result?.events) body.result.events = [];
+      await route.fulfill({ response: answer, json: body });
+    });
+    await p.goto(base + "/?report=" + program);
+    await expect(p.locator(".report"), program).toContainText(
+      "Every claim and payment is listed below",
+      { timeout: 60000 },
+    );
+    await p.context().close();
+  }
+}
+
 async function broken() {
   const { p } = await open("/?claim&lang=en#broken");
   await expect(p.getByRole("alert")).toContainText("incomplete");
@@ -316,6 +343,7 @@ try {
     language,
     amounts,
     report,
+    expired,
     broken,
     update: () => updates(browser),
   };

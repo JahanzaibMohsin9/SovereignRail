@@ -3044,6 +3044,17 @@ form.paste input {
   color: #6b4700;
   background: #fff3d2;
 }
+.paid.short h1 {
+  margin-bottom: 8px;
+}
+.paid.short > .primary {
+  margin: 18px 0 12px;
+}
+.paid.short > .textbutton {
+  display: block;
+  margin: 0 auto;
+}
+.paid.short > span,
 .settled.offline > span {
   color: #6b4700;
   background: #fff3d2;

@@ -1,6 +1,6 @@
 async function load(url) {
   const res = await fetch(url);
-  if (!res.ok) throw Error("Missing proof assets. Run npm run proof first.");
+  if (!res.ok) throw Error("Missing proof assets. Restart with npm start.");
   return new Uint8Array(await res.arrayBuffer());
 }
 // Only proofs need the megabyte of proving parameters.

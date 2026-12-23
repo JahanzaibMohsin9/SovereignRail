@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   Store,
   TicketX,
+  TriangleAlert,
   WifiOff,
 } from "lucide-react";
 import {
@@ -27,7 +28,7 @@ import {
   postBill,
   takings,
 } from "./till";
-import { billLink, packShop } from "./packet";
+import { billLink, packShop, stillDue } from "./packet";
 import { claimLink } from "./roster";
 import Assist from "./Assist";
 import { Collect, Queue } from "./Queue";
@@ -423,7 +424,12 @@ function Till({ t, onLeave }) {
       const got = await paidTowards(bill).catch(() => 0);
       if (!active) return;
       if (!got) return (timer = setTimeout(look, 1800));
-      setPaid((now) => ({ ...now, amount: got, reference: bill.reference }));
+      setPaid((now) => ({
+        ...now,
+        amount: got,
+        reference: bill.reference,
+        due: stillDue(bill, got),
+      }));
       setScanning(false);
       setMsg(null);
       keep(null);
@@ -444,8 +450,11 @@ function Till({ t, onLeave }) {
     const timer = setInterval(refresh, 2500);
     return () => clearInterval(timer);
   }, [paid?.reference, !!proof]);
-  async function charge(e) {
+  function charge(e) {
     e.preventDefault();
+    return ask(amount);
+  }
+  async function ask(amount) {
     setMsg(null);
     let next;
     try {
@@ -534,6 +543,53 @@ function Till({ t, onLeave }) {
         <Queue t={t} online={online} onChange={refresh} />
       </div>
     );
+  if (paid?.due) {
+    // Seven places, because a tiny number would print as 1e-7.
+    const [got, due, total] = [paid.amount, paid.due, paid.amount + paid.due]
+      .map((n) => n.toFixed(7))
+      .map((n) => cash(n, t.asset));
+    return (
+      <div className="household">
+        <section className="panel paid short" role="alert">
+          <span>
+            <TriangleAlert size={34} />
+          </span>
+          <h1>{say("This bill is not fully paid.")}</h1>
+          <p>
+            {say("{paid} of {total} arrived. {due} is missing.", {
+              paid: got,
+              total,
+              due,
+            })}
+          </p>
+          <p className="note">
+            {say(
+              "Do not hand over the goods yet. Charge the rest as a new bill.",
+            )}
+          </p>
+          <button
+            className="primary wide"
+            onClick={() => {
+              setPaid(null);
+              ask(paid.due.toFixed(7));
+            }}
+          >
+            {say("Charge {amount}", { amount: due })} <ArrowRight size={18} />
+          </button>
+          <button
+            className="textbutton"
+            onClick={() => {
+              setPaid(null);
+              setAmount("");
+            }}
+          >
+            {say("Next customer")}
+          </button>
+        </section>
+        <Takings t={t} list={list} />
+      </div>
+    );
+  }
   if (paid)
     return (
       <div className="household">

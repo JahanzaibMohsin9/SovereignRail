@@ -36,9 +36,12 @@ pub const MERKLE_DEPTH: usize = 12;
 const FULL_ROUNDS: usize = 8;
 const PARTIAL_ROUNDS: usize = 57;
 
+/// Rows for the three elements of the Poseidon state.
+type Rows = Vec<[Fr; 3]>;
+
 /// Round constants and MDS matrix as field elements.
-fn poseidon_params() -> &'static (Vec<[Fr; 3]>, Vec<[Fr; 3]>) {
-    static PARAMS: OnceLock<(Vec<[Fr; 3]>, Vec<[Fr; 3]>)> = OnceLock::new();
+fn poseidon_params() -> &'static (Rows, Rows) {
+    static PARAMS: OnceLock<(Rows, Rows)> = OnceLock::new();
     PARAMS.get_or_init(|| {
         let rows = |limbs: &[[u64; 4]]| {
             limbs

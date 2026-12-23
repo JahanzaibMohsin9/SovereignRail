@@ -25,6 +25,8 @@ import { cardKeys } from "./card";
 import { openBackup, sealBackup } from "./backup-file";
 import agencyRun from "./agency-run.json";
 import guardianRun from "./guardian-run.json";
+import cofundRun from "./cofund-run.json";
+import videoRun from "./video-run.json";
 import { feeBump, needsFeeBump } from "./fees";
 import { signWithWallet } from "./varial";
 import { phrase } from "./i18n";
@@ -270,7 +272,7 @@ export async function receipt(id) {
 /**
  * Claims and payments for one program, as any member of the public sees them.
  * Stellar RPC keeps about a week of events, so this browser remembers the ones
- * it has read. The recorded agency run ships with a saved copy.
+ * it has read. The recorded runs, which the README links to, ship with a copy.
  */
 export async function activity(id, created) {
   const [h, shops] = await Promise.all([
@@ -355,8 +357,9 @@ export async function activity(id, created) {
   const memory = "events-" + vault + "-" + id;
   const known = new Map();
   const saved =
-    [agencyRun, guardianRun].find((run) => run.receipt.program === String(id))
-      ?.events || [];
+    [agencyRun, guardianRun, cofundRun, videoRun].find(
+      (run) => run.receipt.program === String(id),
+    )?.events || [];
   for (const e of [...saved, ...((await get(memory)) || []), ...events])
     known.set(e.id, e);
   const all = [...known.values()].sort((a, b) => (a.id < b.id ? 1 : -1));

@@ -15,6 +15,7 @@
   <a href="https://sovereignrail.vercel.app/?merchant">Open a shop till</a> ·
   <a href="https://sovereignrail.vercel.app/?report=144514400250586">Read a donor report</a> ·
   <a href="https://sovereignrail.vercel.app/?replay">Verify the evidence</a> ·
+  <a href="#how-to-run">Run it yourself</a> ·
   <a href="docs/ARCHITECTURE.md">Architecture</a>
 </p>
 
@@ -37,15 +38,24 @@ The video was filmed on the public site during one Testnet run. That program's [
 | --- | --- | --- |
 | **3 minutes** | [Start the live demo](https://sovereignrail.vercel.app/) | Fund a program, claim a voucher, watch a second claim and an airline payment get refused, pay a grocer, then reconcile the total. |
 | **5 minutes** | [Run a program as an agency](https://sovereignrail.vercel.app/?agency) | Import 24 sample households, resolve a repeated ID and issue cards. Open **Live split view** to see the household, shop and donor pages update together. |
-| **Under a minute** | `npm run judge` | Check the live deployment from your own terminal with separate cryptography libraries. |
+| **Under a minute** | [`npm run judge`](#how-to-run) | Check the live deployment from your own terminal with separate cryptography libraries. |
+
+## How to run
+
+You need Node 24. No Rust, API keys, wallet or deployment.
 
 ```sh
 git clone https://github.com/JahanzaibMohsin9/SovereignRail && cd SovereignRail
-npm ci --prefix web
-npm run judge
+npm start
 ```
 
-The checker needs Node 24 and no keys. It reads Stellar directly and never writes. The same seven checks run in the browser under [Evidence](https://sovereignrail.vercel.app/?replay).
+Open <http://localhost:5173>. The app runs on your computer and talks to the vault on Stellar Testnet.
+
+In a second terminal, check the live deployment. It needs no keys, reads Stellar directly and never writes. The same seven checks run in the browser under [Evidence](https://sovereignrail.vercel.app/?replay).
+
+```sh
+npm run judge
+```
 
 ```text
 PASS  Contract code and storage
@@ -58,6 +68,40 @@ PASS  No personal data in events
 
 7 of 7 passed, 0 failed, 0 skipped
 ```
+
+Stellar's public server keeps events for about seven days, so the last check says `SKIP` when there were none in that time. A check also says `SKIP` when that server did not answer, so run it again.
+
+To test the code:
+
+```sh
+npm run test:unit --prefix web       # lists, cards, backups, bills, offline payments, languages
+npm run build --prefix web && npm run test:smoke --prefix web    # needs Google Chrome
+cargo test --locked                  # needs Rust: contracts, real Groth16 proofs, ML-DSA-87
+```
+
+The compiled prover is in the repository, with a hash of the source it was built from. To build it from that source, install Rust, run `rustup target add wasm32-unknown-unknown` and then `npm run proof --prefix web`. That also checks the public parameters against the deployed verifying key. [Every push](.github/workflows/check.yml) does the same on a clean machine.
+
+<details>
+<summary><b>End-to-end tests on Testnet</b></summary>
+
+These use installed Google Chrome with separate browser profiles, and **create new Testnet programs**. Keep the development app running, or set `BASE_URL` to another deployment. Set `CHROME=chromium` for a Playwright-managed browser.
+
+| Command, with `--prefix web` | What it covers |
+| --- | --- |
+| `npm run test:live` | The demo in XLM and USDC, refusals, reloads and receipts |
+| `npm run test:agency` | 24 households, printed cards, an encrypted backup and forged cards. It also checks that no request contains a name, ID, phone number or voucher code. Add `-- USDC` for dollars |
+| `npm run test:guardians` | Pause, replacement, a second round, refunds, passes and 4,096 households |
+| `npm run test:multi-guardian` | Guardians in separate browser profiles |
+| `npm run test:till` | Till codes, scanned bills, printed cards, a new shop and an interrupted payment. A bill whose amount was lowered warns the shop |
+| `npm run test:enroll` | Households that keep their own secret |
+| `npm run test:cofund` | Several donors, one pool and exact refunds |
+| `npm run test:wallet` | Giving and joining as a shop with a wallet. A stand-in signs with a real key, because Varial cannot be installed in a test |
+| `npm run test:languages` | Four languages at four widths, with no word cut off |
+| `npm run test:offline` | Cards made offline, offline payments and a pass cancelled before settlement. Needs `npm run build`, then `npm run preview` with `BASE_URL=http://localhost:4173` |
+
+Most take `-- part` to run one part. [AGENTS.md](AGENTS.md) lists them.
+
+</details>
 
 ## How it works
 
@@ -98,6 +142,20 @@ At every moment, each program satisfies one equation that anyone can check:
 | **Shops** | A [till](https://sovereignrail.vercel.app/?merchant) in any browser. Charge a bill by QR code, six-digit code or printed card. Take signed payments offline and settle them with one press. |
 | **Donors** | A [report](https://sovereignrail.vercel.app/?report=144514400250586) built from the ledger, with every payment linked to its proof. It draws where the money is, lists the approved shops and every guardian action, and downloads as one audit file. Donors can add to the same pool, from a test account or their own Varial wallet, and see the share that would come back. |
 | **Guardians** | Separate [signing devices](https://sovereignrail.vercel.app/?guardian) with post-quantum keys. Each device rebuilds the request from the live vault before anyone signs. |
+
+## What an aid worker told us
+
+We asked someone who works at an aid organization how vouchers run today. This is a short, anonymous summary of one person's written answers. It is not a trial or an endorsement.
+
+| What they told us | What the app does about it |
+| --- | --- |
+| Lists live in spreadsheets and on paper. Repeats are checked by ID number, name and phone, and spelling differences or shared phones slip through. | The console reads a spreadsheet and flags repeated IDs, shared phones and similar names before any card is made. |
+| A donor report takes two to five working days. | The report is built from the ledger whenever a donor opens it. |
+| Lost vouchers are cancelled and replaced after an identity check. | Two guardians cancel the lost card, and the agency hands out a new one. |
+| People without a smartphone still have to be served. | A printed card works at a shop's till. |
+| Shops want ordinary phones, quick checks and prompt payment, even with poor internet. | The till runs in a phone's browser, takes signed payments offline and is paid when it settles. |
+
+They named complexity, privacy, outages, cost and accessibility as what would stop a rollout. A first pilot with two or three shops is the next step we would want.
 
 ## Private by proof
 
@@ -245,48 +303,11 @@ Shared funding, checked with `npm run check:vault --prefix relayer`: three donor
 
 </details>
 
-## How to run
-
-You need Node 24, stable Rust and a native compiler toolchain. No API keys or deployment. Add the WebAssembly target once with `rustup target add wasm32-unknown-unknown`, then start the demo:
-
-```sh
-npm start
-```
-
-Open <http://localhost:5173>. The first build compiles the Rust prover to WebAssembly and can take several minutes. It then checks that the public parameters match the deployed verifying key.
-
-```sh
-cargo test --locked                  # contracts, real Groth16 proofs and ML-DSA-87 signatures
-npm run test:unit --prefix web       # lists, cards, backups, offline payments, languages
-npm run build --prefix web && npm run test:smoke --prefix web
-```
-
-<details>
-<summary><b>End-to-end tests on Testnet</b></summary>
-
-These use installed Google Chrome with separate browser profiles, and **create new Testnet programs**. Keep the development app running, or set `BASE_URL` to another deployment. Set `CHROME=chromium` for a Playwright-managed browser.
-
-| Command, with `--prefix web` | What it covers |
-| --- | --- |
-| `npm run test:live` | The demo in XLM and USDC, refusals, reloads and receipts |
-| `npm run test:agency` | 24 households, printed cards, an encrypted backup and forged cards. It also checks that no request contains a name, ID, phone number or voucher code. Add `-- USDC` for dollars |
-| `npm run test:guardians` | Pause, replacement, a second round, refunds, passes and 4,096 households |
-| `npm run test:multi-guardian` | Guardians in separate browser profiles |
-| `npm run test:till` | Till codes, scanned bills, printed cards, a new shop and an interrupted payment |
-| `npm run test:enroll` | Households that keep their own secret |
-| `npm run test:cofund` | Several donors, one pool and exact refunds |
-| `npm run test:wallet` | Giving and joining as a shop with a wallet. A stand-in signs with a real key, because Varial cannot be installed in a test |
-| `npm run test:languages` | Four languages at four widths, with no word cut off |
-| `npm run test:offline` | Cards made offline, offline payments and a pass cancelled before settlement. Needs `npm run build`, then `npm run preview` with `BASE_URL=http://localhost:4173` |
-
-Most take `-- part` to run one part. [AGENTS.md](AGENTS.md) lists them.
-
-</details>
-
 ## Honest limits
 
 - **Not for real money or real people yet.** The code is unaudited. One operator generated the proving parameters, so real use needs a multi-party ceremony first.
 - **No field trial.** No aid organization has adopted this. Cash and voucher assistance on Stellar is [an established need](https://stellar.org/case-studies/unhcr), and this project covers the narrower case of a restricted grant that must be reconciled.
+- **Unspent vouchers stay out.** Unclaimed money returns to donors. Money in a voucher that was claimed but never spent, on a lost phone for example, does not. It stays with that household.
 - **Shops, not baskets.** The vault enforces where money is spent. It cannot see what was bought or handed over.
 - **Printed cards work like cash.** Whoever holds one can claim it, until two guardians cancel it.
 - **Translations need review.** Native speakers have not checked the Spanish, French and Arabic text. The agency console, donor report and evidence page are in English.

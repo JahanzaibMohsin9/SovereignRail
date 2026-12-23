@@ -27,15 +27,15 @@ npm ci --prefix relayer
 npm run deploy:testnet --prefix relayer
 
 # 4. Run the walkthrough against the existing Testnet deployment
-# (after the first line, `npm start` in the root does the rest)
-rustup target add wasm32-unknown-unknown
+# (`npm start` in the root does the same. The compiled prover is committed, so no Rust.
+# Rebuild it with `npm run proof --prefix web` after `rustup target add wasm32-unknown-unknown`)
 npm ci --prefix web
 npm run dev --prefix web
 # In another terminal, with Chrome installed
 npm run test:live --prefix web
 npm run test:agency --prefix web
 npm run test:guardians --prefix web   # or add -- guardians | expiry | early | beside | scale
-npm run test:till --prefix web             # shop till; or add -- shop | join | demo | unfinished
+npm run test:till --prefix web             # shop till; or add -- shop | join | demo | unfinished | short
 npm run test:multi-guardian --prefix web   # guardians in separate browser profiles
 npm run test:enroll --prefix web           # households that keep their own secret
 npm run test:cofund --prefix web           # several donors, one pool; or add -- gifts | dollars
@@ -44,6 +44,8 @@ npm run test:languages --prefix web        # four languages at four widths
 # Offline tests need the production build: npm run build && npm run preview in web,
 # then set BASE_URL to the address it prints
 npm run test:offline --prefix web          # or add -- office | shop | cancelled
+# Lint and formatting, also run in CI with cargo fmt and clippy
+npm run lint --prefix web
 # Read-only checks of the live deployment, a few seconds
 npm run judge
 # Shops, bills, three donors and refunds on Testnet, with fresh accounts

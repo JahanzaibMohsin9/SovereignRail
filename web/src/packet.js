@@ -218,6 +218,14 @@ export const billLink = ({ program, shop, amount, reference, expires }) =>
   location.origin +
   "/?pay#" +
   seal([program, shop, String(amount), reference, expires]);
+/**
+ * What is still missing from a bill after `paid`, or null once it is covered. A
+ * link can be edited before it is paid, so the shop has to compare the two.
+ */
+export function stillDue(bill, paid) {
+  const rest = BigInt(bill.amount) - BigInt(Math.round(paid * 1e7));
+  return rest > 0n ? Number(rest) / 1e7 : null;
+}
 export function readBill(fragment) {
   const [program, shop, amount, reference, expires] =
     unseal(fragment.slice(fragment.lastIndexOf("#") + 1)) || [];

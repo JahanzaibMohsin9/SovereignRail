@@ -457,7 +457,7 @@ fn a_cancelled_card_never_claims_and_its_money_stays() {
     let many = std::vec![lost.clone(); 21];
     assert_eq!(revoke(&many, &[0, 1]), Err(Ok(VaultError::InvalidCardList)));
     assert_eq!(
-        revoke(&[lost.clone()], &[2]),
+        revoke(core::slice::from_ref(&lost), &[2]),
         Err(Ok(VaultError::InsufficientPqcApprovals))
     );
     // Approvals name the exact cards.
@@ -467,7 +467,7 @@ fn a_cancelled_card_never_claims_and_its_money_stays() {
     let approvals = w.sign(&message, &[0, 1]);
     assert!(w
         .client
-        .try_pqc_revoke_nullifiers(&PROGRAM, &w.list(&[lost.clone()]), &approvals)
+        .try_pqc_revoke_nullifiers(&PROGRAM, &w.list(core::slice::from_ref(&lost)), &approvals)
         .is_err());
     // An alias of the marker would never match a claim, so it is refused.
     let r = U256::from_be_bytes(&w.env, &Bytes::from_array(&w.env, &scalar_modulus()));
@@ -478,7 +478,7 @@ fn a_cancelled_card_never_claims_and_its_money_stays() {
         Err(Ok(VaultError::NonCanonicalNullifier))
     );
 
-    assert_eq!(revoke(&[lost.clone()], &[0, 2]), Ok(Ok(1)));
+    assert_eq!(revoke(core::slice::from_ref(&lost), &[0, 2]), Ok(Ok(1)));
     assert!(w.client.is_card_cancelled(&PROGRAM, &lost));
     assert!(!w.client.is_nullifier_spent(&PROGRAM, &lost));
     assert_eq!(claim(1, 1, &thief), Err(Ok(VaultError::CardCancelled)));

@@ -44,6 +44,7 @@ export default {
   "Charge voucher": "Cobrar el vale",
   "Charge vouchers from any phone or tablet. There is nothing to install, and the money arrives in seconds.":
     "Cobre vales desde cualquier teléfono o tableta. No hay nada que instalar y el dinero llega en segundos.",
+  "Charge {amount}": "Cobrar {amount}",
   "Check payment": "Comprobar el pago",
   "Checking the card": "Comprobando la tarjeta",
   "Checking the pass": "Comprobando el pase",
@@ -91,6 +92,8 @@ export default {
   "Details copied": "Datos copiados",
   "Did staff scan it for you? Check its balance":
     "¿La escaneó el personal por usted? Consulte su saldo",
+  "Do not hand over the goods yet. Charge the rest as a new bill.":
+    "No entregue todavía los productos. Cobre el resto en una cuenta nueva.",
   "Does the shop show a bill?": "¿La tienda le muestra una cuenta?",
   Done: "Listo",
   "Each card works once. If you did not claim it, contact the agency that gave you the card.":
@@ -404,6 +407,7 @@ export default {
   "This bill has expired. Nothing was charged.":
     "Esta cuenta ha caducado. No se cobró nada.",
   "This bill is for a different program.": "Esta cuenta es de otro programa.",
+  "This bill is not fully paid.": "Esta cuenta no está pagada del todo.",
   "This bill was already paid": "Esta cuenta ya se pagó",
   "This bill was already paid.": "Esta cuenta ya se pagó.",
   "This browser holds the key to the shop’s test account. The agency never sees it.":
@@ -543,6 +547,8 @@ export default {
     "{amount} esperan a que las tiendas los cobren. Vuelven a su vale si no lo hacen en 24 horas.",
   "{amount} paid": "{amount} pagados",
   "{list} & {last}": "{list} y {last}",
+  "{paid} of {total} arrived. {due} is missing.":
+    "Llegaron {paid} de {total}. Faltan {due}.",
   "{reason}. Simulation rejected. No funds moved.":
     "{reason}. La simulación lo rechazó. No se movió dinero.",
   "{spent} of {limit} spent · purchases: {used} of {total}":

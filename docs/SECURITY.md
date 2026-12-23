@@ -48,6 +48,7 @@ Contract tests run with `cargo test --locked`. They use real Groth16 proofs and 
 | **Passkey answer reused** for another site or payment. | The account checks the origin, relying party and challenge | `client_data_binds_rp_and_challenge` |
 | **Bill paid twice.** | A bill reference is used up by its payment: `BillAlreadyPaid` | `a_bill_is_found_by_its_code_and_paid_once` |
 | **Bill opened while paused**, or gone before the customer pays. | `ProgramPaused`, and a lifetime set for each bill | `a_paused_program_takes_no_bills`, `a_bill_outlives_a_short_default_lifetime` |
+| **Bill lowered by the customer.** A bill is a plain link, so its amount can be edited before it is paid. | **Detected, not prevented.** The vault pays the signed amount and uses up the reference. The till compares it with the bill, warns the shop and charges the rest as a new bill | `a bill that was lowered before it was paid is never settled`, and `till.mjs` on Testnet |
 | **Payment to an unapproved shop.** | `MerchantNotRegistered` or `CategoryNotAllowed` | `guardians_add_change_and_stop_shops_for_one_program` |
 | **Offline approval altered,** or a pass with raised limits. | The till checks the household's signature over every field. The vault checks again at settlement | `a pass proves its limits with the household's own signature` |
 | **Offline double spend.** | **Limited, not prevented.** The till accepts no more than the balance it last saw or the pass's limit, less what it has already queued. An approval lapses after 17,280 ledgers, about a day. The shop carries the risk until it settles | `offline.mjs`: a bill over the remaining limit is blocked, and a pass cancelled meanwhile is refused at settlement |
@@ -72,6 +73,7 @@ Contract tests run with `cargo test --locked`. They use real Groth16 proofs and 
 - **Amounts, times and addresses are public.** In a small program that can be enough to guess who claimed.
 - **The browser is trusted.** Malware, a bad extension or a changed copy of the site could read keys that the page holds. Test accounts keep their key in browser storage.
 - **Demo guardians share one browser** unless you choose separate devices. ML-DSA-87 protects only their approvals. Stellar accounts, passkeys and Groth16 are not post-quantum.
+- **Claimed money never returns to donors.** Refunds cover only what nobody claimed. If a household loses its phone after claiming and has no recovery code, or never spends its voucher, that money stays in the vault under its name.
 - **Goods are not tracked.** The vault knows which shop was paid, not what it handed over.
 
 Please report a problem by opening an issue on GitHub. No real funds are at risk.

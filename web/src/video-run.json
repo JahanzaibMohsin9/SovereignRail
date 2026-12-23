@@ -1,0 +1,70 @@
+{
+  "receipt": {
+    "program": "1751496517252"
+  },
+  "events": [
+    {
+      "id": "0027431054176497664-0000000000",
+      "hash": "4ecd60d9498e6fefd02340a7a64b857197374fc101e4bffdccd102eb46ecbb24",
+      "ledger": 6386790,
+      "kind": "guardian",
+      "action": "PAUSE",
+      "approvals": 2,
+      "time": 1797957607
+    },
+    {
+      "id": "0027431024111722496-0000000001",
+      "hash": "758706bb92b342c91c8555b1244d971aaa3d03f9480f715d8f6f38093c9d95c1",
+      "ledger": 6386783,
+      "kind": "payment",
+      "shop": "GDGAKUF6MIYX2RNZQJUJVWLFT72DZ7XH44AEKOA2XU6DZGW2TLPMANUC",
+      "merchant": "Fresh Grocer",
+      "category": 1,
+      "reference": 279645706126558,
+      "amount": "8.0000000",
+      "time": 1797957572
+    },
+    {
+      "id": "0027430998341881856-0000000001",
+      "hash": "afe3116e7fb72318beaab93929390e780f787c83e82e5a89a1904b88279376c1",
+      "ledger": 6386777,
+      "kind": "payment",
+      "shop": "GDGAKUF6MIYX2RNZQJUJVWLFT72DZ7XH44AEKOA2XU6DZGW2TLPMANUC",
+      "merchant": "Fresh Grocer",
+      "category": 1,
+      "reference": 51433121854378,
+      "amount": "12.5000000",
+      "time": 1797957542
+    },
+    {
+      "id": "0027430976867131392-0000000000",
+      "hash": "70e2bb464f6289704dc446866019b0a9b9611aa87128ee8751776564c993d1e7",
+      "ledger": 6386772,
+      "kind": "claim",
+      "marker": "0d7a5f7587b3d72ef7c2e197cf4d146e962ec169c027a0f4d48a22af30710a35",
+      "owner": "CBFBGZP2MFGDHXQYTNNDFUMLWRXTTKYRMRH35UF5S7ATTVJ44FRG5LIE",
+      "amount": "25.0000000",
+      "time": 1797957517
+    },
+    {
+      "id": "0027430976867127296-0000000000",
+      "hash": "9aec08033d578e4b600ab56088e6bacc8f2878e754619be442c218dcff146bdb",
+      "ledger": 6386772,
+      "kind": "claim",
+      "marker": "211fc29a26b5e7f1948c0c7969e7324485719215b279cfb28f050decfa5044ba",
+      "owner": "CCRUG2PXJOCELEK2DMZBFLCHRDAK56ARAMOKMA4WOXPLG3K7YFVUZKR3",
+      "amount": "25.0000000",
+      "time": 1797957517
+    },
+    {
+      "id": "0027430959687204864-0000000000",
+      "hash": "ac94bed56faa9bda50122f3b938cabafeeb846070efa26b13f23e51c042c4e4d",
+      "ledger": 6386768,
+      "kind": "claim",
+      "marker": "15e7b3a1de0603612c7b0e0e134c55394905421fa35a44b214be4532f3a5d4fb",
+      "owner": "CB4DFZLOQLVEU4VMEUY522UPOWUS7UDR6BGHA2HOEJY4W3IAVVWCVSRG",
+      "amount": "25.0000000",
+      "time": 1797957497
+    }
+  ]
+}
