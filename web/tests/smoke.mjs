@@ -33,9 +33,10 @@ async function open(path) {
       await nothingCovered(p, `${what} at ${width}px`);
     }
   }
-  // Every link stays visible and clickable, and no page scrolls sideways.
+  // Every link stays visible and clickable, no page scrolls sideways, and no
+  // button or household row is cut off or breaks in the middle of a word.
   async function fits(what) {
-    for (const width of [320, 390, 560, 821, 945, 1280]) {
+    for (const width of [320, 390, 560, 821, 867, 945, 1280]) {
       await p.setViewportSize({ width, height: 800 });
       const problem = await p.evaluate(() => {
         if (document.documentElement.scrollWidth > innerWidth)
@@ -49,6 +50,22 @@ async function open(path) {
           );
           if (at !== a || r.left < 0 || r.right > innerWidth)
             return a.textContent + " is hidden";
+        }
+        const range = document.createRange();
+        for (const box of document.querySelectorAll(
+          ".choice button, .roster b, .roster span",
+        )) {
+          if (box.scrollWidth > box.clientWidth + 1 && box.clientWidth)
+            return box.textContent + " is cut off";
+          const text = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+          while (text.nextNode())
+            for (const word of text.currentNode.data.matchAll(/[^\s-]+/g)) {
+              range.setStart(text.currentNode, word.index);
+              range.setEnd(text.currentNode, word.index + word[0].length);
+              const lines = [...range.getClientRects()].map((r) => r.top);
+              if (new Set(lines.map(Math.round)).size > 1)
+                return word[0] + " is broken over two lines";
+            }
         }
       });
       assert.equal(problem, undefined, `${what} at ${width}px`);
@@ -278,6 +295,30 @@ async function language() {
         `${lang} till is too wide at ${width}px`,
       );
     }
+  }
+  // With the page's own arrow hidden, nothing may be left where it was.
+  for (const page of ["merchant", "enroll"]) {
+    await p.goto(base + `/?${page}&lang=en`);
+    const arrow = p.locator(".language svg").last();
+    const clip = await arrow.boundingBox();
+    const colors = async () => {
+      const shot = await p.screenshot({ clip });
+      return p.evaluate(async (png) => {
+        const image = new Image();
+        image.src = "data:image/png;base64," + png;
+        await image.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const paint = canvas.getContext("2d");
+        paint.drawImage(image, 0, 0);
+        const { data } = paint.getImageData(0, 0, image.width, image.height);
+        return new Set(new Uint32Array(data.buffer)).size;
+      }, shot.toString("base64"));
+    };
+    assert((await colors()) > 1, `${page} has no arrow`);
+    await arrow.evaluate((e) => (e.style.visibility = "hidden"));
+    assert.equal(await colors(), 1, `${page} has a second arrow`);
   }
 }
 

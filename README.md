@@ -1,6 +1,24 @@
 <p align="center">
-  <a href="https://sovereignrail.vercel.app/"><img src="docs/images/hero.webp" alt="SovereignRail: aid that adds up, names that stay private. An agency dashboard beside a household voucher and a shop till." width="100%"></a>
+  <a href="https://sovereignrail.vercel.app/"><img src="docs/images/hero.webp" alt="An agency dashboard, a household voucher and a shop till" width="100%"></a>
 </p>
+
+# SovereignRail
+
+**Prove where aid went. Not who received it.**
+
+A relief agency has to show donors where a food grant went. Publishing the list of households that received it can put those people in danger.
+
+**SovereignRail does both jobs.** A household proves it is on the list without saying which name is theirs. Only approved shops can redeem its voucher, donors reconcile every unit, and unclaimed money goes back in exact proportion.
+
+Built on **Stellar Protocol 30 (Soroban)**:
+
+- **CAP-80:** BN254 Groth16 proofs made in the browser by Rust WebAssembly, over a Poseidon Merkle list of up to 4,096 households
+- **CAP-84:** a `W…` muxed address for each USDC or XLM pool
+- **CAP-87:** FIPS 204 ML-DSA-87 post-quantum guardians on separate devices. The vault keeps 32-byte key fingerprints, so a program takes 1.2 KB
+- **CAP-71:** WebAuthn passkey smart accounts with limited spending passes
+- **CAP-82:** `U256` math for exact, dust-free donor refunds
+- **Offline:** an installable app (PWA) and QR payments with signed Soroban authorizations
+- **Tested:** 26 Rust tests, 46 unit tests, 10 browser suites on Testnet, and 7 of 7 checks in `npm run judge`
 
 <p align="center">
   <a href="https://sovereignrail.vercel.app/"><img alt="Live demo" src="https://img.shields.io/badge/live_demo-open-075441?style=for-the-badge"></a>
@@ -11,6 +29,7 @@
 
 <p align="center">
   <b><a href="https://sovereignrail.vercel.app/">Try it</a></b> ·
+  <b><a href="https://www.youtube.com/watch?v=bgSmtkV_l60">Watch the video</a></b> ·
   <a href="https://sovereignrail.vercel.app/?agency">Run a program</a> ·
   <a href="https://sovereignrail.vercel.app/?merchant">Open a shop till</a> ·
   <a href="https://sovereignrail.vercel.app/?report=144514400250586">Read a donor report</a> ·
@@ -19,19 +38,15 @@
   <a href="docs/ARCHITECTURE.md">Architecture</a>
 </p>
 
-**Prove where aid went. Not who received it.**
-
-A relief agency has to show donors where a food grant went. Publishing the list of households that received it can put those people in danger. So today, donors take the agency's word or families lose their privacy.
-
-**SovereignRail does both jobs.** A household proves it is on the agency's list without saying which name is theirs. It gets a voucher that only approved shops can redeem. Donors reconcile every unit from the public ledger, and money nobody claims goes back to each of them in exact proportion.
-
 > [!NOTE]
 > This is a Stellar Testnet prototype with synthetic households. It needs no wallet, no signup and no real money. If you have the [Varial](https://varialwallet.com) wallet (formerly Freighter), you can use it to give or to be paid.
 
 ## See it work
 
 <p align="center">
-  <a href="https://sovereignrail.vercel.app/demo.mp4"><img src="docs/images/video.webp" alt="Watch the 2 minute 21 second video: a household's phone next to the proof that it is on the list, without saying which name." width="100%"></a>
+  <a href="https://www.youtube.com/watch?v=bgSmtkV_l60"><img src="docs/images/video.webp" alt="Watch the 2 minute 21 second video: a household's phone next to the proof that it is on the list, without saying which name." width="100%"></a>
+  <br>
+  <b>Watch the 2:21 demo:</b> <a href="https://www.youtube.com/watch?v=bgSmtkV_l60">YouTube</a> · <a href="https://sovereignrail.vercel.app/demo.mp4">MP4 file</a>
 </p>
 
 The video was filmed on the public site during one Testnet run. That program's [donor report](https://sovereignrail.vercel.app/?report=1751496517252) is live, including the pause that two guardians signed at the end. The refund scene shows the [three-donor program](https://sovereignrail.vercel.app/?report=144514400250586) below. Waiting time is shortened, the terminal is redrawn from real output, and the voice is synthetic.
@@ -258,7 +273,16 @@ There is no application server. The static site talks to Stellar's public Testne
 
 ## Evidence on Testnet
 
-Vault: [`CCB6KCBQSPKHVKVOZSMDORHWTHI5F2RUNSCPFZLFIL4U63LBSWQTG3NN`](https://stellar.expert/explorer/testnet/contract/CCB6KCBQSPKHVKVOZSMDORHWTHI5F2RUNSCPFZLFIL4U63LBSWQTG3NN)
+| What | On Stellar Testnet |
+| --- | --- |
+| Vault contract | [`CCB6KCBQSPKHVKVOZSMDORHWTHI5F2RUNSCPFZLFIL4U63LBSWQTG3NN`](https://stellar.expert/explorer/testnet/contract/CCB6KCBQSPKHVKVOZSMDORHWTHI5F2RUNSCPFZLFIL4U63LBSWQTG3NN) |
+| A program's own address (CAP-84), for the [three-donor pool](https://sovereignrail.vercel.app/?report=144514400250586) | `WCB6KCBQSPKHVKVOZSMDORHWTHI5F2RUNSCPFZLFIL4U63LBSWQTGAAAQNXWC7PK3KTFU` |
+| USDC voucher claimed with a zero-knowledge proof (CAP-80) | [`7b6265ff1a6a2a5d354ae78feb736b402f710d6117bd4c2c1beee98a162aaf0f`](https://stellar.expert/explorer/testnet/tx/7b6265ff1a6a2a5d354ae78feb736b402f710d6117bd4c2c1beee98a162aaf0f) |
+| USDC voucher spent at a shop | [`522a5a7e09e86998aae70314e69b2a86ccf46cd618f5288726e9e375a05cc974`](https://stellar.expert/explorer/testnet/tx/522a5a7e09e86998aae70314e69b2a86ccf46cd618f5288726e9e375a05cc974) |
+| Program paused by 2 of 3 ML-DSA-87 guardians (CAP-87) | [`97543ccbc40b62ccd6409d62838708113c867bf7d091f230ed72b50f91df0065`](https://stellar.expert/explorer/testnet/tx/97543ccbc40b62ccd6409d62838708113c867bf7d091f230ed72b50f91df0065) |
+| Helper paid 10 XLM with a spending pass (CAP-71) | [`9c3d644cc1d7be6882004627fba8f3afe48e1a30b8d433223687dc4638c41c78`](https://stellar.expert/explorer/testnet/tx/9c3d644cc1d7be6882004627fba8f3afe48e1a30b8d433223687dc4638c41c78) |
+| Unclaimed money returned to three donors in proportion (CAP-82) | [`93792b1a39e3b6669799141dfa287caaeaf44d84e1b9a406f55a62bd06326af8`](https://stellar.expert/explorer/testnet/tx/93792b1a39e3b6669799141dfa287caaeaf44d84e1b9a406f55a62bd06326af8) |
+| Passkey smart account WASM uploaded (CAP-71) | [`57053c777cf4d489bacf04bb8013329a25a0e419daf3ccdda6f088925b96681c`](https://stellar.expert/explorer/testnet/tx/57053c777cf4d489bacf04bb8013329a25a0e419daf3ccdda6f088925b96681c) |
 
 Three donors gave 150 XLM ([1](https://stellar.expert/explorer/testnet/tx/86d9014207f81aa0dfb88110839d94812177e1c552c57b7577db872c3347dd0c)), 33.3333333 XLM ([2](https://stellar.expert/explorer/testnet/tx/3a533e2892b3d00e7a461befb9058481c05d42b59968196c04ae5be9ed1048b2)) and 50 XLM ([3](https://stellar.expert/explorer/testnet/tx/6b05c05738eaca0a69973051eb0bd4da5f17da10a22edb237d6274231995c862)) to one two-minute program. One household claimed 50 XLM. The other 183.3333333 XLM [went back](https://stellar.expert/explorer/testnet/tx/93792b1a39e3b6669799141dfa287caaeaf44d84e1b9a406f55a62bd06326af8) as 117.8571428, 26.1904762 and 39.2857143. The [donor report](https://sovereignrail.vercel.app/?report=144514400250586) shows every share.
 

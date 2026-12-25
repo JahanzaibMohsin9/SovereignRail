@@ -324,6 +324,11 @@ button[aria-pressed="true"] {
   box-shadow: 0 0 0 0.5px #13795e;
   background: #edf9f2;
 }
+/* One line each. A small phone may wrap between words, never inside one. */
+.choice button {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
 .choice button[aria-pressed="true"]:after {
   content: "✓";
   font-weight: 800;
@@ -626,6 +631,9 @@ footer {
   .tabs a {
     font-size: 13px;
     letter-spacing: -0.2px;
+  }
+  .choice button {
+    white-space: normal;
   }
   .choice button[aria-pressed="true"]:after {
     display: none;
@@ -1356,8 +1364,11 @@ textarea:focus-visible,
 }
 .roster,
 .cards {
+  container-type: inline-size;
   max-height: 340px;
   overflow: auto;
+  /* Only a word too long for its own line may break. */
+  overflow-wrap: break-word;
   border: 1px solid var(--line);
   border-radius: 14px;
 }
@@ -1884,26 +1895,6 @@ dialog::backdrop {
   .stats span {
     font-size: 12px;
   }
-  .roster > div,
-  .cards > div {
-    grid-template-columns: 24px minmax(0, 1fr) auto auto;
-    row-gap: 2px;
-    padding: 9px 12px;
-  }
-  .roster span,
-  .cards span {
-    grid-column: 2;
-    grid-row: 2;
-  }
-  .secretbadge {
-    grid-column: 3;
-    grid-row: 1 / span 2;
-  }
-  .roster button,
-  .cards .plain {
-    grid-column: 4;
-    grid-row: 1 / span 2;
-  }
   .matrix > div {
     grid-template-columns: 1.2fr 1fr 0.85fr 0.85fr;
     gap: 5px;
@@ -1919,6 +1910,37 @@ dialog::backdrop {
   .tools button {
     width: 100%;
     justify-content: center;
+  }
+}
+/* The rows follow their panel, which is narrow on phones and beside a second column. */
+@container (max-width: 480px) {
+  .roster > div,
+  .cards > div {
+    grid-template-columns: 24px minmax(0, 1fr) auto auto;
+    row-gap: 2px;
+    padding: 9px 12px;
+  }
+  .roster span,
+  .cards span {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .roster .secretbadge,
+  .cards .secretbadge {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+  .roster button,
+  .cards .plain {
+    grid-column: 4;
+    grid-row: 1 / span 2;
+  }
+}
+@container (max-width: 300px) {
+  .roster .secretbadge,
+  .cards .secretbadge {
+    grid-column: 2;
+    grid-row: 3;
   }
 }
 @media (prefers-reduced-motion: reduce) {
