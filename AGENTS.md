@@ -48,6 +48,9 @@ npm run test:offline --prefix web          # or add -- office | shop | cancelled
 npm run lint --prefix web
 # Read-only checks of the live deployment, a few seconds
 npm run judge
+# Stellar's RPC server keeps events for seven days. If the last check says SKIP,
+# this makes new claims and payments on the live site, and then it passes again
+BASE_URL=https://sovereignrail.vercel.app npm run test:live --prefix web
 # Shops, bills, three donors and refunds on Testnet, with fresh accounts
 npm run check:vault --prefix relayer
 # Keep the recorded evidence from being archived. Anyone can run it, no keys needed

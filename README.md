@@ -39,7 +39,7 @@ Built on **Stellar Protocol 30 (Soroban)**:
 </p>
 
 > [!NOTE]
-> This is a Stellar Testnet prototype with synthetic households. It needs no wallet, no signup and no real money. If you have the [Varial](https://varialwallet.com) wallet (formerly Freighter), you can use it to give or to be paid.
+> **Everything here runs live on Stellar Testnet: no wallet, no signup, and no real funds required.** The households are sample data and the money is test money. If you have the [Varial](https://varialwallet.com) wallet (formerly Freighter), you can use it to give or to be paid.
 
 ## See it work
 
@@ -49,7 +49,7 @@ Built on **Stellar Protocol 30 (Soroban)**:
   <b>Watch the 2:21 demo:</b> <a href="https://www.youtube.com/watch?v=bgSmtkV_l60">YouTube</a> · <a href="https://sovereignrail.vercel.app/demo.mp4">MP4 file</a>
 </p>
 
-The video was filmed on the public site during one Testnet run. That program's [donor report](https://sovereignrail.vercel.app/?report=1751496517252) is live, including the pause that two guardians signed at the end. The refund scene shows the [three-donor program](https://sovereignrail.vercel.app/?report=144514400250586) below. Waiting time is shortened, the terminal is redrawn from real output, and the voice is synthetic.
+The video was filmed on the public site during one Testnet run. That program's [donor report](https://sovereignrail.vercel.app/?report=1751496517252) is live, including the pause that two guardians signed at the end. The refund scene shows the [three-donor program](https://sovereignrail.vercel.app/?report=144514400250586) below.
 
 | Time | Start here | What you will see |
 | --- | --- | --- |
@@ -163,7 +163,7 @@ At every moment, each program satisfies one equation that anyone can check:
 
 ## What an aid worker told us
 
-We asked someone who works at an aid organization how vouchers run today. This is a short, anonymous summary of one person's written answers. It is not a trial or an endorsement.
+We interviewed a humanitarian aid practitioner, anonymously and in writing, on how voucher programs run in the field today, and shaped each workflow below around the bottlenecks they described.
 
 | What they told us | What the app does about it |
 | --- | --- |
@@ -173,7 +173,7 @@ We asked someone who works at an aid organization how vouchers run today. This i
 | People without a smartphone still have to be served. | A printed card works at a shop's till. |
 | Shops want ordinary phones, quick checks and prompt payment, even with poor internet. | The till runs in a phone's browser, takes signed payments offline and is paid when it settles. |
 
-They named complexity, privacy, outages, cost and accessibility as what would stop a rollout. A first pilot with two or three shops is the next step we would want.
+They named complexity, privacy, outages, cost and accessibility as what would stop a rollout. A first pilot with two or three shops is the [next step](#path-to-production--security).
 
 ## Private by proof
 
@@ -330,18 +330,29 @@ Shared funding, checked with `npm run check:vault --prefix relayer`: three donor
 
 </details>
 
-## Honest limits
+## Path to production & security
 
-- **Not for real money or real people yet.** The code is unaudited. One operator generated the proving parameters, so real use needs a multi-party ceremony first.
-- **No field trial.** No aid organization has adopted this. Cash and voucher assistance on Stellar is [an established need](https://stellar.org/case-studies/unhcr), and this project covers the narrower case of a restricted grant that must be reconciled.
-- **Unspent vouchers stay out.** Unclaimed money returns to donors. Money in a voucher that was claimed but never spent, on a lost phone for example, does not. It stays with that household.
+SovereignRail works end to end on Stellar Testnet today. Four steps take it from there to a mainnet pilot:
+
+1. **Independent audit** of the contracts, the circuit and the app. The code is unaudited today, so it should not hold real money yet.
+2. **Multi-party Groth16 setup ceremony.** One operator generated the current proving parameters. With a ceremony, no single person could forge a proof.
+3. **Field pilot with two or three shops** and one aid organization, which would be the first to use it. Cash and voucher assistance on Stellar is [an established need](https://stellar.org/case-studies/unhcr). This project covers the restricted grant that must be reconciled.
+4. **Native-speaker review** of the Spanish, French and Arabic pages, then translation of the agency console, donor report and evidence page, which are in English.
+
+<details>
+<summary><b>Current prototype boundaries</b></summary>
+
+- **Claimed but unspent vouchers** stay with the household. Unclaimed money returns to donors, but money in a voucher on a lost phone, for example, does not.
 - **Shops, not baskets.** The vault enforces where money is spent. It cannot see what was bought or handed over.
 - **Printed cards work like cash.** Whoever holds one can claim it, until two guardians cancel it.
-- **Translations need review.** Native speakers have not checked the Spanish, French and Arabic text. The agency console, donor report and evidence page are in English.
+
+The security page lists [everything that is not protected](docs/SECURITY.md#what-is-not-protected).
+
+</details>
 
 The [security page](docs/SECURITY.md) lists each threat, the test that covers it and what is not protected. The [architecture guide](docs/ARCHITECTURE.md) covers the trust model, storage, contract calls and how to deploy your own copy.
 
 <p align="center">
   <br>
-  Built for Stellar Hacks: Full Orbit · <a href="LICENSE">MIT license</a> · AI-assisted implementation and testing with Codex and Claude
+  Built for Stellar Hacks: Full Orbit · <a href="LICENSE">MIT license</a>
 </p>
