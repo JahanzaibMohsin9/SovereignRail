@@ -24,6 +24,7 @@ Built on **Stellar Protocol 30 (Soroban)**:
   <a href="https://sovereignrail.vercel.app/"><img alt="Live demo" src="https://img.shields.io/badge/live_demo-open-075441?style=for-the-badge"></a>
   <a href="https://github.com/JahanzaibMohsin9/SovereignRail/actions"><img alt="Clean checkout build" src="https://img.shields.io/github/actions/workflow/status/JahanzaibMohsin9/SovereignRail/check.yml?branch=main&style=for-the-badge&label=clean%20checkout"></a>
   <a href="https://stellar.expert/explorer/testnet/contract/CCB6KCBQSPKHVKVOZSMDORHWTHI5F2RUNSCPFZLFIL4U63LBSWQTG3NN"><img alt="Vault on Stellar Testnet" src="https://img.shields.io/badge/stellar-testnet_vault-075441?style=for-the-badge&logo=stellar"></a>
+  <a href="#how-to-run"><img alt="Tests passing" src="https://img.shields.io/badge/tests-26_rust_%C2%B7_46_unit_%C2%B7_7%2F7_judge-075441?style=for-the-badge"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-566963?style=for-the-badge"></a>
 </p>
 
@@ -285,6 +286,22 @@ There is no application server. The static site talks to Stellar's public Testne
 | Passkey smart account WASM uploaded (CAP-71) | [`57053c777cf4d489bacf04bb8013329a25a0e419daf3ccdda6f088925b96681c`](https://stellar.expert/explorer/testnet/tx/57053c777cf4d489bacf04bb8013329a25a0e419daf3ccdda6f088925b96681c) |
 
 Three donors gave 150 XLM ([1](https://stellar.expert/explorer/testnet/tx/86d9014207f81aa0dfb88110839d94812177e1c552c57b7577db872c3347dd0c)), 33.3333333 XLM ([2](https://stellar.expert/explorer/testnet/tx/3a533e2892b3d00e7a461befb9058481c05d42b59968196c04ae5be9ed1048b2)) and 50 XLM ([3](https://stellar.expert/explorer/testnet/tx/6b05c05738eaca0a69973051eb0bd4da5f17da10a22edb237d6274231995c862)) to one two-minute program. One household claimed 50 XLM. The other 183.3333333 XLM [went back](https://stellar.expert/explorer/testnet/tx/93792b1a39e3b6669799141dfa287caaeaf44d84e1b9a406f55a62bd06326af8) as 117.8571428, 26.1904762 and 39.2857143. The [donor report](https://sovereignrail.vercel.app/?report=144514400250586) shows every share.
+
+### Measured on Stellar Testnet
+
+Exact Soroban resource footprints read directly from the recorded Testnet transactions above:
+
+| Operation | CPU instructions | Bytes written | Envelope size | Testnet fee |
+| --- | ---: | ---: | ---: | ---: |
+| Deploy household smart account (`passkey-account`) | 1.05M | 416 B | 912 B | 2.180 XLM* |
+| Create program with 3 guardian fingerprints (`create_program`) | 2.44M | 2,732 B | 16,692 B | 42.577 XLM* |
+| Zero-knowledge claim (`claim_voucher_zk`, CAP-80 BN254 Groth16) | 29.95M | 2,796 B | 1,236 B | 10.241 XLM* |
+| WebAuthn passkey shop payment (`redeem_voucher`) | 5.98M | 3,280 B | 1,996 B | 7.413 XLM* |
+| Bounded spending pass payment (`redeem_voucher`, CAP-71) | 3.63M | 3,784 B | 1,920 B | 0.00321 XLM |
+| 2-of-3 ML-DSA-87 guardian pause (`pqc_set_paused`, CAP-87) | 10.91M | 2,500 B | 15,188 B | 0.00412 XLM |
+| 3-donor exact proportional refund (`refund_expired`, CAP-82) | 2.41M | 2,852 B | 1,256 B | 0.00209 XLM |
+
+*\*First-write operations extend new persistent storage entries for 90 days in one call (`KEEP_FOR = 90 days`), so Testnet's storage-rent pricing dominates the fee. Updating already-extended entries (guardian pause, spending pass payment, donor refund) costs 0.002–0.004 XLM. On-chain Groth16 verification stays constant at 29.95M instructions (30% of the 100M single-tx CPU limit) regardless of roster size up to 4,096 households.*
 
 <details>
 <summary><b>Claims and payments in XLM and USDC</b></summary>
